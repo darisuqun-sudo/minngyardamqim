@@ -52,7 +52,7 @@ globalThis.fetch = async (input, options) => {
     default: throw new Error('Unexpected provider resource');
   }
 };
-const { default: handler } = await import('../api/index.ts');
+const { default: handler } = await import('../api/index.js');
 const app = createServer(handler).listen(0, '127.0.0.1');
 await once(app, 'listening');
 async function req(route, method = 'GET', body, cookie) {

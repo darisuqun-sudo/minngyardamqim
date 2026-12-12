@@ -9,7 +9,7 @@
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "build:vercel": "vite build",
+    "build:vercel": "vite build && esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --minify-whitespace --outfile=api/index.js",
     "test:vercel-supabase": "tsx scripts/vercel-supabase-fixture.mjs",
     "lint": "tsc --noEmit"
   },
