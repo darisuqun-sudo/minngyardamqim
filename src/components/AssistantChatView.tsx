@@ -2429,7 +2429,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       type="file"
                       // @ts-ignore
                       webkitdirectory=""
-                      directory=""
                       multiple
                       onChange={handleProjectDirectorySelected}
                       className="hidden"

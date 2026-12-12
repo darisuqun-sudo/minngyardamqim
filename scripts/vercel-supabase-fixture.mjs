@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { defaultSiteConfig } from '../src/siteConfig.ts';
+import { createSupabaseStore } from '../server/supabaseStore.ts';
+
+Object.assign(process.env, {
+  VERCEL: '1', APP_RUNTIME: 'vercel-supabase', SUPABASE_URL: 'http://127.0.0.1:43103',
+  SUPABASE_SECRET_KEY: 'sb_secret_local_fixture', VISITOR_IDENTITY_KEY: 'a'.repeat(64),
+  ADMIN_PASSWORD: 'fixture-password-local-only',
+});
+const localFixtureUrl = process.env.SUPABASE_URL;
+const approvedProjectRef = 'trghtfmqycuyiedaxkpp';
+assert.equal(createSupabaseStore(approvedProjectRef).configured, false);
+await assert.rejects(createSupabaseStore(approvedProjectRef).readConfig(), /not configured/);
+process.env.SUPABASE_URL = 'https://' + approvedProjectRef + '.supabase.co';
+assert.equal(createSupabaseStore(approvedProjectRef).configured, true);
+process.env.SUPABASE_URL = localFixtureUrl;
+
+let config = { ...defaultSiteConfig, announcement: 'fixture-public', chatInstruction: 'fixture-private' };
+let visitor;
+let adminActive = false;
+let storageAvailable = true;
+const reads = [];
+const fetchLocal = globalThis.fetch;
+globalThis.fetch = async (input, options) => {
+  const url = new URL(String(input));
+  assert.equal(url.origin, process.env.SUPABASE_URL);
+  assert.equal(new Headers(options.headers).get('apikey'), process.env.SUPABASE_SECRET_KEY);
+  const method = options.method ?? 'GET';
+  const detail = options.body && JSON.parse(options.body);
+  switch (url.pathname) {
+    case '/rest/v1/minng_site_settings':
+      if (method === 'POST') { config = detail.config; return new Response(null, { status: 204 }); }
+      reads.push(method);
+      return Response.json(storageAvailable ? [{ config }] : {}, { status: storageAvailable ? 200 : 503 });
+    case '/rest/v1/rpc/minng_take_login_attempt': return Response.json(0);
+    case '/rest/v1/minng_counters': return new Response(null, { status: 204 });
+    case '/rest/v1/rpc/minng_save_session': adminActive = true; return Response.json(true);
+    case '/rest/v1/rpc/minng_check_session': return Response.json(adminActive);
+    case '/rest/v1/minng_admin_sessions': adminActive = false; return new Response(null, { status: 204 });
+    case '/auth/v1/admin/users':
+      visitor = { role: 'authenticated', email: detail.email, app_metadata: detail.app_metadata };
+      return Response.json({}, { status: 201 });
+    case '/auth/v1/token':
+      assert.equal(detail.email, visitor.email);
+      return Response.json({ user: visitor, access_token: 'eyJhbGciOiJub25lIn0.eyJzZXNzaW9uX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIn0.fixture', expires_in: 3600 });
+    case '/auth/v1/user': return Response.json(visitor);
+    case '/auth/v1/logout':
+      assert.equal(url.searchParams.get('scope'), 'local');
+      return new Response(null, { status: 204 });
+    default: throw new Error('Unexpected provider resource');
+  }
+};
+const { default: handler } = await import('../api/index.ts');
+const app = createServer(handler).listen(0, '127.0.0.1');
+await once(app, 'listening');
+async function req(route, method = 'GET', body, cookie) {
+  const headers = { 'x-forwarded-proto': 'https' };
+  if (body) headers['content-type'] = 'application/json';
+  if (cookie) headers.cookie = cookie;
+  return fetchLocal('http://127.0.0.1:' + app.address().port + '/api?__route=' + route, {
+    method, headers, body: body && JSON.stringify(body),
+  });
+}
+function cookieFrom(res) {
+  const cookie = res.headers.get('set-cookie');
+  assert.ok(cookie);
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /Secure/i);
+  return cookie.split(';')[0];
+}
+try {
+  const response = await req('site-config');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const publicConfig = await response.json();
+  assert.equal(publicConfig.announcement, 'fixture-public');
+  assert.equal('chatInstruction' in publicConfig, false);
+  assert.deepEqual(reads, ['GET']);
+  storageAvailable = false;
+  assert.equal((await req('site-config')).status, 503);
+  storageAvailable = true;
+  assert.equal((await req('admin/overview')).status, 401);
+  const signedIn = await req('admin/login', 'POST', { password: process.env.ADMIN_PASSWORD });
+  assert.equal(signedIn.status, 200);
+  const admin = cookieFrom(signedIn);
+  assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 200);
+  assert.equal((await req('admin/config', 'PUT', { ...config, announcement: 'fixture-updated' }, admin)).status, 200);
+  assert.equal((await (await req('site-config')).json()).announcement, 'fixture-updated');
+  assert.equal((await req('admin/logout', 'POST', undefined, admin)).status, 204);
+  assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 401);
+  const account = { username: 'fixturevisitor', password: 'fixture-password-only' };
+  const registered = await req('account/register', 'POST', account);
+  assert.equal(registered.status, 201);
+  const visitorSession = cookieFrom(registered);
+  assert.equal((await (await req('account/session', 'GET', undefined, visitorSession)).json()).account.username, account.username);
+  assert.equal((await req('account/login', 'POST', account)).status, 200);
+  assert.equal((await req('account/logout', 'POST', undefined, visitorSession)).status, 204);
+  console.log('PASS: Vercel rewrite, public config and redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
+} finally {
+  app.closeAllConnections();
+  app.close();
+}

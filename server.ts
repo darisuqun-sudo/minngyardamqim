@@ -1,13 +1,15 @@
 import express from "express";
-import path from "path";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { createSiteAdmin } from "./server/admin";
+import { createVisitorAccounts } from "./server/visitorAccounts";
+import { createSupabaseStore } from "./server/supabaseStore";
 import { latinOrPinyinToUyghurArabic } from "./src/utils/UyghurScriptConverter";
 
 dotenv.config();
 
-const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+export const app = express();
+
 
 // Security headers & lightweight in-memory rate limiting for API endpoints
 const apiRateMap = new Map<string, { count: number; resetAt: number }>();
@@ -34,6 +36,47 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+
+
+const useSupabase = process.env.APP_RUNTIME === "vercel-supabase";
+if (useSupabase) {
+  if (process.env.VERCEL === "1" || process.env.VERCEL === "true") app.set("trust proxy", 1);
+  const expectedProjectRef = process.env.VERCEL_ENV === "production" ? "trghtfmqycuyiedaxkpp" : undefined;
+  const storage = createSupabaseStore(expectedProjectRef);
+  const siteAdmin = createSiteAdmin({
+    storage,
+    hasGeminiKey: () => Boolean(process.env.GEMINI_API_KEY?.trim()),
+    testModel: async (model) => {
+      const ai = getGeminiClient();
+      if (!ai) throw new Error("Model service unavailable");
+      await ai.models.generateContent({
+        model, contents: "Reply with OK.", config: { abortSignal: AbortSignal.timeout(10000) },
+      });
+    },
+  });
+  app.use(siteAdmin.withConfig);
+  app.use(["/api/account", "/api/admin"], (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
+  app.use("/api/account", createVisitorAccounts(storage));
+  app.use("/api/admin", siteAdmin.router);
+  app.use(["/api/account", "/api/admin"], (error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) return next(error);
+    const status = (error as { status?: number }).status;
+    if (status === 400 || status === 413) return res.status(status).json({ error: "Invalid request" });
+    return res.status(503).json({ error: "Account service is temporarily unavailable" });
+  });
+  app.get("/api/site-config", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json(await siteAdmin.publicConfig());
+    } catch {
+      res.status(503).json({ error: "Site settings are temporarily unavailable" });
+    }
+  });
+}
 
 app.use(express.json({ limit: "30mb" }));
 
@@ -2814,40 +2857,3 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   }
   next(err);
 });
-
-// Vite middleware in dev or static serving in production
-async function setupViteOrStatic() {
-  try {
-    if (process.env.NODE_ENV !== "production") {
-      const { createServer: createViteServer } = await import("vite");
-      const vite = await createViteServer({
-        server: { middlewareMode: true },
-        appType: "spa",
-      });
-      app.use(vite.middlewares);
-    } else {
-      const distPath = path.join(process.cwd(), "dist");
-      app.use(express.static(distPath));
-      app.get("*", (req, res) => {
-        res.sendFile(path.join(distPath, "index.html"));
-      });
-    }
-
-    const server = app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-    });
-
-    const gracefulShutdown = () => {
-      server.close(() => {
-        process.exit(0);
-      });
-    };
-    process.on("SIGTERM", gracefulShutdown);
-    process.on("SIGINT", gracefulShutdown);
-  } catch (error) {
-    console.error("Failed to start server:", error);
-    process.exit(1);
-  }
-}
-
-setupViteOrStatic();

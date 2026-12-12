@@ -79,7 +79,28 @@ import { CloudSyncView } from './components/CloudSyncView';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
+import { VisitorAccountControl } from "./components/VisitorAccountControl";
+import { SupabaseAdminView } from "./components/SupabaseAdminView";
+
 export default function App() {
+  return /^\/admin\/?$/.test(window.location.pathname) ? <SupabaseAdminView /> : <WorkspaceApp />;
+}
+
+function WorkspaceApp() {
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/site-config', { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const config = await response.json();
+        if (!controller.signal.aborted && typeof config.announcement === 'string') {
+          setAnnouncement(config.announcement);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   // App Language State
   const [lang, setLang] = useState<AppLanguage>(() => {
     const saved = localStorage.getItem('app_lang');
@@ -1279,7 +1300,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
-      {/* Top Navigation Bar */}
+      {announcement && <p className="px-4 pt-2 text-center">{announcement}</p>}
+{/* Top Navigation Bar */}
+      <div className="flex justify-end px-4 pt-2"><VisitorAccountControl lang={lang} /></div>
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
