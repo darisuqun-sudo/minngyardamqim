@@ -135,22 +135,22 @@ export const Navbar: React.FC<NavbarProps> = ({
       className="sticky top-0 z-50 w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        <div className="flex h-16 min-w-0 items-center justify-between gap-2">
           {/* Brand Logo & Title */}
           <div
             onClick={() => setActiveTab('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+            className="group flex min-w-0 items-center gap-2.5 text-start"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
+            <div className="w-9 h-9 shrink-0 sm:w-10 sm:h-10 rounded-2xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
               <Sparkles className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h1 className="truncate text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">
                   {t.appName}
                 </h1>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">
+              <p className="hidden truncate text-[10px] text-slate-500 dark:text-slate-400 sm:block">
                 {t.appSubtitle}
               </p>
             </div>
@@ -180,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
 
           {/* Action Buttons: Search/Command Palette + Voice AI + Language + Theme + Mobile Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Command Palette Trigger Button */}
             {onOpenCommandPalette && (
               <button
@@ -290,6 +290,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Mobile / Tablet Menu Toggle */}
             <button
               id="mobile-menu-toggle-btn"
+              aria-label={{ ug: "تىزىملىك", en: "Menu", tr: "Menü", ar: "القائمة" }[lang] ?? "Menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls={mobileMenuOpen ? "mobile-nav" : undefined}
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="xl:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
             >
@@ -301,7 +304,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="xl:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 pt-2 pb-4 space-y-1">
+        <nav id="mobile-nav" className="max-h-[calc(100dvh-4rem)] space-y-1 overflow-y-auto border-t border-slate-200 bg-white/95 px-4 pb-4 pt-2 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 xl:hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -323,7 +326,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             );
           })}
-        </div>
+        </nav>
       )}
     </header>
   );
