@@ -4,6 +4,11 @@ export const githubExportEnabled = false;
 
 export const managedModules = ['codingStudio', 'imageStudio', 'languageTutor', 'contractBuilder'] as const;
 export type ManagedModule = typeof managedModules[number];
+
+export function isSiteTabEnabled(tab: string, modules?: SiteConfig['modules']): boolean {
+  const module = managedModules.find((entry) => entry === tab || (entry === 'codingStudio' && tab === 'codeStudio'));
+  return module === undefined || modules?.[module] !== false;
+}
 export const chatModels = GEMINI_MODELS.filter(({ category }) => category !== 'vision' && category !== 'audio');
 export const defaultChatModel = chatModels[0].id;
 

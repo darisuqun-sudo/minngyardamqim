@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { defaultSiteConfig } from '../src/siteConfig.ts';
+import { defaultSiteConfig, isSiteTabEnabled } from '../src/siteConfig.ts';
 import { createSupabaseStore } from '../server/supabaseStore.ts';
 
 Object.assign(process.env, {
@@ -88,6 +88,23 @@ try {
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 200);
   assert.equal((await req('admin/config', 'PUT', { ...config, announcement: 'fixture-updated' }, admin)).status, 200);
   assert.equal((await (await req('site-config')).json()).announcement, 'fixture-updated');
+  assert.equal((await req('admin/config', 'PUT', config)).status, 401);
+  const disabled = { ...config, modules: { ...config.modules, codingStudio: false, languageTutor: false, imageStudio: false, contractBuilder: false } };
+  assert.equal((await req('admin/config', 'PUT', disabled, admin)).status, 200);
+  const saved = await (await req('site-config')).json();
+  assert.equal(saved.modules.codingStudio, false);
+  assert.equal(saved.modules.languageTutor, false);
+  assert.equal(isSiteTabEnabled('codeStudio', saved.modules), false);
+  assert.equal(isSiteTabEnabled('productivity', saved.modules), true);
+  const disabledCode = await req('CODE/generate', 'POST', {});
+  assert.equal(disabledCode.status, 503);
+  assert.equal((await disabledCode.json()).error, 'This module is temporarily unavailable');
+  for (const route of ['language-tutor/generate-lesson', 'image/generate', 'contract/generate']) {
+    assert.equal((await req(route, 'POST', {})).status, 503);
+  }
+  assert.equal((await req('admin/config', 'PUT', defaultSiteConfig, admin)).status, 200);
+  assert.equal((await (await req('site-config')).json()).announcement, '');
+  assert.notEqual((await req('language-tutor/generate-lesson', 'POST', {})).status, 503);
   assert.equal((await req('admin/logout', 'POST', undefined, admin)).status, 204);
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 401);
   const account = { username: 'fixturevisitor', password: 'fixture-password-only' };
@@ -97,7 +114,7 @@ try {
   assert.equal((await (await req('account/session', 'GET', undefined, visitorSession)).json()).account.username, account.username);
   assert.equal((await req('account/login', 'POST', account)).status, 200);
   assert.equal((await req('account/logout', 'POST', undefined, visitorSession)).status, 204);
-  console.log('PASS: Vercel rewrite, public config and redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
+  console.log('PASS: Vercel rewrite, announcement publish and clear, module access controls, public config redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
 } finally {
   app.closeAllConnections();
   app.close();

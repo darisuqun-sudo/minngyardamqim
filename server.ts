@@ -68,6 +68,16 @@ if (useSupabase) {
     if (status === 400 || status === 413) return res.status(status).json({ error: "Invalid request" });
     return res.status(503).json({ error: "Account service is temporarily unavailable" });
   });
+  app.use(async (req, res, next) => {
+    try {
+      if (await siteAdmin.isModuleDisabled(req.path.toLowerCase())) {
+        return res.status(503).json({ error: "This module is temporarily unavailable" });
+      }
+      next();
+    } catch {
+      res.status(503).json({ error: "Site settings are temporarily unavailable" });
+    }
+  });
   app.get("/api/site-config", async (_req, res) => {
     res.set("Cache-Control", "no-store");
     try {

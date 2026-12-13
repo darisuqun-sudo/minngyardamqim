@@ -81,21 +81,22 @@ import { Footer } from './components/Footer';
 
 import { VisitorAccountControl } from "./components/VisitorAccountControl";
 import { SupabaseAdminView } from "./components/SupabaseAdminView";
+import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
 export default function App() {
   return /^\/admin\/?$/.test(window.location.pathname) ? <SupabaseAdminView /> : <WorkspaceApp />;
 }
 
 function WorkspaceApp() {
-  const [announcement, setAnnouncement] = useState('');
+  const [siteConfig, setSiteConfig] = useState<PublicSiteConfig>();
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/site-config', { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return;
-        const config = await response.json();
+        const config = await response.json() as PublicSiteConfig;
         if (!controller.signal.aborted && typeof config.announcement === 'string') {
-          setAnnouncement(config.announcement);
+          setSiteConfig(config);
         }
       })
       .catch(() => {});
@@ -113,7 +114,14 @@ function WorkspaceApp() {
     return (saved as ThemeMode) || 'light';
   });
 
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [requestedTab, setRequestedTab] = useState<NavTab>('dashboard');
+  const [moduleUnavailable, setModuleUnavailable] = useState(false);
+  const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'dashboard';
+  const setActiveTab = (tab: NavTab) => {
+    const enabled = isSiteTabEnabled(tab, siteConfig?.modules);
+    setModuleUnavailable(!enabled);
+    if (enabled) setRequestedTab(tab);
+  };
   const [selectedPillarId, setSelectedPillarId] = useState<string>('frontend-ui');
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
@@ -1300,10 +1308,19 @@ function WorkspaceApp() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
-      {announcement && <p className="px-4 pt-2 text-center">{announcement}</p>}
-{/* Top Navigation Bar */}
+      {siteConfig?.announcement && <p className="whitespace-pre-wrap break-words px-4 pt-2 text-center">{siteConfig.announcement}</p>}
+      {moduleUnavailable && <p className="px-4 pt-2 text-center" role="status">{
+        ({
+          ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
+          en: 'This module is temporarily unavailable.',
+          tr: 'Bu bölüm geçici olarak kapalı.',
+          ar: 'هذه الوحدة غير متاحة مؤقتًا.',
+        })[lang] ?? 'This module is temporarily unavailable.'
+      }</p>}
+      {/* Top Navigation Bar */}
       <div className="flex justify-end px-4 pt-2"><VisitorAccountControl lang={lang} /></div>
       <Navbar
+        visibleModules={siteConfig?.modules}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         lang={lang}

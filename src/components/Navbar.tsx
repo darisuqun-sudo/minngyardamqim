@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { isSiteTabEnabled, type SiteConfig } from '../siteConfig';
 import {
   Sparkles,
   Layout,
@@ -38,6 +39,7 @@ import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
 interface NavbarProps {
+  visibleModules?: SiteConfig['modules'];
   lang: AppLanguage;
   setLang: (lang: AppLanguage) => void;
   themeMode: ThemeMode;
@@ -49,6 +51,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
+  visibleModules,
   lang,
   setLang,
   themeMode,
@@ -80,7 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const navItems: { id: NavTab; label: string; icon: any }[] = [
+  const allNavItems: { id: NavTab; label: string; icon: React.ElementType }[] = [
     { id: 'dashboard', label: t.hub, icon: Sparkles },
     { id: 'codingStudio', label: t.codingStudio || 'Coding Studio', icon: Code2 },
     { id: 'imageStudio', label: t.imageStudio || 'AI Image Studio', icon: Palette },
@@ -107,6 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'focus', label: t.focusAndTools, icon: Timer },
     { id: 'settings', label: t.settings, icon: Settings },
   ];
+  const navItems = allNavItems.filter(({ id }) => isSiteTabEnabled(id, visibleModules));
 
   const languages: { code: AppLanguage; label: string; nativeName: string; flag: string }[] = [
     { code: 'ug', label: 'ئۇيغۇرچە', nativeName: 'Uyghur', flag: '🌙' },
