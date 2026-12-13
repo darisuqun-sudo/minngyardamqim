@@ -48,6 +48,7 @@ import {
   INITIAL_MORNING_BRIEFING,
 } from './data/extendedData';
 import { Navbar } from './components/Navbar';
+import { navigationLabels, SiteNavigation } from './components/SiteNavigation';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
@@ -88,6 +89,7 @@ export default function App() {
 }
 
 function WorkspaceApp() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfig>();
   useEffect(() => {
     const controller = new AbortController();
@@ -1307,21 +1309,10 @@ function WorkspaceApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
-      {siteConfig?.announcement && <p className="whitespace-pre-wrap break-words px-4 pt-2 text-center">{siteConfig.announcement}</p>}
-      {moduleUnavailable && <p className="px-4 pt-2 text-center" role="status">{
-        ({
-          ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
-          en: 'This module is temporarily unavailable.',
-          tr: 'Bu bölüm geçici olarak kapalı.',
-          ar: 'هذه الوحدة غير متاحة مؤقتًا.',
-        })[lang] ?? 'This module is temporarily unavailable.'
-      }</p>}
-      {/* Top Navigation Bar */}
-      <div className="flex justify-end px-4 pt-2"><VisitorAccountControl lang={lang} /></div>
+    <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
       <Navbar
-        visibleModules={siteConfig?.modules}
-        activeTab={activeTab}
+        mobileMenuOpen={mobileMenuOpen}
+        toggleMobileMenu={() => setMobileMenuOpen(open => !open)}
         setActiveTab={setActiveTab}
         lang={lang}
         setLang={setLang}
@@ -1331,8 +1322,44 @@ function WorkspaceApp() {
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
-      {/* Main Content Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="flex flex-1">
+        <aside
+          id="site-sidebar"
+          className={`workspace-sidebar ${mobileMenuOpen ? 'block' : 'hidden'} fixed start-0 top-16 z-40 max-h-[calc(100dvh-4rem)] w-[min(21rem,calc(100%-1.75rem))] overflow-y-auto shadow-xl lg:sticky lg:top-16 lg:z-auto lg:block lg:w-[clamp(14rem,19vw,17rem)] lg:shrink-0 lg:self-start lg:shadow-none`}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && mobileMenuOpen) {
+              setMobileMenuOpen(false);
+              document.getElementById('mobile-menu-toggle-btn')?.focus();
+            }
+          }}
+        >
+          <h2 className="px-4 pt-4 text-sm font-bold">{navigationLabels[lang].menu}</h2>
+          <VisitorAccountControl lang={lang} sidebar />
+          <SiteNavigation
+            lang={lang}
+            activeTab={activeTab}
+            modules={siteConfig?.modules}
+            onSelectTab={tab => {
+              setActiveTab(tab);
+              setMobileMenuOpen(false);
+            }}
+          />
+        </aside>
+
+        <main className="min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
+          {siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
+            {siteConfig.announcement.split(/(https:\/\/minngyardamqim-apps\.vercel\.app\/)/g).map((part, index) => index % 2 === 1
+              ? <a key={index} href={part} className="underline"><bdi dir="ltr">{part}</bdi></a>
+              : part)}
+          </p>}
+          {moduleUnavailable && <p className="mb-3" role="status">{
+            ({
+              ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
+              en: 'This module is temporarily unavailable.',
+              tr: 'Bu bölüm geçici olarak kapalı.',
+              ar: 'هذه الوحدة غير متاحة مؤقتًا.',
+            })[lang]
+          }</p>}
         {activeTab === 'dashboard' && (
           <OverviewDashboard
             lang={lang}
@@ -1623,7 +1650,8 @@ function WorkspaceApp() {
             onResetDefaults={handleResetDefaults}
           />
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Global Command Palette & Quick Search Modal */}
       <CommandPaletteModal
