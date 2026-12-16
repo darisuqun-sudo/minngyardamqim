@@ -63,6 +63,7 @@ interface CommandPaletteModalProps {
   tasks: TaskItem[];
   notes: NoteItem[];
   events: CalendarEvent[];
+  docs: KnowledgeDoc[];
   blueprints: ProjectBlueprint[];
 }
 
@@ -78,6 +79,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   tasks,
   notes,
   events,
+  docs,
   blueprints,
 }) => {
   const [query, setQuery] = useState('');
@@ -100,11 +102,29 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   // Build navigation and action options
   const navigationItems: PaletteItem[] = [
     { id: 'nav-dashboard', title: t.hub, category: 'Navigation', icon: Sparkles, action: () => { setActiveTab('dashboard'); onClose(); } },
-    { id: 'nav-tools', title: {ug:'قوراللار',en:'Tools',tr:'Araçlar',ar:'الأدوات'}[lang], category: 'Navigation', icon: Layout, action: () => { setActiveTab('tools'); onClose(); } },
+    { id: 'nav-codingStudio', title: t.codingStudio || 'Coding & Developer Studio', category: 'Navigation', icon: Code2, action: () => { setActiveTab('codingStudio'); onClose(); } },
+    { id: 'nav-imageStudio', title: t.imageStudio || 'AI Image & Logo Studio', category: 'Navigation', icon: Palette, action: () => { setActiveTab('imageStudio'); onClose(); } },
+    { id: 'nav-languageTutor', title: t.languageTutor || 'AI Language Tutor', category: 'Navigation', icon: Languages, action: () => { setActiveTab('languageTutor'); onClose(); } },
+    { id: 'nav-contractBuilder', title: t.contractBuilder || 'Smart Contracts & Docs', category: 'Navigation', icon: ScrollText, action: () => { setActiveTab('contractBuilder'); onClose(); } },
+    { id: 'nav-mindfulness', title: t.mindfulness || 'Mindfulness & Breathing', category: 'Navigation', icon: Heart, action: () => { setActiveTab('mindfulness'); onClose(); } },
+    { id: 'nav-cloudSync', title: t.cloudSync || 'Cloud Sync & Backup', category: 'Navigation', icon: Cloud, action: () => { setActiveTab('cloudSync'); onClose(); } },
+    { id: 'nav-voicememos', title: t.voiceMemos || 'AI Voice Memos', category: 'Navigation', icon: Mic, action: () => { setActiveTab('voicememos'); onClose(); } },
+    { id: 'nav-analytics', title: t.analytics || 'Analytics & Insights', category: 'Navigation', icon: Sparkles, action: () => { setActiveTab('analytics'); onClose(); } },
+    { id: 'nav-docExporter', title: t.docExporter || 'Document Studio & PDF Export', category: 'Navigation', icon: FileText, action: () => { setActiveTab('docExporter'); onClose(); } },
+    { id: 'nav-webReader', title: t.webReader || 'Web Reader & Article Synthesizer', category: 'Navigation', icon: Sparkles, action: () => { setActiveTab('webReader'); onClose(); } },
+    { id: 'nav-okrGoals', title: t.okrGoals || 'Strategic OKRs & Goal Tracker', category: 'Navigation', icon: Sparkles, action: () => { setActiveTab('okrGoals'); onClose(); } },
+    { id: 'nav-blueprint', title: t.blueprint, category: 'Navigation', icon: Layout, action: () => { setActiveTab('blueprint'); onClose(); } },
     { id: 'nav-assistant', title: t.assistant, category: 'Navigation', icon: Bot, action: () => { setActiveTab('assistant'); onClose(); } },
     { id: 'nav-calendar', title: t.calendar, category: 'Navigation', icon: Calendar, action: () => { setActiveTab('calendar'); onClose(); } },
+    { id: 'nav-knowledge', title: t.knowledge, category: 'Navigation', icon: BookOpen, action: () => { setActiveTab('knowledge'); onClose(); } },
     { id: 'nav-projects', title: t.projects, category: 'Navigation', icon: FolderGit2, action: () => { setActiveTab('projects'); onClose(); } },
+    { id: 'nav-flashcards', title: t.flashcards, category: 'Navigation', icon: BrainCircuit, action: () => { setActiveTab('flashcards'); onClose(); } },
+    { id: 'nav-mindmap', title: t.mindmap, category: 'Navigation', icon: Network, action: () => { setActiveTab('mindmap'); onClose(); } },
+    { id: 'nav-standup', title: t.standup, category: 'Navigation', icon: ClipboardList, action: () => { setActiveTab('standup'); onClose(); } },
+    { id: 'nav-promptlab', title: t.promptlab, category: 'Navigation', icon: Terminal, action: () => { setActiveTab('promptlab'); onClose(); } },
+    { id: 'nav-finance', title: t.financeAndHabits, category: 'Navigation', icon: Flame, action: () => { setActiveTab('financeAndHabits'); onClose(); } },
     { id: 'nav-productivity', title: t.tasksAndNotes, category: 'Navigation', icon: CheckSquare, action: () => { setActiveTab('productivity'); onClose(); } },
+    { id: 'nav-focus', title: t.focusAndTools, category: 'Navigation', icon: Timer, action: () => { setActiveTab('focus'); onClose(); } },
     { id: 'nav-settings', title: t.settings, category: 'Navigation', icon: Settings, action: () => { setActiveTab('settings'); onClose(); } },
   ];
 
@@ -143,6 +163,17 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Notes',
       icon: FileText,
       action: () => { setActiveTab('productivity'); onClose(); },
+    });
+  });
+
+  docs.forEach((dc) => {
+    dynamicItems.push({
+      id: `doc-${dc.id}`,
+      title: dc.title,
+      subtitle: `Knowledge Doc • ${dc.fileType}`,
+      category: 'Knowledge',
+      icon: BookOpen,
+      action: () => { setActiveTab('knowledge'); onClose(); },
     });
   });
 
