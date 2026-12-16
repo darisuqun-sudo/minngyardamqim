@@ -1,67 +1,31 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { isSiteTabEnabled, type SiteConfig } from '../siteConfig';
-import {
-  Sparkles,
-  Layout,
-  Bot,
-  Calendar,
-  BookOpen,
-  FolderGit2,
-  Flame,
-  CheckSquare,
-  Timer,
-  Settings,
-  Moon,
-  Sun,
-  Globe,
-  Menu,
-  X,
-  Mic,
-  ChevronDown,
-  Check,
-  Search,
-  BrainCircuit,
-  Network,
-  ClipboardList,
-  Terminal,
-  TrendingUp,
-  FileDown,
-  Target,
-  FileAudio,
-  Code2,
-  Languages,
-  ScrollText,
-  Heart,
-  Cloud,
-  Palette,
-} from 'lucide-react';
+import { Check, ChevronDown, Menu, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
 import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
 interface NavbarProps {
-  visibleModules?: SiteConfig['modules'];
   lang: AppLanguage;
   setLang: (lang: AppLanguage) => void;
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
-  activeTab: NavTab;
+  mobileMenuOpen: boolean;
+  toggleMobileMenu: () => void;
   setActiveTab: (tab: NavTab) => void;
   onOpenVoiceModal: () => void;
   onOpenCommandPalette?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  visibleModules,
   lang,
   setLang,
   themeMode,
   setThemeMode,
-  activeTab,
+  mobileMenuOpen,
+  toggleMobileMenu,
   setActiveTab,
   onOpenVoiceModal,
   onOpenCommandPalette,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
 
@@ -82,35 +46,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const allNavItems: { id: NavTab; label: string; icon: React.ElementType }[] = [
-    { id: 'dashboard', label: t.hub, icon: Sparkles },
-    { id: 'codingStudio', label: t.codingStudio || 'Coding Studio', icon: Code2 },
-    { id: 'imageStudio', label: t.imageStudio || 'AI Image Studio', icon: Palette },
-    { id: 'languageTutor', label: t.languageTutor || 'Language Tutor', icon: Languages },
-    { id: 'contractBuilder', label: t.contractBuilder || 'Contracts & Docs', icon: ScrollText },
-    { id: 'mindfulness', label: t.mindfulness || 'Mindfulness', icon: Heart },
-    { id: 'cloudSync', label: t.cloudSync || 'Cloud Sync', icon: Cloud },
-    { id: 'projects', label: t.projects, icon: FolderGit2 },
-    { id: 'voicememos', label: t.voiceMemos || 'Voice Memos', icon: Mic },
-    { id: 'analytics', label: t.analytics || 'Analytics', icon: TrendingUp },
-    { id: 'docExporter', label: t.docExporter || 'Exporter', icon: FileDown },
-    { id: 'webReader', label: t.webReader || 'Web Reader', icon: Globe },
-    { id: 'okrGoals', label: t.okrGoals || 'OKRs', icon: Target },
-    { id: 'blueprint', label: t.blueprint, icon: Layout },
-    { id: 'assistant', label: t.assistant, icon: Bot },
-    { id: 'calendar', label: t.calendar, icon: Calendar },
-    { id: 'knowledge', label: t.knowledge, icon: BookOpen },
-    { id: 'flashcards', label: t.flashcards, icon: BrainCircuit },
-    { id: 'mindmap', label: t.mindmap, icon: Network },
-    { id: 'standup', label: t.standup, icon: ClipboardList },
-    { id: 'promptlab', label: t.promptlab, icon: Terminal },
-    { id: 'financeAndHabits', label: t.financeAndHabits, icon: Flame },
-    { id: 'productivity', label: t.tasksAndNotes, icon: CheckSquare },
-    { id: 'focus', label: t.focusAndTools, icon: Timer },
-    { id: 'settings', label: t.settings, icon: Settings },
-  ];
-  const navItems = allNavItems.filter(({ id }) => isSiteTabEnabled(id, visibleModules));
 
   const languages: { code: AppLanguage; label: string; nativeName: string; flag: string }[] = [
     { code: 'ug', label: 'ئۇيغۇرچە', nativeName: 'Uyghur', flag: '🌙' },
@@ -134,11 +69,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       id="main-app-header"
       className="sticky top-0 z-50 w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"
     >
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="w-full px-3 sm:px-6 lg:px-8">
         <div className="flex h-16 min-w-0 items-center justify-between gap-2">
           {/* Brand Logo & Title */}
-          <div
-            onClick={() => setActiveTab('dashboard')}
+          <button
+            type="button"
+            onClick={() => {
+              if (mobileMenuOpen) toggleMobileMenu();
+              setActiveTab('dashboard');
+            }}
             className="group flex min-w-0 items-center gap-2.5 text-start"
           >
             <div className="w-9 h-9 shrink-0 sm:w-10 sm:h-10 rounded-2xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
@@ -154,30 +93,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {t.appSubtitle}
               </p>
             </div>
-          </div>
-
-          {/* Desktop Navigation Links (Scrollable if many tabs) */}
-          <nav className="hidden xl:flex items-center gap-0.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-2xl border border-slate-200 dark:border-slate-700/60 overflow-x-auto max-w-[620px]">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  id={`nav-tab-${item.id}`}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
-                    isActive
-                      ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-slate-700/40'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600 dark:text-indigo-400' : ''}`} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+          </button>
 
           {/* Action Buttons: Search/Command Palette + Voice AI + Language + Theme + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -292,9 +208,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="mobile-menu-toggle-btn"
               aria-label={{ ug: "تىزىملىك", en: "Menu", tr: "Menü", ar: "القائمة" }[lang] ?? "Menu"}
               aria-expanded={mobileMenuOpen}
-              aria-controls={mobileMenuOpen ? "mobile-nav" : undefined}
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="xl:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
+              aria-controls="site-sidebar"
+              onClick={toggleMobileMenu}
+              className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -302,32 +218,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <nav id="mobile-nav" className="max-h-[calc(100dvh-4rem)] space-y-1 overflow-y-auto border-t border-slate-200 bg-white/95 px-4 pb-4 pt-2 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 xl:hidden">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
     </header>
   );
 };
