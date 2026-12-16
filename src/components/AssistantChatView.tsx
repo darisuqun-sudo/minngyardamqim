@@ -69,6 +69,8 @@ import ReactMarkdown from 'react-markdown';
 import { AppLanguage, ChatMessage, ChatAttachment, AssistantPersona, ChatSession, NoteItem } from '../types';
 import { LOCALIZED_PERSONAS } from '../data/localizedData';
 import { TRANSLATIONS } from '../data/translations';
+import { LiveCanvasSandbox, CanvasDocument } from './LiveCanvasSandbox';
+import { GitHubExportModal } from './GitHubExportModal';
 import { ModelSelectorModal } from './ModelSelectorModal';
 import { GoogleDriveModal } from './GoogleDriveModal';
 import { getGeminiModelById, DEFAULT_GEMINI_MODEL_ID, GEMINI_MODELS } from '../data/geminiModels';
@@ -100,7 +102,6 @@ interface AssistantChatViewProps {
   onOpenVoiceModal?: () => void;
   notes?: NoteItem[];
   onSaveNote?: (note: NoteItem) => void;
-  onDraftTask?: (content: string) => void;
 }
 
 export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
@@ -122,7 +123,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   onOpenVoiceModal,
   notes,
   onSaveNote,
-  onDraftTask,
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
@@ -296,6 +296,9 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [autoTTS, setAutoTTS] = useState<boolean>(() => {
     return localStorage.getItem('assistant_auto_tts') === 'true';
   });
+  const [isCanvasOpen, setIsCanvasOpen] = useState<boolean>(false);
+  const [canvasDoc, setCanvasDoc] = useState<CanvasDocument | null>(null);
+  const [gitHubExportData, setGitHubExportData] = useState<{ code: string; language: string; filename: string } | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -330,6 +333,29 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   const pinnedSessions = filteredSessions.filter((s) => s.pinned);
   const unpinnedSessions = filteredSessions.filter((s) => !s.pinned);
+
+  // Helper to open any code block in the Live Canvas
+  const handleOpenInCanvas = (code: string, language: string, title?: string) => {
+    const cleanLang = (language || 'html').replace(/^language-/, '').toLowerCase();
+    let docType: 'web' | 'markdown' | 'code' | 'json' = 'code';
+    if (['html', 'htm', 'react', 'jsx', 'tsx', 'svg', 'vue'].includes(cleanLang)) {
+      docType = 'web';
+    } else if (['md', 'markdown'].includes(cleanLang)) {
+      docType = 'markdown';
+    } else if (['json'].includes(cleanLang)) {
+      docType = 'json';
+    }
+
+    setCanvasDoc({
+      id: `doc-${Date.now()}`,
+      title: title || `${cleanLang.toUpperCase()} ${lang === 'ug' ? 'پروگراممىسى' : 'Snippet'}`,
+      language: cleanLang,
+      code: code.trim(),
+      type: docType,
+      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    setIsCanvasOpen(true);
+  };
 
   const handleStartRename = (session: ChatSession, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -1151,7 +1177,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   };
 
   return (
-    <div id="assistant-chat-container" className="space-y-4 pb-16 relative">
+    <div id="assistant-chat-container" data-canvas-open={isCanvasOpen} className="space-y-4 pb-16 relative">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
@@ -1190,8 +1216,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
 
       {/* Personas Carousel / Selector Bar */}
-      <details className="core-personas">
-        <summary>
+      <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -1204,7 +1230,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 : 'Select Assistant Persona:'}
             </span>
           </div>
-        </summary>
+        </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {LOCALIZED_PERSONAS.map((persona) => {
@@ -1240,10 +1266,10 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             );
           })}
         </div>
-      </details>
+      </div>
 
       {/* Main Workspace Layout (Single Chat vs Split Workspace Canvas) */}
-      <div className="w-full">
+      <div className={isCanvasOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start w-full' : 'w-full'}>
         {/* Main Chat Stream Container with Drag & Drop */}
         <div
           data-split-chat-window
@@ -1262,7 +1288,11 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               handleFiles(e.dataTransfer.files);
             }
           }}
-          className={`relative rounded-3xl bg-white dark:bg-slate-900 border transition-all shadow-sm flex flex-col max-w-5xl mx-auto h-[calc(100vh-140px)] min-h-[660px] ${
+          className={`relative rounded-3xl bg-white dark:bg-slate-900 border transition-all shadow-sm flex flex-col ${
+            isCanvasOpen
+              ? 'xl:col-span-5 h-[calc(100vh-140px)] min-h-[660px]'
+              : 'max-w-5xl mx-auto h-[calc(100vh-140px)] min-h-[660px]'
+          } ${
             isDraggingOver
               ? 'border-indigo-500 ring-2 ring-indigo-500/30'
               : 'border-slate-200 dark:border-slate-800'
@@ -1345,6 +1375,29 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 {lang === 'ug' ? currentModelInfo.badgeUg : currentModelInfo.badgeEn}
               </span>
               <ChevronDown className="w-3 h-3 text-indigo-400" />
+            </button>
+
+            {/* Live Split Canvas Workspace Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsCanvasOpen(!isCanvasOpen)}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
+                isCanvasOpen
+                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
+                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60'
+              }`}
+              title={lang === 'ug' ? 'خىزمەت بوشلۇقى تاختىسى' : 'Split Workspace Canvas'}
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">
+                {lang === 'ug'
+                  ? 'خىزمەت تاختىسى'
+                  : lang === 'tr'
+                  ? 'Çalışma Tuvali'
+                  : lang === 'ar'
+                  ? 'لوحة العمل'
+                  : 'Split Canvas'}
+              </span>
             </button>
 
             {/* Voice Mode */}
@@ -1732,6 +1785,47 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                       </span>
                                       <div className="flex items-center gap-1.5">
                                         <button
+                                          onClick={() =>
+                                            handleOpenInCanvas(
+                                              codeContent,
+                                              langType || 'html',
+                                              `${(langType || 'Code').toUpperCase()} Snippet`
+                                            )
+                                          }
+                                          className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium flex items-center gap-1 text-[11px] shadow-xs cursor-pointer transition-colors"
+                                          title={
+                                            lang === 'ug'
+                                              ? 'خىزمەت تاختىسىدا ئېچىپ كۆرۈش'
+                                              : 'Open & Run in Live Canvas'
+                                          }
+                                        >
+                                          <Play className="w-3 h-3 fill-current" />
+                                          <span>
+                                            {lang === 'ug'
+                                              ? 'ئىجرا قىلىش'
+                                              : lang === 'tr'
+                                              ? 'Tuvalde Çalıştır'
+                                              : lang === 'ar'
+                                              ? 'تشغيل في اللوحة'
+                                              : 'Run in Canvas'}
+                                          </span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setGitHubExportData({
+                                              code: codeContent,
+                                              language: langType || 'text',
+                                              filename: `${(langType || 'code').toLowerCase()}-snippet`,
+                                            })
+                                          }
+                                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium flex items-center gap-1 text-[11px] border border-slate-700/80 shadow-2xs cursor-pointer transition-colors"
+                                          title={lang === 'ug' ? 'گىتخوپقا (GitHub) يۈكلەش' : 'Push to GitHub'}
+                                        >
+                                          <Github className="w-3 h-3 text-emerald-400" />
+                                          <span>{lang === 'ug' ? 'GitHub' : 'GitHub'}</span>
+                                        </button>
+                                        <button
                                           type="button"
                                           onClick={async () => {
                                             await copyTextToClipboard(codeContent);
@@ -1793,8 +1887,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       </div>
                       {!isUser && (
                         <div className="flex items-center gap-1">
-                          {onDraftTask && !msg.id?.startsWith('msg-err-') && msg.content.trim() && <button type="button" className="core-reply-task"
-                            onClick={() => onDraftTask(msg.content)}>{ { ug:'ۋەزىپىگە ئايلاندۇرۇش', en:'Turn into task', tr:'Göreve dönüştür', ar:'حوّل إلى مهمة' }[lang] }</button>}
                           {/* Read Aloud Button (Icon-Only) */}
                           <button
                             type="button"
@@ -2644,7 +2736,17 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                   )}
                 </div>
 
-
+                {/* 3. [ 📁 Local v ] (Matching User Photo) */}
+                <button
+                  type="button"
+                  onClick={() => setIsCanvasOpen(!isCanvasOpen)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs"
+                  title={lang === 'ug' ? 'خىزمەت مۇھىتى: Local' : 'Execution Environment: Local'}
+                >
+                  <Folder className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Local</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
               </div>
 
               {/* Right Side: Voice Dictation & Send Button */}
@@ -2696,7 +2798,30 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         </div>
       </div>
 
-      </div>
+      {/* Live Canvas Workspace in Split Mode (Google AI Studio style) */}
+      {isCanvasOpen && (
+        <div className="xl:col-span-7 w-full h-[calc(100vh-140px)] min-h-[660px] sticky top-4">
+          <LiveCanvasSandbox
+            lang={lang}
+            activeDoc={canvasDoc}
+            onUpdateDoc={(updated) => setCanvasDoc(updated)}
+            onClose={() => setIsCanvasOpen(false)}
+          />
+        </div>
+      )}
+    </div>
+
+      {/* GitHub Export & Push Modal */}
+      {gitHubExportData && (
+        <GitHubExportModal
+          isOpen={Boolean(gitHubExportData)}
+          onClose={() => setGitHubExportData(null)}
+          code={gitHubExportData.code}
+          language={gitHubExportData.language}
+          suggestedFilename={gitHubExportData.filename}
+          lang={lang}
+        />
+      )}
 
       {/* Image Lightbox Modal */}
       {previewImageModal && (

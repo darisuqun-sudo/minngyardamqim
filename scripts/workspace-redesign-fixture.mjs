@@ -18,8 +18,14 @@ for (const lang of ['ug', 'en', 'tr', 'ar']) {
   assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1);
   assert.match(html, /id="hero-quick-ai-input"/);
   assert.match(html, /id="hero-quick-ai-submit-btn"/);
-  assert.equal((html.match(/class="studio-shortcut"/g) || []).length, 3);
+  assert.match(html, /A saved task/);
+  assert.match(html, /A saved note/);
   assert.doesNotMatch(html, /Do not expose the body/);
+  assert.match(html, /<progress value="50"/);
+  assert.match(html, /<details/);
+  const off = renderToStaticMarkup(createElement(OverviewDashboard, { ...data, lang, modules: { imageStudio: false } }));
+  assert.equal((off.match(/class="studio-shortcut"/g) || []).length + 1,
+    (html.match(/class="studio-shortcut"/g) || []).length, 'disabled studio is not a dashboard shortcut');
   const nav = renderToStaticMarkup(createElement(SiteNavigation, { lang, activeTab: 'dashboard', onSelectTab: noop }));
   assert.match(nav, /nav-group-0" aria-controls="nav-group-0-items" aria-expanded="true"/);
   assert.match(nav, /id="nav-tab-dashboard" type="button" aria-current="page"/);

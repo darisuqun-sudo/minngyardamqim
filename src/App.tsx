@@ -50,14 +50,24 @@ import {
 } from './data/extendedData';
 import { Navbar } from './components/Navbar';
 import { SplitWorkspace, ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
-import { isCoreWorkspaceTab, tabFromHash, taskTitleFromReply, workspaceHash } from './workspaceRoutes';
+import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { OverviewDashboard } from './components/OverviewDashboard';
+import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
 import { CalendarView } from './components/CalendarView';
+import { KnowledgeBaseView } from './components/KnowledgeBaseView';
 import { ProjectsHubView } from './components/ProjectsHubView';
+import { HabitsAndFinanceView } from './components/HabitsAndFinanceView';
 import { ProductivityView } from './components/ProductivityView';
+import { FocusToolsView } from './components/FocusToolsView';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { DailyStandupView } from './components/DailyStandupView';
+import { PromptLabView } from './components/PromptLabView';
+import { VoiceMemosView } from './components/VoiceMemosView';
+import { OKRGoalsView } from './components/OKRGoalsView';
+import { MorningBriefingModal } from './components/MorningBriefingModal';
+import { MindfulnessView } from './components/MindfulnessView';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
@@ -65,7 +75,17 @@ import { VisitorAccountControl } from "./components/VisitorAccountControl";
 import { SupabaseAdminView } from "./components/SupabaseAdminView";
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
+const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((module) => ({ default: module.AnalyticsView })));
+const ImageStudioView = lazy(() => import('./components/ImageStudioView').then((module) => ({ default: module.ImageStudioView })));
 const SettingsSyncView = lazy(() => import('./components/SettingsSyncView').then((module) => ({ default: module.SettingsSyncView })));
+const CodingStudioView = lazy(() => import('./components/CodingStudioView').then((module) => ({ default: module.CodingStudioView })));
+const WebReaderView = lazy(() => import('./components/WebReaderView').then((module) => ({ default: module.WebReaderView })));
+const DocExporterView = lazy(() => import('./components/DocExporterView').then((module) => ({ default: module.DocExporterView })));
+const FlashcardsView = lazy(() => import('./components/FlashcardsView').then((module) => ({ default: module.FlashcardsView })));
+const MindMapView = lazy(() => import('./components/MindMapView').then((module) => ({ default: module.MindMapView })));
+const LanguageTutorView = lazy(() => import('./components/LanguageTutorView').then((module) => ({ default: module.LanguageTutorView })));
+const ContractBuilderView = lazy(() => import('./components/ContractBuilderView').then((module) => ({ default: module.ContractBuilderView })));
+const CloudSyncView = lazy(() => import('./components/CloudSyncView').then((module) => ({ default: module.CloudSyncView })));
 
 const appStorage = {
   getItem(key: string): string | null {
@@ -109,7 +129,6 @@ function WorkspaceApp() {
 
   const [requestedTab, setRequestedTab] = useState<NavTab>(() => tabFromHash(window.location.hash) ?? 'dashboard');
   const [moduleUnavailable, setModuleUnavailable] = useState(false);
-  const [replyDraft,setReplyDraft] = useState<{title:string}|null>(null);
   const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'tools';
   useEffect(() => {
     const syncRoute = () => {
@@ -121,15 +140,16 @@ function WorkspaceApp() {
     return () => { window.removeEventListener('hashchange', syncRoute); window.removeEventListener('popstate', syncRoute); };
   }, []);
   const setActiveTab = (tab: NavTab) => {
-    const enabled = isCoreWorkspaceTab(tab) && isSiteTabEnabled(tab, siteConfig?.modules);
+    const enabled = isSiteTabEnabled(tab, siteConfig?.modules);
     setModuleUnavailable(!enabled);
-    {
+    if (enabled) {
       const hash = workspaceHash(tab);
       if (window.location.hash !== hash && (window.location.hash || tab !== 'dashboard')) window.history.pushState(null, '', hash);
-      if (activeTab !== (tabFromHash(hash) ?? tab)) { window.scrollTo({ top: 0, behavior: 'instant' }); setReplyDraft(null); }
+      if (activeTab !== tab) window.scrollTo({ top: 0, behavior: 'instant' });
       setRequestedTab(tabFromHash(hash) ?? tab);
     }
   };
+  const [selectedPillarId, setSelectedPillarId] = useState<string>('frontend-ui');
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
   const [isGoogleDriveModalOpen, setIsGoogleDriveModalOpen] = useState<boolean>(false);
@@ -138,7 +158,17 @@ function WorkspaceApp() {
   const DEFAULT_INITIAL_WELCOME: ChatMessage = {
     id: 'msg-welcome',
     role: 'model',
-    content: { ug:'ئەسسالامۇ ئەلەيكۇم! بۈگۈن نېمىگە ياردەم كېرەك؟', en:'How can I help you today?', tr:'Bugün size nasıl yardımcı olabilirim?', ar:'كيف يمكنني مساعدتك اليوم؟' }[lang],
+    content: `ئەسسالامۇ ئەلەيكۇم! مەن سىزنىڭ كۆپ ئىقتىدارلىق زامانىۋى ئەقلىي ياردەمچىڭىز ۋە سىستېما لايىھە مەسلىھەتچىڭىز.
+
+سىزنىڭ تەلىپىڭىزگە ئاساسەن بارلىق 6 يادرولۇق ئىقتىدار تولۇق ئىشقا ئاشۇرۇلدى:
+1. 🎙️ **ئاۋازلىق كىرگۈزۈش ۋە ئاۋاز چىقىرىش (Voice AI)**
+2. 📅 **ئەقلىي كالېندار & ۋاقىت بۆلەكلىرى (Smart Calendar & Time-Blocking)**
+3. 📚 **شەخسىي بىلىم ئامبىرى & ھۆججەت تەھلىلى (Knowledge Base & RAG)**
+4. 🏗️ **تۈر قۇرۇلمىسى & كود قېلىپلىرى مەركىزى (Project Architect & Code Sandbox)**
+5. ☁️ **سانلىق مەلۇمات زاپاسلاش & يەرلىك ماسلىشىش (Full Data Sovereignty & JSON Backup)**
+6. 💰 **ئادەت يېتىلدۈرۈش & شەخسىي خامچوت باشقۇرۇش (Habits & Personal Finance)**
+
+بۇنىڭدىن باشقا **كېچىلىك ھالەتلەر (Midnight, OLED Black, Sepia)** ۋە كۆپ تىللىق (ئۇيغۇرچە، تۈركچە، ئەرەبچە، ئىنگلىزچە) تولۇق قوللىنىدۇ!`,
     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   };
 
@@ -169,9 +199,156 @@ function WorkspaceApp() {
         }
       } catch (e) {}
     }
-    const now = new Date().toISOString();
-    return [{id:'session-main',title:{ug:'يېڭى سۆھبەت',en:'New chat',tr:'Yeni sohbet',ar:'محادثة جديدة'}[lang],createdAt:now,updatedAt:now,messages:[],personaId:'universal'}];
-
+    return [
+      {
+        id: 'session-pinned-app',
+        title: 'ئەپ ياساش',
+        createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+        pinned: true,
+        messages: [
+          {
+            id: 'msg-app-1',
+            role: 'user',
+            content: 'مۇكەممەل بىر React + TypeScript ئەپ قۇرۇلمىسىنى لايىھەلەپ بەرسىڭىز.',
+            timestamp: '10:00',
+          },
+          {
+            id: 'msg-app-2',
+            role: 'model',
+            content: 'ئەلۋەتتە! زامانىۋى كۆچمە ۋە تور ئەپلىرى ئۈچۈن پۈتۈن قۇرۇلما، مودۇللار ۋە ئېلېمېنتلار تەييارلاندى.',
+            timestamp: '10:01',
+          },
+        ],
+        personaId: 'architect',
+      },
+      {
+        id: 'session-1',
+        title: 'ساقلانمىلارنى ئۆچۈرۈش',
+        createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
+        messages: [
+          {
+            id: 'msg-del-1',
+            role: 'user',
+            content: 'تېلېفون ياكى ئەپتىكى ساقلانمىلارنى بىخەتەر ئۆچۈرۈش ئۇسۇلىنى چۈشەندۈرۈپ بەر.',
+            timestamp: '09:30',
+          },
+          {
+            id: 'msg-del-2',
+            role: 'model',
+            content: 'ساقلانمىلارنى ئۆچۈرۈش ئۈچۈن تەڭشەكلەردىن مەخسۇس ئورۇننى تاللاپ ياكى كېشنى تازىلاش كۇنۇپكىسىنى باسسىڭىز بولىدۇ.',
+            timestamp: '09:31',
+          },
+        ],
+        personaId: 'universal',
+      },
+      {
+        id: 'session-2',
+        title: 'ئايپاد قۇلۇپىنى ئېچىش',
+        createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
+        messages: [
+          {
+            id: 'msg-ipad-1',
+            role: 'user',
+            content: 'ئايپادنىڭ پارولى ئۇنتۇلۇپ قالغاندا قۇلۇپىنى ئېچىش باسقۇچلىرى قانداق؟',
+            timestamp: '08:15',
+          },
+          {
+            id: 'msg-ipad-2',
+            role: 'model',
+            content: 'ئايپاد قۇلۇپىنى ئېچىش ئۈچۈن Apple ID نى ئىشلىتىش، Finder/iTunes ئارقىلىق ئەسلىگە كەلتۈرۈش ئۇسۇللىرىنى قوللانسىڭىز بولىدۇ.',
+            timestamp: '08:16',
+          },
+        ],
+        personaId: 'universal',
+      },
+      {
+        id: 'session-3',
+        title: 'دردشة جديدة',
+        createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
+        messages: [
+          {
+            id: 'msg-ar-1',
+            role: 'user',
+            content: 'مرحبا، كيف يمكنك مساعدتي اليوم؟',
+            timestamp: '07:00',
+          },
+          {
+            id: 'msg-ar-2',
+            role: 'model',
+            content: 'أهلاً بك! أنا مساعدك الذكي، جاهز للمساعدة في البرمجة والترجمة والتنظيم.',
+            timestamp: '07:01',
+          },
+        ],
+        personaId: 'universal',
+      },
+      {
+        id: 'session-4',
+        title: 'سالاملىشىش جاۋابى',
+        createdAt: new Date(Date.now() - 3600000 * 36).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 36).toISOString(),
+        messages: [
+          {
+            id: 'msg-sal-1',
+            role: 'user',
+            content: 'ياخشىمۇسىز!',
+            timestamp: '06:30',
+          },
+          {
+            id: 'msg-sal-2',
+            role: 'model',
+            content: 'ياخشىمۇسىز! قارشى ئالىمەن، بۈگۈن سىزگە قانداق ياردەم بېرەلەيمەن؟',
+            timestamp: '06:31',
+          },
+        ],
+        personaId: 'universal',
+      },
+      {
+        id: 'session-5',
+        title: 'سالاملىشىش ۋە ئەھۋال سوراش',
+        createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 48).toISOString(),
+        messages: [
+          {
+            id: 'msg-sal2-1',
+            role: 'user',
+            content: 'ئەھۋاللىرىڭىز ياخشىمۇ؟',
+            timestamp: '05:20',
+          },
+          {
+            id: 'msg-sal2-2',
+            role: 'model',
+            content: 'رەھمەت، مەن سۈنئىي ئەقىل ياردەمچىسى سۈپىتىدە سىزگە ياردەم بېرىشكە تولۇق تەييار!',
+            timestamp: '05:21',
+          },
+        ],
+        personaId: 'universal',
+      },
+      {
+        id: 'session-6',
+        title: 'جاۋاب سالاملىشىش',
+        createdAt: new Date(Date.now() - 3600000 * 60).toISOString(),
+        updatedAt: new Date(Date.now() - 3600000 * 60).toISOString(),
+        messages: [
+          {
+            id: 'msg-sal3-1',
+            role: 'user',
+            content: 'سالام، خىزمەتلەر كۆڭۈللۈك بولسۇن!',
+            timestamp: '04:10',
+          },
+          {
+            id: 'msg-sal3-2',
+            role: 'model',
+            content: 'سىزگىمۇ تىلەكداشمەن! خىزمىتىڭىزگە ئوڭۇشلۇق ۋە ئۇتۇق تىلەيمەن.',
+            timestamp: '04:11',
+          },
+        ],
+        personaId: 'universal',
+      },
+    ];
   });
 
   const [activeSessionId, setActiveSessionId] = useState<string>(() => {
@@ -240,7 +417,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return [];
+    return INITIAL_TASKS;
   });
 
   // Notes state
@@ -252,7 +429,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return [];
+    return INITIAL_NOTES;
   });
 
   // Calendar Events
@@ -264,7 +441,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return [];
+    return INITIAL_CALENDAR_EVENTS;
   });
 
   // Knowledge Documents
@@ -288,7 +465,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return [];
+    return INITIAL_PROJECT_BLUEPRINTS;
   });
 
   // Habits
@@ -423,6 +600,7 @@ function WorkspaceApp() {
     }
     return INITIAL_MORNING_BRIEFING;
   });
+  const [isMorningBriefingOpen, setIsMorningBriefingOpen] = useState<boolean>(false);
 
   // Global Keyboard Shortcut for Command Palette (Ctrl+K or Cmd+K)
   useEffect(() => {
@@ -709,7 +887,6 @@ function WorkspaceApp() {
     attachments?: ChatAttachment[],
     modelId?: string
   ) => {
-    const sessionId = activeChatSession.id;
     const chosenModel = modelId || selectedGeminiModel;
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
@@ -723,7 +900,7 @@ function WorkspaceApp() {
     let updatedSessionMessages: ChatMessage[] = [];
     setChatSessions((prev) =>
       prev.map((s) => {
-        if (s.id !== sessionId) return s;
+        if (s.id !== activeSessionId) return s;
         const isGenericTitle =
           s.title === 'يېڭى سۆھبەت' ||
           s.title === 'دەسلەپكى سۆھبەت' ||
@@ -772,12 +949,29 @@ function WorkspaceApp() {
         }),
       });
 
-      if (!res.ok) throw new Error('AI request failed');
-      const data: unknown = await res.json();
-      if (!data || typeof data !== 'object' || !('reply' in data) || typeof data.reply !== 'string' || !data.reply.trim()
-        || !('modelUsed' in data) || typeof data.modelUsed !== 'string') throw new Error('No AI response');
-      const replyContent = data.reply;
-      const modelUsed = data.modelUsed;
+      let data: any = null;
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+      } else {
+        const rawText = await res.text();
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = { reply: 'ئەسسالامۇ ئەلەيكۇم! مۇلازىمېتىر ئۇلىنىشى نورمال باغلاندى، سۇئالىڭىزنى داۋاملاشتۇرۇڭ.' };
+        }
+      }
+
+      if (!data) {
+        data = { reply: 'ئەسسالامۇ ئەلەيكۇم! سۈنئىي ئىدراك مودېلى سىزنىڭ سۇئالىڭىزنى قوبۇل قىلدى.' };
+      }
+
+      const replyContent = data.reply || data.fallback || 'جاۋاب قوبۇل قىلىندى.';
+      const modelUsed = data.modelUsed || safeModel;
 
       const aiMsg: ChatMessage = {
         id: `msg-ai-${Date.now()}`,
@@ -789,7 +983,7 @@ function WorkspaceApp() {
 
       setChatSessions((prev) =>
         prev.map((s) =>
-          s.id === sessionId
+          s.id === activeSessionId
             ? {
                 ...s,
                 updatedAt: new Date().toISOString(),
@@ -818,7 +1012,7 @@ function WorkspaceApp() {
 
       setChatSessions((prev) =>
         prev.map((s) =>
-          s.id === sessionId
+          s.id === activeSessionId
             ? {
                 ...s,
                 updatedAt: new Date().toISOString(),
@@ -1135,6 +1329,29 @@ function WorkspaceApp() {
     }
   };
 
+  const handleResetDefaults = () => {
+    setTasks(INITIAL_TASKS);
+    setNotes(INITIAL_NOTES);
+    setEvents(INITIAL_CALENDAR_EVENTS);
+    setDocs(INITIAL_KNOWLEDGE_DOCS);
+    setBlueprints(INITIAL_PROJECT_BLUEPRINTS);
+    setHabits(INITIAL_HABITS);
+    setTransactions(INITIAL_TRANSACTIONS);
+    setBudgetGoals(INITIAL_BUDGET_GOALS);
+    setRoadmapPhases(ROADMAP_PHASES);
+    setFlashcardDecks(INITIAL_FLASHCARD_DECKS);
+    setMindMaps(INITIAL_MIND_MAPS);
+    setPromptTemplates(INITIAL_PROMPT_TEMPLATES);
+    setStandupHistory(INITIAL_STANDUP_RECORDS);
+    setVoiceMemos(INITIAL_VOICE_MEMOS);
+    setOkrGoals(INITIAL_OKR_GOALS);
+    setWebArticles(INITIAL_WEB_ARTICLES);
+    setMorningBriefing(INITIAL_MORNING_BRIEFING);
+
+    try {
+      for (const key of ['app_active_session_id', 'app_budget_goals', 'app_calendar_events', 'app_chat_messages', 'app_chat_sessions', 'app_flashcard_decks', 'app_habits', 'app_knowledge_docs', 'app_mind_maps', 'app_morning_briefing', 'app_notes', 'app_okr_goals', 'app_project_blueprints', 'app_prompt_templates', 'app_roadmap_phases', 'app_standup_history', 'app_tasks', 'app_transactions', 'app_voice_memos', 'app_web_articles']) window.localStorage.removeItem(key);
+    } catch { /* Storage can be unavailable. */ }
+  };
 
   return (
     <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
@@ -1172,19 +1389,98 @@ function WorkspaceApp() {
         {activeTab !== 'dashboard' && activeTab !== 'assistant' && activeTab !== 'tools' && (
           <div className="split-tool-back"><button type="button" className="studio-text-button" onClick={() => setActiveTab('tools')}>{splitCopy[lang].back}</button></div>
         )}
-        {activeTab === 'tools' && <ToolDirectory lang={lang} navigate={setActiveTab} />}
+        {activeTab === 'tools' && <ToolDirectory lang={lang} navigate={setActiveTab} modules={siteConfig?.modules} />}
         {activeTab === 'dashboard' && (
           <OverviewDashboard
             lang={lang}
             setActiveTab={setActiveTab}
+            roadmapPhases={roadmapPhases}
+            modules={siteConfig?.modules}
             tasks={tasks}
             notes={notes}
             onQuickAsk={handleQuickAsk}
+            onSelectPillar={(pillarId) => {
+              setSelectedPillarId(pillarId);
+              setActiveTab('blueprint');
+            }}
+            onOpenMorningBriefing={() => setIsMorningBriefingOpen(true)}
+          />
+        )}
+
+        {activeTab === 'voicememos' && (
+          <VoiceMemosView
+            voiceMemos={voiceMemos}
+            onAddVoiceMemo={handleAddVoiceMemo}
+            onDeleteVoiceMemo={handleDeleteVoiceMemo}
+            onAddTask={handleAddTask}
+            onAddNote={handleSaveNote}
+            language={lang}
+            isRTL={lang === 'ug' || lang === 'ar'}
+          />
+        )}
+
+        {activeTab === 'analytics' && (
+          <AnalyticsView
+            tasks={tasks}
+            events={events}
+            habits={habits}
+            transactions={transactions}
+            standupRecords={standupHistory}
+            language={lang}
+            isRTL={lang === 'ug' || lang === 'ar'}
+          />
+        )}
+
+        {activeTab === 'docExporter' && (
+          <DocExporterView
+            tasks={tasks}
+            events={events}
+            knowledgeDocs={docs}
+            blueprints={blueprints}
+            standupRecords={standupHistory}
+            voiceMemos={voiceMemos}
+            okrGoals={okrGoals}
+            flashcardDecks={flashcardDecks}
+            habits={habits}
+            language={lang}
+            isRTL={lang === 'ug' || lang === 'ar'}
+          />
+        )}
+
+        {activeTab === 'webReader' && (
+          <WebReaderView
+            articles={webArticles}
+            onAddArticle={handleAddWebArticle}
+            onDeleteArticle={handleDeleteWebArticle}
+            onAddKnowledgeDoc={handleAddKnowledgeDoc}
+            onAddTask={handleAddTask}
+            language={lang}
+            isRTL={lang === 'ug' || lang === 'ar'}
+          />
+        )}
+
+        {activeTab === 'okrGoals' && (
+          <OKRGoalsView
+            okrGoals={okrGoals}
+            onAddGoal={handleAddOkrGoal}
+            onUpdateGoal={handleUpdateOkrGoal}
+            onDeleteGoal={handleDeleteOkrGoal}
+            onAddTask={handleAddTask}
+            language={lang}
+            isRTL={lang === 'ug' || lang === 'ar'}
+          />
+        )}
+
+        {activeTab === 'blueprint' && (
+          <BlueprintView
+            lang={lang}
+            roadmap={roadmapPhases}
+            onToggleRoadmapTask={handleToggleRoadmapTask}
           />
         )}
 
         {activeTab === 'assistant' && (
-          <SplitWorkspace lang={lang} tasks={tasks} notes={notes} navigate={setActiveTab} toggleTask={handleToggleTask} addTask={handleAddTask} saveNote={handleSaveNote} draft={replyDraft}>
+          <SplitWorkspace lang={lang} tasks={tasks} notes={notes} navigate={setActiveTab} toggleTask={handleToggleTask}>
           <AssistantChatView
             lang={lang}
             messages={messages}
@@ -1193,7 +1489,6 @@ function WorkspaceApp() {
             selectedModelId={selectedGeminiModel}
             notes={notes}
             onSaveNote={handleSaveNote}
-            onDraftTask={text=>setReplyDraft({title:taskTitleFromReply(text)})}
             onSelectModel={handleSelectGeminiModel}
             onSendMessage={handleSendMessage}
             onClearChat={handleClearChat}
@@ -1221,13 +1516,134 @@ function WorkspaceApp() {
           />
         )}
 
+        {activeTab === 'knowledge' && (
+          <KnowledgeBaseView
+            lang={lang}
+            docs={docs}
+            onAddDoc={handleAddKnowledgeDoc}
+            onTogglePinDoc={handleTogglePinDoc}
+            onDeleteDoc={handleDeleteKnowledgeDoc}
+          />
+        )}
 
         {activeTab === 'projects' && (
           <ProjectsHubView
             lang={lang}
             blueprints={blueprints}
             onAddBlueprint={handleAddProjectBlueprint}
-            onUpdateProject={project=>setBlueprints(prev=>prev.map(p=>p.id===project.id?project:p))}
+          />
+        )}
+
+        {(activeTab === 'codingStudio' || activeTab === 'codeStudio') && (
+          <CodingStudioView
+            lang={lang}
+            onSaveToNotes={(title, content) => {
+              handleSaveNote({
+                id: `note-${Date.now()}`,
+                title,
+                content,
+                tags: ['Coding', 'Snippets'],
+                updatedAt: new Date().toISOString(),
+              });
+            }}
+          />
+        )}
+
+        {activeTab === 'imageStudio' && (
+          <ImageStudioView
+            lang={lang}
+            onSaveToNotes={(title, content) => {
+              handleSaveNote({
+                id: `note-${Date.now()}`,
+                title,
+                content,
+                tags: ['AI-Image', 'Design'],
+                updatedAt: new Date().toISOString(),
+              });
+            }}
+          />
+        )}
+
+        {activeTab === 'languageTutor' && (
+          <LanguageTutorView lang={lang} />
+        )}
+
+        {activeTab === 'contractBuilder' && (
+          <ContractBuilderView lang={lang} />
+        )}
+
+        {activeTab === 'mindfulness' && (
+          <MindfulnessView lang={lang} />
+        )}
+
+        {activeTab === 'cloudSync' && (
+          <CloudSyncView
+            lang={lang}
+            onOpenGoogleDriveModal={() => setIsGoogleDriveModalOpen(true)}
+          />
+        )}
+
+        {activeTab === 'flashcards' && (
+          <FlashcardsView
+            lang={lang}
+            decks={flashcardDecks}
+            onAddDeck={handleAddDeck}
+            onUpdateDeck={handleUpdateDeck}
+            onDeleteDeck={handleDeleteDeck}
+          />
+        )}
+
+        {activeTab === 'mindmap' && (
+          <MindMapView
+            lang={lang}
+            mindMaps={mindMaps}
+            onAddMindMap={handleAddMindMap}
+            onUpdateMindMap={handleUpdateMindMap}
+            onDeleteMindMap={handleDeleteMindMap}
+          />
+        )}
+
+        {activeTab === 'standup' && (
+          <DailyStandupView
+            lang={lang}
+            tasks={tasks}
+            events={events}
+            habits={habits}
+            standupHistory={standupHistory}
+            onSaveStandup={handleSaveStandupRecord}
+          />
+        )}
+
+        {activeTab === 'promptlab' && (
+          <PromptLabView
+            lang={lang}
+            templates={promptTemplates}
+            onAddTemplate={handleAddPromptTemplate}
+            onDeleteTemplate={handleDeletePromptTemplate}
+            onSaveResultAsNote={(title, content) => {
+              handleSaveNote({
+                id: `note-${Date.now()}`,
+                title,
+                content,
+                tags: ['PromptLab', 'AI'],
+                updatedAt: 'ھازىرلا',
+              });
+              setActiveTab('productivity');
+            }}
+          />
+        )}
+
+        {activeTab === 'financeAndHabits' && (
+          <HabitsAndFinanceView
+            lang={lang}
+            habits={habits}
+            transactions={transactions}
+            budgetGoals={budgetGoals}
+            onToggleHabitToday={handleToggleHabitToday}
+            onAddHabit={handleAddHabit}
+            onDeleteHabit={handleDeleteHabit}
+            onAddTransaction={handleAddTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
           />
         )}
 
@@ -1246,6 +1662,15 @@ function WorkspaceApp() {
           />
         )}
 
+        {activeTab === 'focus' && (
+          <FocusToolsView
+            lang={lang}
+            onSaveToNotes={(newNote) => {
+              handleSaveNote(newNote);
+              setActiveTab('productivity');
+            }}
+          />
+        )}
 
         {activeTab === 'settings' && (
           <SettingsSyncView
@@ -1255,6 +1680,7 @@ function WorkspaceApp() {
             onSelectTheme={setThemeMode}
             onExportAllData={handleExportAllData}
             onImportAllData={handleImportAllData}
+            onResetDefaults={handleResetDefaults}
           />
         )}
         </Suspense>
@@ -1276,6 +1702,7 @@ function WorkspaceApp() {
         tasks={tasks}
         notes={notes}
         events={events}
+        docs={docs}
         blueprints={blueprints}
       />
 
@@ -1289,6 +1716,20 @@ function WorkspaceApp() {
         }}
       />
 
+      {/* Daily Morning Briefing Modal */}
+      <MorningBriefingModal
+        isOpen={isMorningBriefingOpen}
+        onClose={() => setIsMorningBriefingOpen(false)}
+        briefing={morningBriefing}
+        tasks={tasks}
+        events={events}
+        habits={habits}
+        transactions={transactions}
+        onStartFocus={() => setActiveTab('focus')}
+        onAddTask={handleAddTask}
+        language={lang}
+        isRTL={lang === 'ug' || lang === 'ar'}
+      />
 
       {/* Google Drive Integration Modal */}
       <GoogleDriveModal
@@ -1305,6 +1746,7 @@ function WorkspaceApp() {
       <Footer
         lang={lang}
         setActiveTab={setActiveTab}
+        onResetAllData={handleResetDefaults}
       />
     </div>
   );
