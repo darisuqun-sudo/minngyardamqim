@@ -70,9 +70,9 @@ function getNavigationGroups(lang: AppLanguage, modules?: PublicSiteConfig['modu
 export function SiteNavigation({ lang, activeTab, onSelectTab, modules }: SiteNavigationProps) {
   const labels = navigationLabels[lang];
   const currentTab = activeTab === 'codeStudio' ? 'codingStudio' : activeTab;
-  const [expansion, setExpansion] = useState<{ tab: NavTab; group: number | null }>({ tab: currentTab, group: null });
   const groups = getNavigationGroups(lang, modules);
   const activeGroup = groups.findIndex((items) => items.some(({ id }) => id === currentTab));
+  const [expansion, setExpansion] = useState<{ tab: NavTab; group: number | null }>({ tab: currentTab, group: activeGroup });
   const expandedGroup = expansion.tab === currentTab ? expansion.group : activeGroup;
 
   return (

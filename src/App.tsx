@@ -1341,6 +1341,9 @@ function WorkspaceApp() {
 
   return (
     <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
+      <a className="studio-skip-link" href="#workspace-main">
+        {{ ug: 'ئاساسىي مەزمۇنغا ئۆتۈش', en: 'Skip to main content', tr: 'Ana içeriğe geç', ar: 'انتقل إلى المحتوى الرئيسي' }[lang]}
+      </a>
       <Navbar
         mobileMenuOpen={mobileMenuOpen}
         toggleMobileMenu={() => setMobileMenuOpen(open => !open)}
@@ -1354,6 +1357,7 @@ function WorkspaceApp() {
       />
 
       <div className="flex flex-1">
+        {mobileMenuOpen && <div className="studio-menu-scrim" aria-hidden="true" onClick={() => setMobileMenuOpen(false)} />}
         <aside
           id="site-sidebar"
           className={`workspace-sidebar ${mobileMenuOpen ? 'block' : 'hidden'} fixed start-0 top-16 z-40 max-h-[calc(100dvh-4rem)] w-[min(21rem,calc(100%-1.75rem))] overflow-y-auto shadow-xl lg:sticky lg:top-16 lg:z-auto lg:block lg:w-[clamp(14rem,19vw,17rem)] lg:shrink-0 lg:self-start lg:shadow-none`}
@@ -1377,7 +1381,7 @@ function WorkspaceApp() {
           />
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
+        <main id="workspace-main" tabIndex={-1} className="studio-app-main min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
           {siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
             {siteConfig.announcement.split(/(https:\/\/minngyardamqim-apps\.vercel\.app\/)/g).map((part, index) => index % 2 === 1
               ? <a key={index} href={part} className="underline"><bdi dir="ltr">{part}</bdi></a>
@@ -1398,6 +1402,7 @@ function WorkspaceApp() {
             lang={lang}
             setActiveTab={setActiveTab}
             roadmapPhases={roadmapPhases}
+            modules={siteConfig?.modules}
             tasks={tasks}
             notes={notes}
             onQuickAsk={handleQuickAsk}
