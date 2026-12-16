@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Download,
   Upload,
-  RotateCcw,
   Sparkles,
   Database,
   Cloud,
@@ -25,7 +24,6 @@ interface SettingsSyncViewProps {
   onSelectTheme: (theme: ThemeMode) => void;
   onExportAllData: () => void;
   onImportAllData: (jsonData: any) => void;
-  onResetDefaults: () => void;
 }
 
 export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
@@ -35,13 +33,11 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
   onSelectTheme,
   onExportAllData,
   onImportAllData,
-  onResetDefaults,
 }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importSuccess, setImportSuccess] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -236,33 +232,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             className="hidden"
           />
 
-          {confirmReset ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setConfirmReset(false);
-                  onResetDefaults();
-                }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <span>{lang === 'ug' ? 'جەزملەشتۈرۈش (Reset)' : 'Confirm Reset'}</span>
-              </button>
-              <button
-                onClick={() => setConfirmReset(false)}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <span>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</span>
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>{t.resetSampleData}</span>
-            </button>
-          )}
+
         </div>
 
         {importSuccess && (

@@ -434,51 +434,11 @@ Use this clean citation callout format:
       }
     }
 
-    // Dynamic contextual assistant answer if API is completely unreachable
-    const lastUserMsg = messages?.filter((m: any) => m.role === 'user').slice(-1)[0]?.content || '';
-    const isUyghur = /[\u0600-\u06FF]/.test(lastUserMsg);
-
-    let smartFallbackReply = "";
-    if (isUyghur) {
-      smartFallbackReply = `### 🌟 ئەقلىي ياردەمچى (Gemini / ChatGPT سەۋىيىسىدىكى ئومۇمىي سۈنئىي ئىدراك)
-
-ئەسسالامۇ ئەلەيكۇم! سىزنىڭ تېمىڭىز: **"${lastUserMsg || 'ئومۇمىي پاراڭ'}"**
-
-مەن سىز بىلەن بارلىق ساھەلەردە ئەركىن ۋە چوڭقۇر پاراڭلىشالايدىغان ئۇنىۋېرسال ئەقلىي ياردەمچىمەن. مېنىڭدىن تۆۋەندىكىدەك ھەرقانداق ساھەدە پايدىلانالايسىز:
-
-1. **📚 بىلىم، پەن-تېخنىكا ۋە كۈندىلىك سوئاللار:** 
-   - تارىخ، پەلسەپە، جۇغراپىيە، فىزىكا، تېبابەت ۋە كائىناتقا ئائىت ھەرقانداق سوئالغا جاۋاب تېپىش.
-2. **💻 پىروگرامما ۋە كود يېزىش (Coding & Dev):** 
-   - Python, JavaScript, TypeScript, React, C++, سۈنئىي ئىدراك ۋە سانلىق مەلۇمات ئامبىرى كودلىرىنى يېزىش ۋە خاتالىق تۈزىتىش.
-3. **✍️ يېزىقچىلىق ۋە تەرجىمە:** 
-   - ماقالە، ھېكايە، شېئىر يېزىش؛ ئۇيغۇرچە، تۈركچە، ئەرەبچە، ئىنگلىزچە ۋە خەنزۇچە ئارىسىدا يۇقىرى سۈپەتلىك تەرجىمە قىلىش.
-4. **💡 تۈر پىلانلاش ۋە تەپەككۇر خەرىتىسى:** 
-   - شەخسىي تۈرلەرنىڭ سىستېما قۇرۇلمىسىنى لايىھىلەش، ۋەزىپىلەرگە پارچىلاش.
-5. **🎯 كۈندىلىك تۇرمۇش ۋە نىشان مەسلىھەتچىلىكى:** 
-   - ئۆگىنىش پىلانى تۈزۈش، ئادەت يېتىلدۈرۈش ۋە ۋاقىت باشقۇرۇش.
-
-خالىغان سۇئالىڭىزنى ياكى پىكرىڭىزنى بىۋاسىتە يېزىڭ، بىرلىكتە مۇزاكىرە قىلايلى!`;
-    } else {
-      smartFallbackReply = `### 🌟 Universal AI Assistant
-
-Hello! Regarding your inquiry: **"${lastUserMsg || 'General Query'}"**
-
-I am your universal conversational AI assistant (operating with multi-domain capabilities like ChatGPT & Gemini). You can consult me on:
-- **STEM & Humanities**: Science, History, Philosophy, Mathematics, Physics, and Geography.
-- **Software Engineering**: Full-stack web development, Python, TypeScript, React, algorithms, and debugging.
-- **Content Creation & Translation**: Essays, copywriting, creative writing, and multilingual translation.
-- **Productivity & Planning**: Project blueprints, time blocking, and actionable habit systems.
-
-Feel free to ask any specific question, code request, or conversation topic!`;
-    }
-
-    return res.json({ reply: smartFallbackReply });
-  } catch (error: any) {
-    console.error("Error in /api/chat handler:", error);
-    return res.json({
-      reply: "ئەسسالامۇ ئەلەيكۇم! سىستېما سىزنىڭ سۇئالىڭىزنى قوبۇل قىلدى. بارلىق بۆلەكلەر نورمال ئىشلەۋاتىدۇ.",
-    });
+    return res.status(503).json({ error: "The AI assistant is temporarily unavailable." });
+  } catch {
+    return res.status(500).json({ error: "The AI assistant could not answer." });
   }
+
 });
 
 // Custom Project Blueprint Generator
