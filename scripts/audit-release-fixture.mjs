@@ -18,6 +18,9 @@ try {
   assert.equal(health.headers.get('cache-control'), 'no-store');
   assert.equal(health.headers.get('x-powered-by'), null);
   assert.equal((await health.json()).hasApiKey, false);
+  const unavailable = await post('/api/chat', { messages: [{role: 'user', content: 'Fixture greeting'}] });
+  assert.equal(unavailable.status, 503);
+  assert.equal('reply' in await unavailable.json(), false);
   assert.equal((await post('/api/code/run-python', {})).status, 410);
   assert.equal((await post('/api/analyze-web-article', { url: 'https://example.com/' })).status, 400);
   assert.equal((await post('/api/analyze-web-article', { articleText: 'Example article.' })).status, 503);
