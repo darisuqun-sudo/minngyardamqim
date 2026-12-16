@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, ChevronDown, Menu, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
+import { Check, ChevronDown, Moon, Search, Sparkles, Sun } from 'lucide-react';
 import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
@@ -8,8 +8,6 @@ interface NavbarProps {
   setLang: (lang: AppLanguage) => void;
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
-  mobileMenuOpen: boolean;
-  toggleMobileMenu: () => void;
   setActiveTab: (tab: NavTab) => void;
   onOpenVoiceModal: () => void;
   onOpenCommandPalette?: () => void;
@@ -20,8 +18,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   setLang,
   themeMode,
   setThemeMode,
-  mobileMenuOpen,
-  toggleMobileMenu,
   setActiveTab,
   onOpenVoiceModal,
   onOpenCommandPalette,
@@ -91,7 +87,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (mobileMenuOpen) toggleMobileMenu();
               setActiveTab('dashboard');
             }}
             className="group flex min-w-0 items-center gap-2.5 text-start"
@@ -222,17 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            {/* Mobile / Tablet Menu Toggle */}
-            <button
-              id="mobile-menu-toggle-btn"
-              aria-label={{ ug: "تىزىملىك", en: "Menu", tr: "Menü", ar: "القائمة" }[lang] ?? "Menu"}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="site-sidebar"
-              onClick={toggleMobileMenu}
-              className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+
           </div>
         </div>
       </div>
