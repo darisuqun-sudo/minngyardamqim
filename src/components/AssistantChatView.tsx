@@ -1177,7 +1177,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   };
 
   return (
-    <div id="assistant-chat-container" className="space-y-4 pb-16 relative">
+    <div id="assistant-chat-container" data-canvas-open={isCanvasOpen} className="space-y-4 pb-16 relative">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
@@ -1272,6 +1272,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
       <div className={isCanvasOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start w-full' : 'w-full'}>
         {/* Main Chat Stream Container with Drag & Drop */}
         <div
+          data-split-chat-window
           onDragOver={(e) => {
             e.preventDefault();
             setIsDraggingOver(true);

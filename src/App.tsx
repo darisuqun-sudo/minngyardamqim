@@ -49,7 +49,8 @@ import {
   INITIAL_MORNING_BRIEFING,
 } from './data/extendedData';
 import { Navbar } from './components/Navbar';
-import { navigationLabels, SiteNavigation } from './components/SiteNavigation';
+import { SplitWorkspace, ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
+import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
@@ -100,7 +101,6 @@ export default function App() {
 }
 
 function WorkspaceApp() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfig>();
   useEffect(() => {
     const controller = new AbortController();
@@ -127,13 +127,27 @@ function WorkspaceApp() {
     return (saved as ThemeMode) || 'light';
   });
 
-  const [requestedTab, setRequestedTab] = useState<NavTab>('dashboard');
+  const [requestedTab, setRequestedTab] = useState<NavTab>(() => tabFromHash(window.location.hash) ?? 'dashboard');
   const [moduleUnavailable, setModuleUnavailable] = useState(false);
-  const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'dashboard';
+  const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'tools';
+  useEffect(() => {
+    const syncRoute = () => {
+      const tab = tabFromHash(window.location.hash);
+      if (tab) { setRequestedTab(tab); setModuleUnavailable(false); }
+    };
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => { window.removeEventListener('hashchange', syncRoute); window.removeEventListener('popstate', syncRoute); };
+  }, []);
   const setActiveTab = (tab: NavTab) => {
     const enabled = isSiteTabEnabled(tab, siteConfig?.modules);
     setModuleUnavailable(!enabled);
-    if (enabled) setRequestedTab(tab);
+    if (enabled) {
+      const hash = workspaceHash(tab);
+      if (window.location.hash !== hash && (window.location.hash || tab !== 'dashboard')) window.history.pushState(null, '', hash);
+      if (activeTab !== tab) window.scrollTo({ top: 0, behavior: 'instant' });
+      setRequestedTab(tabFromHash(hash) ?? tab);
+    }
   };
   const [selectedPillarId, setSelectedPillarId] = useState<string>('frontend-ui');
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
@@ -1341,12 +1355,10 @@ function WorkspaceApp() {
 
   return (
     <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
-      <a className="studio-skip-link" href="#workspace-main">
+      <button type="button" className="studio-skip-link" onClick={() => document.getElementById('workspace-main')?.focus()}>
         {{ ug: 'ئاساسىي مەزمۇنغا ئۆتۈش', en: 'Skip to main content', tr: 'Ana içeriğe geç', ar: 'انتقل إلى المحتوى الرئيسي' }[lang]}
-      </a>
+      </button>
       <Navbar
-        mobileMenuOpen={mobileMenuOpen}
-        toggleMobileMenu={() => setMobileMenuOpen(open => !open)}
         setActiveTab={setActiveTab}
         lang={lang}
         setLang={setLang}
@@ -1356,31 +1368,8 @@ function WorkspaceApp() {
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
+      <ThreePageNavigation lang={lang} active={activeTab} navigate={setActiveTab} account={<VisitorAccountControl lang={lang} />} />
       <div className="flex flex-1">
-        {mobileMenuOpen && <div className="studio-menu-scrim" aria-hidden="true" onClick={() => setMobileMenuOpen(false)} />}
-        <aside
-          id="site-sidebar"
-          className={`workspace-sidebar ${mobileMenuOpen ? 'block' : 'hidden'} fixed start-0 top-16 z-40 max-h-[calc(100dvh-4rem)] w-[min(21rem,calc(100%-1.75rem))] overflow-y-auto shadow-xl lg:sticky lg:top-16 lg:z-auto lg:block lg:w-[clamp(14rem,19vw,17rem)] lg:shrink-0 lg:self-start lg:shadow-none`}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && mobileMenuOpen) {
-              setMobileMenuOpen(false);
-              document.getElementById('mobile-menu-toggle-btn')?.focus();
-            }
-          }}
-        >
-          <h2 className="px-4 pt-4 text-sm font-bold">{navigationLabels[lang].menu}</h2>
-          <VisitorAccountControl lang={lang} sidebar />
-          <SiteNavigation
-            lang={lang}
-            activeTab={activeTab}
-            modules={siteConfig?.modules}
-            onSelectTab={tab => {
-              setActiveTab(tab);
-              setMobileMenuOpen(false);
-            }}
-          />
-        </aside>
-
         <main id="workspace-main" tabIndex={-1} className="studio-app-main min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
           {siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
             {siteConfig.announcement.split(/(https:\/\/minngyardamqim-apps\.vercel\.app\/)/g).map((part, index) => index % 2 === 1
@@ -1397,6 +1386,10 @@ function WorkspaceApp() {
           }</p>}
           <ModuleErrorBoundary key={activeTab} uyghur={lang === 'ug'}>
           <Suspense fallback={<p role="status" className="py-6 text-center">{lang === 'ug' ? 'يۈكلىنىۋاتىدۇ…' : 'Loading…'}</p>}>
+        {activeTab !== 'dashboard' && activeTab !== 'assistant' && activeTab !== 'tools' && (
+          <div className="split-tool-back"><button type="button" className="studio-text-button" onClick={() => setActiveTab('tools')}>{splitCopy[lang].back}</button></div>
+        )}
+        {activeTab === 'tools' && <ToolDirectory lang={lang} navigate={setActiveTab} modules={siteConfig?.modules} />}
         {activeTab === 'dashboard' && (
           <OverviewDashboard
             lang={lang}
@@ -1487,6 +1480,7 @@ function WorkspaceApp() {
         )}
 
         {activeTab === 'assistant' && (
+          <SplitWorkspace lang={lang} tasks={tasks} notes={notes} navigate={setActiveTab} toggleTask={handleToggleTask}>
           <AssistantChatView
             lang={lang}
             messages={messages}
@@ -1507,6 +1501,7 @@ function WorkspaceApp() {
             isLoading={isLoadingChat}
             onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
           />
+          </SplitWorkspace>
         )}
 
         {activeTab === 'calendar' && (

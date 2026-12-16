@@ -27,7 +27,7 @@ type Item = { id: NavTab; label: string; icon: LucideIcon };
 
 const groupIcons = [Layout, Sparkles, TrendingUp, Settings];
 
-function getNavigationGroups(lang: AppLanguage, modules?: PublicSiteConfig['modules']) {
+export function getNavigationGroups(lang: AppLanguage, modules?: PublicSiteConfig['modules']) {
   const t = TRANSLATIONS[lang];
   const groups: Item[][] = [
     [

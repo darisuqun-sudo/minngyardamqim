@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "build:vercel": "vite build && esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --minify-whitespace --outfile=api/index.js",
     "test:vercel-supabase": "node --import tsx scripts/vercel-supabase-fixture.mjs",
-    "test:release": "node scripts/pwa-release-fixture.mjs && npm run test:vercel-supabase && node scripts/audit-release-fixture.mjs && node --import tsx scripts/workspace-redesign-fixture.mjs",
+    "test:release": "node scripts/pwa-release-fixture.mjs && npm run test:vercel-supabase && node scripts/audit-release-fixture.mjs && node --import tsx scripts/workspace-redesign-fixture.mjs && node --import tsx scripts/split-workspace-fixture.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
