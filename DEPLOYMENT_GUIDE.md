@@ -1,4 +1,4 @@
-﻿<div dir="rtl" style="direction: rtl; text-align: right; line-height: 1.9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<div dir="rtl" style="direction: rtl; text-align: right; line-height: 1.9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
 
 # 📖 مىڭ ياردەمچىم (MinngYardamqim) نى سېرۋېرغا چىقىرىش ۋە تېلېفونغا قاچىلاش قوللانمىسى
 
@@ -22,12 +22,12 @@ Render.com گىتخوپ (GitHub) بىلەن بىۋاسىتە ئۇلىنىدۇ، 
    - **Instance Type:** `Free`
 5. تۆۋەندىكى **Environment Variables** (مۇھىت ئۆزگەرگۈچىلىرى) گە كىرىپ قوشۇڭ:
    - **Key:** `GEMINI_API_KEY`
-   - **Value:** سىزنىڭ Gemini ئاچقۇچىڭىز (`AQ.Ab8RN6JXXMqdMYi8FrQ8_GlMoaHf9K7dP6ulZ5OlLXQencw-VQ`)
+   - **Value:** سىزنىڭ Gemini ئاچقۇچىڭىز (`YOUR_GEMINI_API_KEY`)
    - **Key:** `NODE_ENV`
    - **Value:** `production`
 6. **Deploy Web Service** نى بېسىڭ.
-7. 2 مىنۇت ئىچىدە قۇرۇلۇپ بولۇپ، سىزگە مەڭگۈلۈك بېكەت ئادرېسى بېرىدۇ (مەسىلەن: `https://minngyardamqim.onrender.com`).
-8. ئەمدى دۇنيانىڭ ھەرقانداق يېرىدىن تېلېفونىڭىزدا شۇ ئادرېسنى ئاچسىڭىزلا 100% نورمال ئېچىلىدۇ!
+7. قۇرۇش مۇۋەپپەقىيەتلىك تاماملانسا، سىزگە بېكەت ئادرېسى بېرىدۇ (مەسىلەن: `https://minngyardamqim.onrender.com`).
+8. ئەمدى دۇنيانىڭ ھەرقانداق يېرىدىن تېلېفونىڭىزدا شۇ ئادرېسنى ئاچسىڭىزلا ئاچىلىدۇ؛ Gemini ۋە ھېساب ئىقتىدارلىرى ئايرىم سىناق قىلىنىشى كېرەك.
 
 ---
 
@@ -43,7 +43,7 @@ git clone https://github.com/darisuqun-sudo/minngyardamqim.git
 cd minngyardamqim
 
 # 2. .env ھۆججىتىگە ئاچقۇچ كىرگۈزۈش
-echo 'GEMINI_API_KEY="AQ.Ab8RN6JXXMqdMYi8FrQ8_GlMoaHf9K7dP6ulZ5OlLXQencw-VQ"' > .env
+echo 'GEMINI_API_KEY="YOUR_GEMINI_API_KEY"' > .env
 
 # 3. Docker ئارقىلىق 1 سېكۇنتتا قوزغىتىش
 docker compose up -d --build
@@ -78,3 +78,9 @@ docker compose up -d --build
 - سېرۋېردا كاشىلا يۈز بەرسىمۇ قايتا قوزغىلىش كودى ئورنىتىلغان بولۇپ، توختاپ قالمايدۇ.
 
 </div>
+
+## Vercel نەشرى
+- مەۋجۇت Vercel تۈرى ۋە Supabase ئامبىرىنى ساقلاڭ. ئالدى بىلەن Preview دا `npm ci` ۋە `npm run build:vercel && npm run lint && npm run test:release` نى يۈرگۈزۈڭ.
+- مەخپىي مۇھىت قىممەتلىرىنى Vercel نىڭ Environment Variables بېتىگە كىرگۈزۈڭ. مەۋجۇت `VISITOR_IDENTITY_KEY` نى ئۆزگەرتمەڭ؛ ئۇ ئالدىنقى زىيارەتچى ھېسابلىرىنى تونۇشقا ئىشلىتىلىدۇ.
+- بۇرۇن ئاممىۋى كۆرۈنگەن ئاچقۇچ ھەقىقىي بولسا، ئالدى بىلەن بىكار قىلىپ يېڭىسىنى Vercel غا قويۇڭ. ھۆججەتنى تۈزىتىش كونا Git تارىخىدىن مەخپىي قىممەتنى ئۆچۈرمەيدۇ.
+- Preview دا يېڭى سىناق ھېسابى، باشقۇرغۇچى كىرىشى ۋە Gemini سۆھبەت/رەسىمنى تەكشۈرۈپ، ئاندىن Production غا چىقىرىڭ. Python كودىنى ئۆز كومپيۇتېرىڭىزدا ئىجرا قىلىڭ.

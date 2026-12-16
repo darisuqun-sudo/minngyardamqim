@@ -4,14 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server/start.ts",
+    "dev": "node --import tsx server/start.ts",
     "build": "vite build && esbuild server/start.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "build:vercel": "vite build && esbuild server/vercel.ts --bundle --platform=node --format=esm --packages=external --minify-whitespace --outfile=api/index.js",
-    "test:vercel-supabase": "tsx scripts/vercel-supabase-fixture.mjs",
-    "test:release": "node scripts/pwa-release-fixture.mjs && npm run test:vercel-supabase",
+    "test:vercel-supabase": "node --import tsx scripts/vercel-supabase-fixture.mjs",
+    "test:release": "node scripts/pwa-release-fixture.mjs && npm run test:vercel-supabase && node scripts/audit-release-fixture.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -42,5 +42,13 @@
     "autoprefixer": "^10.4.21",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "^8.0.2"
+    }
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

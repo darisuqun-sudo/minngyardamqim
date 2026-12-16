@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   AppLanguage,
   NavTab,
@@ -48,34 +49,24 @@ import {
   INITIAL_MORNING_BRIEFING,
 } from './data/extendedData';
 import { Navbar } from './components/Navbar';
+import { navigationLabels, SiteNavigation } from './components/SiteNavigation';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
 import { CalendarView } from './components/CalendarView';
 import { KnowledgeBaseView } from './components/KnowledgeBaseView';
 import { ProjectsHubView } from './components/ProjectsHubView';
-import { CodingStudioView } from './components/CodingStudioView';
-import { ImageStudioView } from './components/ImageStudioView';
 import { HabitsAndFinanceView } from './components/HabitsAndFinanceView';
 import { ProductivityView } from './components/ProductivityView';
 import { FocusToolsView } from './components/FocusToolsView';
-import { SettingsSyncView } from './components/SettingsSyncView';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
-import { FlashcardsView } from './components/FlashcardsView';
-import { MindMapView } from './components/MindMapView';
 import { DailyStandupView } from './components/DailyStandupView';
 import { PromptLabView } from './components/PromptLabView';
 import { VoiceMemosView } from './components/VoiceMemosView';
-import { AnalyticsView } from './components/AnalyticsView';
-import { DocExporterView } from './components/DocExporterView';
-import { WebReaderView } from './components/WebReaderView';
 import { OKRGoalsView } from './components/OKRGoalsView';
 import { MorningBriefingModal } from './components/MorningBriefingModal';
-import { LanguageTutorView } from './components/LanguageTutorView';
-import { ContractBuilderView } from './components/ContractBuilderView';
 import { MindfulnessView } from './components/MindfulnessView';
-import { CloudSyncView } from './components/CloudSyncView';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
@@ -83,11 +74,33 @@ import { VisitorAccountControl } from "./components/VisitorAccountControl";
 import { SupabaseAdminView } from "./components/SupabaseAdminView";
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
+const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((module) => ({ default: module.AnalyticsView })));
+const ImageStudioView = lazy(() => import('./components/ImageStudioView').then((module) => ({ default: module.ImageStudioView })));
+const SettingsSyncView = lazy(() => import('./components/SettingsSyncView').then((module) => ({ default: module.SettingsSyncView })));
+const CodingStudioView = lazy(() => import('./components/CodingStudioView').then((module) => ({ default: module.CodingStudioView })));
+const WebReaderView = lazy(() => import('./components/WebReaderView').then((module) => ({ default: module.WebReaderView })));
+const DocExporterView = lazy(() => import('./components/DocExporterView').then((module) => ({ default: module.DocExporterView })));
+const FlashcardsView = lazy(() => import('./components/FlashcardsView').then((module) => ({ default: module.FlashcardsView })));
+const MindMapView = lazy(() => import('./components/MindMapView').then((module) => ({ default: module.MindMapView })));
+const LanguageTutorView = lazy(() => import('./components/LanguageTutorView').then((module) => ({ default: module.LanguageTutorView })));
+const ContractBuilderView = lazy(() => import('./components/ContractBuilderView').then((module) => ({ default: module.ContractBuilderView })));
+const CloudSyncView = lazy(() => import('./components/CloudSyncView').then((module) => ({ default: module.CloudSyncView })));
+
+const appStorage = {
+  getItem(key: string): string | null {
+    try { return window.localStorage.getItem(key); } catch { return null; }
+  },
+  setItem(key: string, value: string) {
+    try { window.localStorage.setItem(key, value); } catch { /* Storage is best-effort in restricted browsers. */ }
+  },
+};
+
 export default function App() {
   return /^\/admin\/?$/.test(window.location.pathname) ? <SupabaseAdminView /> : <WorkspaceApp />;
 }
 
 function WorkspaceApp() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfig>();
   useEffect(() => {
     const controller = new AbortController();
@@ -104,13 +117,13 @@ function WorkspaceApp() {
   }, []);
   // App Language State
   const [lang, setLang] = useState<AppLanguage>(() => {
-    const saved = localStorage.getItem('app_lang');
+    const saved = appStorage.getItem('app_lang');
     return (saved as AppLanguage) || 'ug';
   });
 
   // App Theme Mode State (light, dark, midnight, oled, sepia)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('app_theme_mode');
+    const saved = appStorage.getItem('app_theme_mode');
     return (saved as ThemeMode) || 'light';
   });
 
@@ -146,7 +159,7 @@ function WorkspaceApp() {
   };
 
   const [chatSessions, setChatSessions] = useState<ChatSession[]>(() => {
-    const savedSessions = localStorage.getItem('app_chat_sessions');
+    const savedSessions = appStorage.getItem('app_chat_sessions');
     if (savedSessions) {
       try {
         const parsed = JSON.parse(savedSessions);
@@ -154,7 +167,7 @@ function WorkspaceApp() {
       } catch (e) {}
     }
     // Backward compatibility with previous single chat messages
-    const oldSavedMsgs = localStorage.getItem('app_chat_messages');
+    const oldSavedMsgs = appStorage.getItem('app_chat_messages');
     if (oldSavedMsgs) {
       try {
         const parsedMsgs = JSON.parse(oldSavedMsgs);
@@ -325,7 +338,7 @@ function WorkspaceApp() {
   });
 
   const [activeSessionId, setActiveSessionId] = useState<string>(() => {
-    const savedActiveId = localStorage.getItem('app_active_session_id');
+    const savedActiveId = appStorage.getItem('app_active_session_id');
     return savedActiveId || 'session-main';
   });
 
@@ -346,7 +359,7 @@ function WorkspaceApp() {
   // Selected Gemini Model (Persisted)
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<string>(() => {
     try {
-      const saved = localStorage.getItem('gemini_selected_model');
+      const saved = appStorage.getItem('gemini_selected_model');
       if (
         saved &&
         saved !== 'gemini-3.7-flash' &&
@@ -365,16 +378,17 @@ function WorkspaceApp() {
   const handleSelectGeminiModel = (modelId: string) => {
     setSelectedGeminiModel(modelId);
     try {
-      localStorage.setItem('gemini_selected_model', modelId);
+      appStorage.setItem('gemini_selected_model', modelId);
     } catch (e) {}
   };
 
   // Roadmap phases
   const [roadmapPhases, setRoadmapPhases] = useState<RoadmapPhase[]>(() => {
-    const saved = localStorage.getItem('app_roadmap_phases');
+    const saved = appStorage.getItem('app_roadmap_phases');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return ROADMAP_PHASES;
@@ -382,10 +396,11 @@ function WorkspaceApp() {
 
   // Tasks state
   const [tasks, setTasks] = useState<TaskItem[]>(() => {
-    const saved = localStorage.getItem('app_tasks');
+    const saved = appStorage.getItem('app_tasks');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_TASKS;
@@ -393,10 +408,11 @@ function WorkspaceApp() {
 
   // Notes state
   const [notes, setNotes] = useState<NoteItem[]>(() => {
-    const saved = localStorage.getItem('app_notes');
+    const saved = appStorage.getItem('app_notes');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_NOTES;
@@ -404,10 +420,11 @@ function WorkspaceApp() {
 
   // Calendar Events
   const [events, setEvents] = useState<CalendarEvent[]>(() => {
-    const saved = localStorage.getItem('app_calendar_events');
+    const saved = appStorage.getItem('app_calendar_events');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_CALENDAR_EVENTS;
@@ -415,10 +432,11 @@ function WorkspaceApp() {
 
   // Knowledge Documents
   const [docs, setDocs] = useState<KnowledgeDoc[]>(() => {
-    const saved = localStorage.getItem('app_knowledge_docs');
+    const saved = appStorage.getItem('app_knowledge_docs');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_KNOWLEDGE_DOCS;
@@ -426,10 +444,11 @@ function WorkspaceApp() {
 
   // Project Blueprints
   const [blueprints, setBlueprints] = useState<ProjectBlueprint[]>(() => {
-    const saved = localStorage.getItem('app_project_blueprints');
+    const saved = appStorage.getItem('app_project_blueprints');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_PROJECT_BLUEPRINTS;
@@ -437,10 +456,11 @@ function WorkspaceApp() {
 
   // Habits
   const [habits, setHabits] = useState<HabitItem[]>(() => {
-    const saved = localStorage.getItem('app_habits');
+    const saved = appStorage.getItem('app_habits');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_HABITS;
@@ -448,10 +468,11 @@ function WorkspaceApp() {
 
   // Finance Transactions
   const [transactions, setTransactions] = useState<FinanceTransaction[]>(() => {
-    const saved = localStorage.getItem('app_transactions');
+    const saved = appStorage.getItem('app_transactions');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_TRANSACTIONS;
@@ -459,10 +480,11 @@ function WorkspaceApp() {
 
   // Budget Goals
   const [budgetGoals, setBudgetGoals] = useState<BudgetGoal[]>(() => {
-    const saved = localStorage.getItem('app_budget_goals');
+    const saved = appStorage.getItem('app_budget_goals');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_BUDGET_GOALS;
@@ -470,10 +492,11 @@ function WorkspaceApp() {
 
   // Flashcards & Quiz Decks
   const [flashcardDecks, setFlashcardDecks] = useState<FlashcardDeck[]>(() => {
-    const saved = localStorage.getItem('app_flashcard_decks');
+    const saved = appStorage.getItem('app_flashcard_decks');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_FLASHCARD_DECKS;
@@ -481,10 +504,11 @@ function WorkspaceApp() {
 
   // Mind Maps
   const [mindMaps, setMindMaps] = useState<MindMapItem[]>(() => {
-    const saved = localStorage.getItem('app_mind_maps');
+    const saved = appStorage.getItem('app_mind_maps');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_MIND_MAPS;
@@ -492,10 +516,11 @@ function WorkspaceApp() {
 
   // Prompt Lab Templates
   const [promptTemplates, setPromptTemplates] = useState<PromptTemplate[]>(() => {
-    const saved = localStorage.getItem('app_prompt_templates');
+    const saved = appStorage.getItem('app_prompt_templates');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_PROMPT_TEMPLATES;
@@ -503,10 +528,11 @@ function WorkspaceApp() {
 
   // Standup Records
   const [standupHistory, setStandupHistory] = useState<DailyStandupRecord[]>(() => {
-    const saved = localStorage.getItem('app_standup_history');
+    const saved = appStorage.getItem('app_standup_history');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_STANDUP_RECORDS;
@@ -514,10 +540,11 @@ function WorkspaceApp() {
 
   // Voice Memos
   const [voiceMemos, setVoiceMemos] = useState<VoiceMemo[]>(() => {
-    const saved = localStorage.getItem('app_voice_memos');
+    const saved = appStorage.getItem('app_voice_memos');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_VOICE_MEMOS;
@@ -525,10 +552,11 @@ function WorkspaceApp() {
 
   // OKR Goals
   const [okrGoals, setOkrGoals] = useState<OKRGoal[]>(() => {
-    const saved = localStorage.getItem('app_okr_goals');
+    const saved = appStorage.getItem('app_okr_goals');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_OKR_GOALS;
@@ -536,10 +564,11 @@ function WorkspaceApp() {
 
   // Web Reader Articles
   const [webArticles, setWebArticles] = useState<WebArticleSummary[]>(() => {
-    const saved = localStorage.getItem('app_web_articles');
+    const saved = appStorage.getItem('app_web_articles');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_WEB_ARTICLES;
@@ -547,10 +576,12 @@ function WorkspaceApp() {
 
   // Morning Briefing
   const [morningBriefing, setMorningBriefing] = useState<MorningBriefing>(() => {
-    const saved = localStorage.getItem('app_morning_briefing');
+    const saved = appStorage.getItem('app_morning_briefing');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          && Object.keys(INITIAL_MORNING_BRIEFING).every((key) => key in parsed)) return parsed;
       } catch (e) {}
     }
     return INITIAL_MORNING_BRIEFING;
@@ -571,13 +602,13 @@ function WorkspaceApp() {
 
   // Synchronize document direction and theme classes
   useEffect(() => {
-    localStorage.setItem('app_lang', lang);
+    appStorage.setItem('app_lang', lang);
     document.documentElement.dir = (lang === 'ug' || lang === 'ar') ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
-    localStorage.setItem('app_theme_mode', themeMode);
+    appStorage.setItem('app_theme_mode', themeMode);
     const root = document.documentElement;
     root.classList.remove('dark', 'theme-midnight', 'theme-oled', 'theme-sepia');
 
@@ -594,24 +625,24 @@ function WorkspaceApp() {
 
   // Persist items
   useEffect(() => {
-    localStorage.setItem('app_chat_sessions', JSON.stringify(chatSessions));
-    localStorage.setItem('app_chat_messages', JSON.stringify(messages));
+    appStorage.setItem('app_chat_sessions', JSON.stringify(chatSessions));
+    appStorage.setItem('app_chat_messages', JSON.stringify(messages));
   }, [chatSessions, messages]);
 
   useEffect(() => {
-    localStorage.setItem('app_active_session_id', activeSessionId);
+    appStorage.setItem('app_active_session_id', activeSessionId);
   }, [activeSessionId]);
 
   useEffect(() => {
-    localStorage.setItem('app_roadmap_phases', JSON.stringify(roadmapPhases));
+    appStorage.setItem('app_roadmap_phases', JSON.stringify(roadmapPhases));
   }, [roadmapPhases]);
 
   useEffect(() => {
-    localStorage.setItem('app_tasks', JSON.stringify(tasks));
+    appStorage.setItem('app_tasks', JSON.stringify(tasks));
   }, [tasks]);
 
   useEffect(() => {
-    localStorage.setItem('app_notes', JSON.stringify(notes));
+    appStorage.setItem('app_notes', JSON.stringify(notes));
   }, [notes]);
 
   // Automatically sync chat conversations to Notebooks / Notes (ھەر قېتىم پاراڭلاشقان پاراڭلارنى يېڭى خاتىرىلەرگە ئاپتوماتىك ساقلاش)
@@ -680,59 +711,59 @@ function WorkspaceApp() {
   }, [chatSessions, lang]);
 
   useEffect(() => {
-    localStorage.setItem('app_calendar_events', JSON.stringify(events));
+    appStorage.setItem('app_calendar_events', JSON.stringify(events));
   }, [events]);
 
   useEffect(() => {
-    localStorage.setItem('app_knowledge_docs', JSON.stringify(docs));
+    appStorage.setItem('app_knowledge_docs', JSON.stringify(docs));
   }, [docs]);
 
   useEffect(() => {
-    localStorage.setItem('app_project_blueprints', JSON.stringify(blueprints));
+    appStorage.setItem('app_project_blueprints', JSON.stringify(blueprints));
   }, [blueprints]);
 
   useEffect(() => {
-    localStorage.setItem('app_habits', JSON.stringify(habits));
+    appStorage.setItem('app_habits', JSON.stringify(habits));
   }, [habits]);
 
   useEffect(() => {
-    localStorage.setItem('app_transactions', JSON.stringify(transactions));
+    appStorage.setItem('app_transactions', JSON.stringify(transactions));
   }, [transactions]);
 
   useEffect(() => {
-    localStorage.setItem('app_budget_goals', JSON.stringify(budgetGoals));
+    appStorage.setItem('app_budget_goals', JSON.stringify(budgetGoals));
   }, [budgetGoals]);
 
   useEffect(() => {
-    localStorage.setItem('app_flashcard_decks', JSON.stringify(flashcardDecks));
+    appStorage.setItem('app_flashcard_decks', JSON.stringify(flashcardDecks));
   }, [flashcardDecks]);
 
   useEffect(() => {
-    localStorage.setItem('app_mind_maps', JSON.stringify(mindMaps));
+    appStorage.setItem('app_mind_maps', JSON.stringify(mindMaps));
   }, [mindMaps]);
 
   useEffect(() => {
-    localStorage.setItem('app_prompt_templates', JSON.stringify(promptTemplates));
+    appStorage.setItem('app_prompt_templates', JSON.stringify(promptTemplates));
   }, [promptTemplates]);
 
   useEffect(() => {
-    localStorage.setItem('app_standup_history', JSON.stringify(standupHistory));
+    appStorage.setItem('app_standup_history', JSON.stringify(standupHistory));
   }, [standupHistory]);
 
   useEffect(() => {
-    localStorage.setItem('app_voice_memos', JSON.stringify(voiceMemos));
+    appStorage.setItem('app_voice_memos', JSON.stringify(voiceMemos));
   }, [voiceMemos]);
 
   useEffect(() => {
-    localStorage.setItem('app_okr_goals', JSON.stringify(okrGoals));
+    appStorage.setItem('app_okr_goals', JSON.stringify(okrGoals));
   }, [okrGoals]);
 
   useEffect(() => {
-    localStorage.setItem('app_web_articles', JSON.stringify(webArticles));
+    appStorage.setItem('app_web_articles', JSON.stringify(webArticles));
   }, [webArticles]);
 
   useEffect(() => {
-    localStorage.setItem('app_morning_briefing', JSON.stringify(morningBriefing));
+    appStorage.setItem('app_morning_briefing', JSON.stringify(morningBriefing));
   }, [morningBriefing]);
 
   // AI Chat Handlers & Session Management
@@ -1303,25 +1334,16 @@ function WorkspaceApp() {
     setWebArticles(INITIAL_WEB_ARTICLES);
     setMorningBriefing(INITIAL_MORNING_BRIEFING);
 
-    localStorage.clear();
+    try {
+      for (const key of ['app_active_session_id', 'app_budget_goals', 'app_calendar_events', 'app_chat_messages', 'app_chat_sessions', 'app_flashcard_decks', 'app_habits', 'app_knowledge_docs', 'app_mind_maps', 'app_morning_briefing', 'app_notes', 'app_okr_goals', 'app_project_blueprints', 'app_prompt_templates', 'app_roadmap_phases', 'app_standup_history', 'app_tasks', 'app_transactions', 'app_voice_memos', 'app_web_articles']) window.localStorage.removeItem(key);
+    } catch { /* Storage can be unavailable. */ }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
-      {siteConfig?.announcement && <p className="whitespace-pre-wrap break-words px-4 pt-2 text-center">{siteConfig.announcement}</p>}
-      {moduleUnavailable && <p className="px-4 pt-2 text-center" role="status">{
-        ({
-          ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
-          en: 'This module is temporarily unavailable.',
-          tr: 'Bu bölüm geçici olarak kapalı.',
-          ar: 'هذه الوحدة غير متاحة مؤقتًا.',
-        })[lang] ?? 'This module is temporarily unavailable.'
-      }</p>}
-      {/* Top Navigation Bar */}
-      <div className="flex justify-end px-4 pt-2"><VisitorAccountControl lang={lang} /></div>
+    <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
       <Navbar
-        visibleModules={siteConfig?.modules}
-        activeTab={activeTab}
+        mobileMenuOpen={mobileMenuOpen}
+        toggleMobileMenu={() => setMobileMenuOpen(open => !open)}
         setActiveTab={setActiveTab}
         lang={lang}
         setLang={setLang}
@@ -1331,8 +1353,46 @@ function WorkspaceApp() {
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
-      {/* Main Content Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <div className="flex flex-1">
+        <aside
+          id="site-sidebar"
+          className={`workspace-sidebar ${mobileMenuOpen ? 'block' : 'hidden'} fixed start-0 top-16 z-40 max-h-[calc(100dvh-4rem)] w-[min(21rem,calc(100%-1.75rem))] overflow-y-auto shadow-xl lg:sticky lg:top-16 lg:z-auto lg:block lg:w-[clamp(14rem,19vw,17rem)] lg:shrink-0 lg:self-start lg:shadow-none`}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && mobileMenuOpen) {
+              setMobileMenuOpen(false);
+              document.getElementById('mobile-menu-toggle-btn')?.focus();
+            }
+          }}
+        >
+          <h2 className="px-4 pt-4 text-sm font-bold">{navigationLabels[lang].menu}</h2>
+          <VisitorAccountControl lang={lang} sidebar />
+          <SiteNavigation
+            lang={lang}
+            activeTab={activeTab}
+            modules={siteConfig?.modules}
+            onSelectTab={tab => {
+              setActiveTab(tab);
+              setMobileMenuOpen(false);
+            }}
+          />
+        </aside>
+
+        <main className="min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
+          {siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
+            {siteConfig.announcement.split(/(https:\/\/minngyardamqim-apps\.vercel\.app\/)/g).map((part, index) => index % 2 === 1
+              ? <a key={index} href={part} className="underline"><bdi dir="ltr">{part}</bdi></a>
+              : part)}
+          </p>}
+          {moduleUnavailable && <p className="mb-3" role="status">{
+            ({
+              ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
+              en: 'This module is temporarily unavailable.',
+              tr: 'Bu bölüm geçici olarak kapalı.',
+              ar: 'هذه الوحدة غير متاحة مؤقتًا.',
+            })[lang]
+          }</p>}
+          <ModuleErrorBoundary key={activeTab} uyghur={lang === 'ug'}>
+          <Suspense fallback={<p role="status" className="py-6 text-center">{lang === 'ug' ? 'يۈكلىنىۋاتىدۇ…' : 'Loading…'}</p>}>
         {activeTab === 'dashboard' && (
           <OverviewDashboard
             lang={lang}
@@ -1623,7 +1683,10 @@ function WorkspaceApp() {
             onResetDefaults={handleResetDefaults}
           />
         )}
-      </main>
+        </Suspense>
+        </ModuleErrorBoundary>
+        </main>
+      </div>
 
       {/* Global Command Palette & Quick Search Modal */}
       <CommandPaletteModal
