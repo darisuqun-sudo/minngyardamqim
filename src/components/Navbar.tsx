@@ -43,9 +43,23 @@ export const Navbar: React.FC<NavbarProps> = ({
         setThemeDropdownOpen(false);
       }
     };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (langDropdownOpen) {
+        setLangDropdownOpen(false);
+        document.getElementById('lang-selector-btn')?.focus();
+      } else if (themeDropdownOpen) {
+        setThemeDropdownOpen(false);
+        document.getElementById('theme-toggle-btn')?.focus();
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [langDropdownOpen, themeDropdownOpen]);
 
   const languages: { code: AppLanguage; label: string; nativeName: string; flag: string }[] = [
     { code: 'ug', label: 'ئۇيغۇرچە', nativeName: 'Uyghur', flag: '🌙' },
@@ -62,6 +76,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'sepia', label: t.themeSepia, icon: Sun },
   ];
 
+  const brand = { ug: 'مىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang];
+  const subtitle = { ug: 'خىزمەت بوشلۇقى', en: 'Workspace', tr: 'Çalışma alanı', ar: 'مساحة العمل' }[lang];
   const currentLangObj = languages.find((l) => l.code === lang) || languages[0];
 
   return (
@@ -80,34 +96,33 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className="group flex min-w-0 items-center gap-2.5 text-start"
           >
-            <div className="w-9 h-9 shrink-0 sm:w-10 sm:h-10 rounded-2xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
-              <Sparkles className="w-5 h-5" />
+            <div className="workspace-brand-mark">
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
-                <h1 className="truncate text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                  {t.appName}
-                </h1>
+                <span className="workspace-brand-title">{brand}</span>
               </div>
-              <p className="hidden truncate text-[10px] text-slate-500 dark:text-slate-400 sm:block">
-                {t.appSubtitle}
+              <p className="workspace-brand-caption hidden truncate sm:block">
+                {subtitle}
               </p>
             </div>
           </button>
 
           {/* Action Buttons: Search/Command Palette + Voice AI + Language + Theme + Mobile Menu */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="workspace-header-actions flex shrink-0 items-center gap-1 sm:gap-2">
             {/* Command Palette Trigger Button */}
             {onOpenCommandPalette && (
               <button
                 id="command-palette-trigger-btn"
                 onClick={onOpenCommandPalette}
-                title="Command Center (Ctrl+K)"
+                aria-label={{ ug: "ئىزدەش", en: "Search", tr: "Ara", ar: "بحث" }[lang]}
+                title="Ctrl+K"
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-xs cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 <span className="hidden md:inline text-[11px]">
-                  {lang === 'ug' ? 'ئىزدەش' : 'Search'}
+                  {{ ug: 'ئىزدەش', en: 'Search', tr: 'Ara', ar: 'بحث' }[lang]}
                 </span>
                 <kbd className="hidden lg:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-slate-500 border border-slate-300 dark:border-slate-700">
                   Ctrl K
@@ -119,8 +134,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative" ref={langRef}>
               <button
                 id="lang-selector-btn"
-                onClick={() => setLangDropdownOpen(!langDropdownOpen)}
+                onClick={() => { setThemeDropdownOpen(false); setLangDropdownOpen(!langDropdownOpen); }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors shadow-xs"
+                aria-label={t.switchLang}
+                aria-expanded={langDropdownOpen}
                 title={t.switchLang}
               >
                 <span>{currentLangObj.flag}</span>
@@ -165,8 +182,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative" ref={themeRef}>
               <button
                 id="theme-toggle-btn"
-                onClick={() => setThemeDropdownOpen(!themeDropdownOpen)}
+                onClick={() => { setLangDropdownOpen(false); setThemeDropdownOpen(!themeDropdownOpen); }}
                 className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shadow-xs"
+                aria-label={t.themeToggle}
+                aria-expanded={themeDropdownOpen}
                 title={t.themeToggle}
               >
                 {themeMode === 'light' || themeMode === 'sepia' ? (

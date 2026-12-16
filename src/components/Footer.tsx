@@ -34,15 +34,15 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-slate-500 dark:text-slate-400">
         {/* Left: Brand info */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+          <div className="workspace-brand-mark">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
             <p className="font-bold text-slate-900 dark:text-white">
-              {t.appName}
+              { { ug: 'مىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang] }
             </p>
             <p className="text-[11px] text-slate-400">
-              {t.footerBrandDesc}
+              { { ug: 'شەخسىي خىزمەت بوشلۇقى', en: 'Personal workspace', tr: 'Kişisel çalışma alanı', ar: 'مساحة عمل شخصية' }[lang] }
             </p>
           </div>
         </div>
