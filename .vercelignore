@@ -1,0 +1,9 @@
+.git
+.env*
+.runtime
+.aistudio
+.vercel
+node_modules
+dist
+android
+*.log

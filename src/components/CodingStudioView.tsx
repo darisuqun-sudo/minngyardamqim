@@ -1,3 +1,4 @@
+import { runIsolatedJavaScript } from '../utils/isolatedRunner';
 import React, { useState } from 'react';
 import {
   Code2,
@@ -285,83 +286,17 @@ result;`);
     setRunnerLogs([]);
     setIsExecutingRunner(true);
 
+    const start = performance.now();
     if (runnerLanguage === 'python') {
-      try {
-        const res = await fetch('/api/code/run-python', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: runnerCode }),
-        });
-        const data = await res.json();
-        setRunnerExecTime(data.executionTime || 0);
-        if (data.stdout) {
-          setRunnerLogs(data.stdout.trim().split('\n'));
-        }
-        if (data.stderr) {
-          setRunnerError(data.stderr);
-        }
-      } catch (err: any) {
-        setRunnerError(err.message || 'Python execution failed');
-      } finally {
-        setIsExecutingRunner(false);
-      }
-      return;
+      setRunnerError(lang === 'ug' ? 'بىخەتەرلىك سەۋەبىدىن Python نى ئۆز كومپيۇتېرىڭىزدا ئىجرا قىلىڭ.' : 'Run Python on your own computer.');
+    } else if (runnerLanguage === 'javascript') {
+      const result = await runIsolatedJavaScript(runnerCode);
+      setRunnerLogs(result.logs);
+      setRunnerOutput(result.output);
+      setRunnerError(result.error);
     }
-
-    if (runnerLanguage === 'html') {
-      setRunnerExecTime(5);
-      setIsExecutingRunner(false);
-      return;
-    }
-
-    // JavaScript / TypeScript Sandbox
-    const logs: string[] = [];
-    const originalLog = console.log;
-    const originalError = console.error;
-    const startTime = performance.now();
-
-    console.log = (...args: any[]) => {
-      logs.push(
-        args
-          .map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)))
-          .join(' ')
-      );
-      originalLog(...args);
-    };
-
-    console.error = (...args: any[]) => {
-      logs.push(
-        '❌ ERROR: ' +
-          args
-            .map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)))
-            .join(' ')
-      );
-      originalError(...args);
-    };
-
-    try {
-      const evalResult = new Function(runnerCode)();
-      const endTime = performance.now();
-      setRunnerExecTime(Number((endTime - startTime).toFixed(2)));
-      setRunnerLogs(logs);
-
-      if (evalResult !== undefined) {
-        setRunnerOutput(
-          typeof evalResult === 'object'
-            ? JSON.stringify(evalResult, null, 2)
-            : String(evalResult)
-        );
-      }
-    } catch (err: any) {
-      const endTime = performance.now();
-      setRunnerExecTime(Number((endTime - startTime).toFixed(2)));
-      setRunnerLogs(logs);
-      setRunnerError(err.message || String(err));
-    } finally {
-      console.log = originalLog;
-      console.error = originalError;
-      setIsExecutingRunner(false);
-    }
+    setRunnerExecTime(Math.round(performance.now() - start));
+    setIsExecutingRunner(false);
   };
 
   const handleRunInSandbox = (code: string, langHint: string) => {

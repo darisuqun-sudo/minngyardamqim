@@ -3,4 +3,7 @@ dist
 build
 .git
 *.log
-.env.local
+.env*
+.runtime/
+.aistudio/
+android/

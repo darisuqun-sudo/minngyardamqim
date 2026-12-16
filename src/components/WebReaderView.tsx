@@ -42,7 +42,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
 }) => {
   const [urlInput, setUrlInput] = useState('');
   const [pasteTextInput, setPasteTextInput] = useState('');
-  const [activeInputTab, setActiveInputTab] = useState<'url' | 'paste'>('url');
+  const [analysisError, setAnalysisError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [selectedArticle, setSelectedArticle] = useState<WebArticleSummary | null>(
     articles.length > 0 ? articles[0] : null
@@ -54,7 +54,13 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
   const [activeLangTab, setActiveLangTab] = useState<'ug' | 'en' | 'tr' | 'ar'>('ug');
 
   const handleAnalyze = async () => {
-    if (!urlInput.trim() && !pasteTextInput.trim()) return;
+    if (!pasteTextInput.trim() || isLoading) return;
+    const source = urlInput.trim();
+    if (source && !/^https?:\/\//i.test(source)) {
+      setAnalysisError(language === 'ug' ? 'مەنبە ئۇلانمىسى http:// ياكى https:// بىلەن باشلىنىشى كېرەك.' : 'Enter an HTTP or HTTPS source link.');
+      return;
+    }
+    setAnalysisError('');
 
     setIsLoading(true);
     try {
@@ -90,35 +96,8 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       setSelectedArticle(newArticle);
       setUrlInput('');
       setPasteTextInput('');
-    } catch (err) {
-      console.error('Web Reader Analysis error:', err);
-      // Fallback
-      const fallback: WebArticleSummary = {
-        id: `art-${Date.now()}`,
-        url: urlInput.trim() || undefined,
-        originalTitle: urlInput || 'ماقالە تەھلىلى (Article Analysis)',
-        authors: 'Web Source',
-        readingTimeMin: 4,
-        tldr: language === 'ug'
-          ? 'بۇ ماقالە تېخنىكا ۋە ئەقلىي ئىقتىدارلىق قوراللارنىڭ يېڭىلىقلىرى ھەققىدە مەزمۇن بايان قىلىدۇ.'
-          : 'This article reviews modern technology and productivity practices.',
-        keyTakeaways: [
-          language === 'ug' ? 'سۈنئىي ئىدراك خىزمەت سۈرئىتىنى ئاشۇرىدۇ' : 'AI enhances overall team velocity',
-          language === 'ug' ? 'مەزمۇنلارنى سىستېمىلىق ئوقۇش ۋاقىت تېجەيدۇ' : 'Speed reading structures information'
-        ],
-        inDepthSummary: `### 📄 ماقالە خۇلاسىسى\n- مەنبە سۈپەتلىك تەكشۈرۈلدى.\n- ئاساسىي پىكىرلەر بىلىم ئامبىرىغا كىرگۈزۈشكە تەييارلاندى.`,
-        actionItems: [language === 'ug' ? 'نۇقتىلارنى پىلانغا كىرگۈزۈش' : 'Integrate concepts into planning'],
-        translations: {
-          ug: 'ماقالە مەزمۇنى تېز ئوقۇلدى.',
-          en: 'Article processed quickly.',
-          tr: 'Makale özetlendi.',
-          ar: 'تم تلخيص المقال بنجاح.'
-        },
-        tags: ['Web', 'AI', 'Article'],
-        analyzedAt: new Date().toISOString().split('T')[0],
-      };
-      onAddArticle(fallback);
-      setSelectedArticle(fallback);
+    } catch {
+      setAnalysisError(language === 'ug' ? 'ماقالە خۇلاسىسى تەييارلانمىدى. قايتا سىناڭ.' : 'No article summary was generated. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -190,66 +169,34 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
             </h1>
             <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1 max-w-2xl">
               {language === 'ug'
-                ? 'خالىغان ماقالە ئۇلانمىسى (URL) ياكى تېكىستىنى كىرگۈزۈڭ. سۈنئىي ئىدراك تېز ئوقۇپ، 2 جۈملىلىك يادرو، مۇھىم نۇقتىلار ۋە كۆپ تىللىق خۇلاسىسىنى ھاسىل قىلىپ بېرىدۇ.'
-                : 'Paste any web link or article text. Gemini distills TL;DR summaries, key takeaways, and action items.'}
+                ? 'ماقالە تېكىستىنى چاپلاڭ. مەنبە ئۇلانمىسىنى قوشسىڭىز، ئۇ خاتىرىدە ساقلىنىدۇ.'
+                : 'Paste the article to summarize it. An optional source link is saved as a reference.'}
             </p>
           </div>
         </div>
 
         {/* Input Bar */}
         <div className="mt-6 bg-white/80 dark:bg-neutral-900/80 backdrop-blur border border-cyan-500/30 rounded-xl p-4 shadow-sm space-y-3">
-          <div className="flex items-center gap-2 text-xs font-medium border-b border-neutral-200 dark:border-neutral-700 pb-2">
-            <button
-              onClick={() => setActiveInputTab('url')}
-              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                activeInputTab === 'url'
-                  ? 'bg-cyan-600 text-white font-bold'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
-              }`}
-            >
-              {language === 'ug' ? '🔗 ماقالە ئۇلانمىسى (URL)' : '🔗 Web URL'}
-            </button>
-            <button
-              onClick={() => setActiveInputTab('paste')}
-              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                activeInputTab === 'paste'
-                  ? 'bg-cyan-600 text-white font-bold'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
-              }`}
-            >
-              {language === 'ug' ? '📝 تېكىست چاپلاش (Paste Text)' : '📝 Paste Article Text'}
-            </button>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            {activeInputTab === 'url' ? (
-              <input
-                id="web-article-url-input"
-                type="url"
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && urlInput.trim()) {
-                    handleAnalyze();
-                  }
-                }}
-                placeholder={language === 'ug' ? 'https://example.com/article... تور ئادرېسىنى كىرگۈزۈڭ' : 'https://example.com/article...'}
-                className="flex-1 text-sm bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-              />
-            ) : (
-              <textarea
-                value={pasteTextInput}
-                onChange={(e) => setPasteTextInput(e.target.value)}
-                rows={2}
-                placeholder={language === 'ug' ? 'ماقالە تېكىستى ياكى بۆلىكىنى چاپلاڭ...' : 'Paste article excerpt or text here...'}
-                className="flex-1 text-sm bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-              />
-            )}
-
+          <div className="flex flex-col gap-3">
+            <label className="text-sm font-medium" htmlFor="web-article-url-input">
+              {language === 'ug' ? 'مەنبە ئۇلانمىسى (ئىختىيارىي)' : 'Source link (optional)'}
+            </label>
+            <input id="web-article-url-input" type="url" dir="ltr" value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              placeholder="https://example.com/article"
+              className="w-full text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5" />
+            <label className="text-sm font-medium" htmlFor="web-article-text">
+              {language === 'ug' ? 'ماقالە تېكىستى' : 'Article text'}
+            </label>
+            <textarea id="web-article-text" value={pasteTextInput} maxLength={12000}
+              onChange={(e) => setPasteTextInput(e.target.value)} rows={4}
+              placeholder={language === 'ug' ? 'ماقالە تېكىستىنى چاپلاڭ...' : 'Paste the article text or an excerpt...'}
+              className="w-full text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5" />
+            {analysisError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{analysisError}</p>}
             <button
               id="analyze-article-btn"
               onClick={handleAnalyze}
-              disabled={isLoading || (!urlInput.trim() && !pasteTextInput.trim())}
+              disabled={isLoading || !pasteTextInput.trim()}
               className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer transition-all disabled:opacity-50 flex items-center justify-center gap-2 shrink-0"
             >
               <Sparkles className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />

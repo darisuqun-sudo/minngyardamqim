@@ -1,3 +1,4 @@
+import { runIsolatedJavaScript } from '../utils/isolatedRunner';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Play,
@@ -208,10 +209,11 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
 
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
-      if (e.data && e.data.type === 'CONSOLE_LOG') {
+      if (e.source === iframeRef.current?.contentWindow && e.origin === 'null'
+        && e.data?.type === 'CONSOLE_LOG' && typeof e.data.log === 'string') {
         setLogs((prev) => [
-          ...prev,
-          `[${new Date().toLocaleTimeString()}] ${e.data.log}`,
+          ...prev.slice(-99),
+          `[${new Date().toLocaleTimeString()}] ${e.data.log.slice(0, 2000)}`,
         ]);
       }
     };
@@ -219,46 +221,25 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
     return () => window.removeEventListener('message', handleMessage);
   }, []);
 
-  const handleExecuteCode = () => {
+  const handleExecuteCode = async () => {
     setIsExecuting(true);
     setExecutionOutput(null);
-
-    setTimeout(() => {
-      const l = doc.language.toLowerCase();
-      if (l === 'javascript' || l === 'js') {
-        try {
-          const logsOutput: string[] = [];
-          const customConsole = {
-            log: (...args: any[]) => logsOutput.push(args.map(a => typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a)).join(' ')),
-            warn: (...args: any[]) => logsOutput.push('[WARN] ' + args.join(' ')),
-            error: (...args: any[]) => logsOutput.push('[ERROR] ' + args.join(' ')),
-          };
-          const fn = new Function('console', doc.code);
-          const result = fn(customConsole);
-          let finalOut = logsOutput.join('\n');
-          if (result !== undefined) {
-            finalOut += (finalOut ? '\n\n' : '') + 'Return Value: ' + JSON.stringify(result, null, 2);
-          }
-          setExecutionOutput(finalOut || 'Code executed successfully with 0 return output.');
-        } catch (err: any) {
-          setExecutionOutput(`Execution Error:\n${err.message}`);
-        }
-      } else if (l === 'json') {
-        try {
-          const parsed = JSON.parse(doc.code);
-          setExecutionOutput('✅ Valid JSON Syntax!\n\nFormatted Output:\n' + JSON.stringify(parsed, null, 2));
-        } catch (err: any) {
-          setExecutionOutput('❌ JSON Syntax Error:\n' + err.message);
-        }
+    try {
+      const language = doc.language.toLowerCase();
+      if (language === 'javascript' || language === 'js') {
+        const result = await runIsolatedJavaScript(doc.code);
+        setExecutionOutput([...result.logs, result.output, result.error].filter(Boolean).join('\n')
+          || (lang === 'ug' ? 'چىقىرىش نەتىجىسى يوق.' : 'No output.'));
+      } else if (language === 'json') {
+        setExecutionOutput(JSON.stringify(JSON.parse(doc.code), null, 2));
       } else {
-        setExecutionOutput(`[Running simulated ${doc.language.toUpperCase()} engine...]\n\n🚀 Process initialized.\n==============================\n${
-          doc.code.includes('print')
-            ? doc.code.split('\n').filter(line => line.trim().startsWith('print')).map(line => line.replace(/print\(["']?(.*?)["']?\)/, '$1')).join('\n')
-            : 'Output: Code compiled without errors. Process finished with exit code 0.'
-        }\n==============================\nExecution completed in 0.04s.`);
+        setExecutionOutput(lang === 'ug' ? 'بۇ تىلنى بۇ يەردە ئىجرا قىلغىلى بولمايدۇ.' : 'Execution is unavailable for this language.');
       }
+    } catch (error) {
+      setExecutionOutput(error instanceof Error ? error.message : String(error));
+    } finally {
       setIsExecuting(false);
-    }, 400);
+    }
   };
 
   const handleCopy = () => {
@@ -529,7 +510,7 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
                 <iframe
                   ref={iframeRef}
                   title="Canvas Web Sandbox"
-                  sandbox="allow-scripts allow-modals allow-same-origin"
+                  sandbox="allow-scripts allow-modals"
                   className="w-full flex-1 border-none bg-white"
                 />
 

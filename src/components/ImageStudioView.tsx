@@ -15,7 +15,6 @@ import {
   Maximize2,
   X,
   Compass,
-  FileCode,
   Zap,
   BookmarkPlus,
   Monitor,
@@ -39,7 +38,6 @@ interface GeneratedImageItem {
   style: string;
   aspectRatio: string;
   imageUrl: string;
-  svgContent?: string | null;
   createdAt: string;
 }
 
@@ -100,13 +98,13 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const [selectedStyle, setSelectedStyle] = useState('digital-art');
   const [aspectRatio, setAspectRatio] = useState('1:1');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [currentImage, setCurrentImage] = useState<GeneratedImageItem | null>(null);
   const [history, setHistory] = useState<GeneratedImageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [zoomImage, setZoomImage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'generate' | 'gallery' | 'svgEditor'>('generate');
-  const [svgViewMode, setSvgViewMode] = useState<'preview' | 'code'>('preview');
 
   // Load history from localStorage on mount
   useEffect(() => {
@@ -168,6 +166,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     const styleToUse = customStyle || selectedStyle;
     const ratioToUse = customRatio || aspectRatio;
 
+    setGenerationError(false);
     setIsGenerating(true);
     try {
       const res = await fetch('/api/image/generate', {
@@ -177,13 +176,12 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
           prompt: textToGen,
           style: styleToUse,
           aspectRatio: ratioToUse,
-          seed: Math.floor(Math.random() * 1000000),
           language: lang,
         }),
       });
 
       const data = await res.json();
-      if (data.success && data.imageUrl) {
+      if (res.ok && data.success && data.imageUrl) {
         const newItem: GeneratedImageItem = {
           id: `img-${Date.now()}`,
           prompt: data.prompt || textToGen,
@@ -191,16 +189,17 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
           style: data.style || styleToUse,
           aspectRatio: data.aspectRatio || ratioToUse,
           imageUrl: data.imageUrl,
-          svgContent: data.svgContent,
           createdAt: data.createdAt || new Date().toISOString(),
         };
 
         setCurrentImage(newItem);
         const updated = [newItem, ...history.filter((h) => h.id !== newItem.id)];
         saveHistory(updated);
+      } else {
+        setGenerationError(true);
       }
     } catch (e) {
-      console.error('Image generation error:', e);
+      setGenerationError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -209,23 +208,12 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const handleDownload = (item: GeneratedImageItem) => {
     const a = document.createElement('a');
     a.href = item.imageUrl;
-    a.download = `smart-ai-${item.style}-${Date.now()}.jpg`;
+    if (!/^data:image\/(png|jpeg|webp);base64,/i.test(item.imageUrl)) return;
+    const ext = item.imageUrl.match(/^data:image\/(png|jpeg|webp);base64,/i)?.[1] ?? 'png';
+    a.download = `smart-ai-${item.style}-${Date.now()}.${ext === 'jpeg' ? 'jpg' : ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-  };
-
-  const handleDownloadSvg = (item: GeneratedImageItem) => {
-    if (!item.svgContent) return;
-    const blob = new Blob([item.svgContent], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `smart-ai-vector-${Date.now()}.svg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   };
 
   const handleCopyPrompt = (text: string) => {
@@ -416,6 +404,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   </>
                 )}
               </button>
+              {generationError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
+                {lang === 'ug' ? 'رەسىم ھاسىل بولمىدى. سەل تۇرۇپ قايتا سىناڭ.' : 'No image was generated. Try again shortly.'}
+              </p>}
             </div>
 
             {/* Inspiration presets */}
@@ -521,45 +512,6 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                     </div>
                   </div>
 
-                  {/* Companion SVG Vector Code (If Logo or UI style) */}
-                  {currentImage.svgContent && (
-                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <FileCode className="w-4 h-4 text-emerald-500" />
-                          <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                            {lang === 'ug' ? '✨ ۋېكتور SVG ھۆججەت كودى (Vector Graphic)' : 'Companion SVG Vector Graphic'}
-                          </h4>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setSvgViewMode(svgViewMode === 'preview' ? 'code' : 'preview')}
-                            className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
-                          >
-                            {svgViewMode === 'preview' ? (lang === 'ug' ? 'كودنى كۆرۈش' : 'View Code') : (lang === 'ug' ? 'كۆرۈنمە يۈزنى كۆرۈش' : 'Preview SVG')}
-                          </button>
-                          <button
-                            onClick={() => handleDownloadSvg(currentImage)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1"
-                          >
-                            <Download className="w-3 h-3" />
-                            <span>SVG</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {svgViewMode === 'preview' ? (
-                        <div
-                          className="w-full h-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center p-3 overflow-hidden shadow-inner [&>svg]:w-full [&>svg]:h-full [&>svg]:max-h-40"
-                          dangerouslySetInnerHTML={{ __html: currentImage.svgContent }}
-                        />
-                      ) : (
-                        <pre className="p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[11px] max-h-44 overflow-auto border border-slate-800">
-                          {currentImage.svgContent}
-                        </pre>
-                      )}
-                    </div>
-                  )}
                 </>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4 text-slate-400">
