@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ug" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>AI ئۇستاز | ئۇيغۇرچە ئۆگىنىش يولى</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<meta name="theme-color" content="#101f41">
+<style>
+:root{font-family:"UKIJ Ekran","Noto Sans Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;color:#15264c;background:#edf2fa;line-height:1.85;}
+*{box-sizing:border-box}body{margin:0}main{max-width:75rem;margin:auto;padding:1rem clamp(.75rem,3vw,2rem) 3rem}h1,h2,h3,p{margin:0 0 .55rem}h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.4}h2{font-size:clamp(1.35rem,3vw,2rem);line-height:1.5}h3{font-size:1.05rem}p,li{overflow-wrap:anywhere}button,textarea{font:inherit}button{cursor:pointer;padding:.6rem .85rem;border:1px solid #94a6c6;color:#163566;background:#f4f7fd;border-radius:.7rem;font-weight:700;text-align:start}button:hover{background:#e2ecfb}button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #175ac3;outline-offset:3px}button:disabled{opacity:.72;cursor:default}.primary{background:#1b56ac;color:white;border-color:#1b56ac}.primary:hover{background:#163e82}
+.top{border-radius:1.3rem;padding:clamp(1.2rem,4vw,2.7rem);color:#f5f8ff;background:radial-gradient(ellipse at 0 110%,#255696,transparent 61%),#101f41;margin-bottom:1rem}.top p{max-width:49rem;color:#dfeaff}.kicker{font-weight:800;color:#b4dbff!important}.layout{display:grid;grid-template-columns:minmax(14rem,.67fr) minmax(0,1.7fr);gap:1rem;align-items:start}.panel{background:white;border:1px solid #d3e0f3;border-radius:1.1rem;padding:clamp(.8rem,2vw,1.4rem);box-shadow:0 8px 24px #17336312;min-width:0}.muted{color:#445778}.lessons{display:grid;gap:.5rem;margin-block:.8rem 1rem}.lessons button{width:100%}.lessons button[aria-current]{background:#dbeafb;border-color:#2b66ad}.badge{display:inline-block;border-radius:.7rem;background:#e5efff;color:#15428d;padding:.15rem .5rem;font-weight:700;margin-bottom:.55rem}.steps{display:flex;gap:.5rem;flex-wrap:wrap}.soft{background:#eef5ff;padding:.9rem;border-radius:.7rem;margin-block:.8rem}.feedback{min-height:1.8em;font-weight:700}.good{color:#155640}.try{color:#893911}.choices{display:grid;gap:.42rem;margin:.4rem 0 1rem}.choices button[data-selected="true"]{background:#dbeafb;border-color:#1b56ac}.tip{padding:.65rem .8rem;border-inline-start:3px solid #658cbe;background:#eff5ff}.road{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));padding-inline-start:1.3rem}.road li{padding:.45rem}.section{margin-top:1rem}progress{width:100%;appearance:auto;accent-color:#2264ae;height:1rem}.finish{margin-top:1rem}.code-sample{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}.foot{margin-top:1rem;font-size:.91rem;color:#455473}blockquote{margin:.75rem 0;padding:.5rem .8rem;border-inline-start:3px solid #3872ac;background:#f0f5fb}summary{cursor:pointer;font-weight:700}textarea{width:100%;min-height:5rem;padding:.6rem;border:1px solid #94a6c6;border-radius:.6rem;margin:.35rem 0}hr{border:0;border-top:1px solid #d8e4f6;margin:1.15rem 0}[hidden]{display:none!important}@media(max-width:720px){.layout{grid-template-columns:1fr}.top{border-radius:.95rem}}
+</style>
+<main>
+<header class="top"><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>«سۈنئىي ئەقىل دېگەن نېمە؟»دىن Agent قۇرۇشقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرس بىر چۈشەنچە، بىر ئاددىي مىسال ۋە ئۆزىڭىز سىنايدىغان بىر ماھارەتتىن باشلىنىدۇ.</p></header>
+<noscript><p>دەرسلەرنى ئېچىش ۋە مەشىق قىلىش ئۈچۈن كۆرگۈچتە JavaScript نى قوزغىتىڭ.</p></noscript>
+<div class="layout">
+<aside class="panel"><h2>دەرسلەر</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="8"></progress><p id="status" class="muted" role="status"></p><nav id="nav" class="lessons" aria-label="دەرس تاللاش"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p><details><summary>ئىلگىرىلەشنى باشقا ئۈسكۈنىگە يۆتكەش</summary><p>كودنى كۆچۈرۈپ، يەنە بىر ئۈسكۈنىدىكى ئەپ ياكى تور بېتىگە چاپلاڭ. پەقەت تاماملانغان دەرسلەر يۆتكىلىدۇ.</p><label for="transfer">يۆتكەش كودى</label><textarea id="transfer" rows="2" dir="ltr"></textarea><div class="steps"><button type="button" id="make-transfer">كود چىقىرىش</button><button type="button" id="read-transfer">كودنى قوشۇش</button></div><p id="transfer-note" role="status"></p></details></aside>
+<article class="panel" id="lesson" aria-label="دەرس"></article>
+</div>
+<section class="panel section" aria-labelledby="road-title"><p class="badge">تولۇق دەرسلىك يول خەرىتىسى</p><h2 id="road-title">ئۆگىنىش يول خەرىتىسى</h2><p class="muted">كېيىنكى باسقۇچلارنىڭ ھەر بىرى ئۆلچىگىلى بولىدىغان ئەمەلىي نەتىجە بىلەن ئاخىرلىشىدۇ.</p>
+<ol class="road">
+<li><strong>AI نىڭ ئاساسى:</strong> قائىدە، ئۆگەنگەن ئەندىزە ۋە ھاسىل قىلىنغان جاۋابنى ئايرىش.</li>
+<li><strong>AI نى ئىشلىتىش:</strong> دەلىللىك خۇلاسە، تەرجىمە، رەسىم ۋە ئاۋاز؛ خاتا جاۋابنى بايقاش.</li>
+<li><strong>كود ئاساسى:</strong> Python، Git، سانلىق مەلۇمات، JSON ۋە API؛ ئۇچۇرنى پروگراممىدا بىر تەرەپ قىلىش.</li>
+<li><strong>ماشىنا ئۆگىنىشى:</strong> لازىملىق ماتېماتىكا، ئۆگىتىش ۋە سىناق سانلىق مەلۇماتى؛ مودېلنى ئۆلچەش.</li>
+<li><strong>چوڭ تىل مودېلى:</strong> مودېلنىڭ جاۋاب قۇرۇشى، مەزمۇن چېكى ۋە نەتىجە سىنىقى.</li>
+<li><strong>AI ئەپ:</strong> ئۆز ھۆججىتىدىن مەنبە كۆرسىتىپ جاۋاب بېرىدىغان ياردەمچى قۇرۇش.</li>
+<li><strong>Agent:</strong> قورال تاللاش، باسقۇچ خاتىرىلەش، خاتالىقتىن ئەسلىگە كېلىش ۋە ئىنسان تەستىقى.</li>
+<li><strong>ئىنژېنېرلىق تۈرى:</strong> تەستىقلانغان مەنبەدىن خەۋەر لايىھىسى تەييارلايدىغان Agent؛ تارقىتىشتىن بۇرۇن تەستىق، سىناق، تەننەرخ ۋە تورغا چىقىرىش.</li>
+</ol></section>
+<footer class="foot">بۇ نۇسخىدىكى ياردەم ۋە ئىنكاسلار دەرسكە ئالدىن يېزىلغان. ھازىرچە بىۋاسىتە AI سۆھبىتى ياكى ھېساب بىلەن قەدەمداش ساقلاش يوق.</footer>
+</main>
+<script>
+'use strict';
+const lessons=[
+{
+ title:"سۈنئىي ئەقىل دېگەن نېمە؟",
+ goal:"ئالدىن يېزىلغان قائىدە بىلەن مىساللاردىن ئەندىزە ئۆگەنگەن مودېلنى پەرقلەندۈرۈش.",
+ body:"سۈنئىي ئەقىل (AI) كومپيۇتېرنىڭ تىلنى بىر تەرەپ قىلىش، رەسىمنى تونۇش ياكى پەرەز قىلىش قاتارلىق ۋەزىپىلەرنى ئورۇنداش ئۇسۇللىرىنىڭ ئومۇمىي نامى. ماشىنا ئۆگىنىشى شۇ ئۇسۇللارنىڭ بىرى: ئادەم ھەر بىر قائىدىنى ئايرىم يازماستىن، مودېل بىر توپ مىسالدىن ئەندىزە ئۆگىنىدۇ. لېكىن ئۆگەنگەن ئەندىزە خاتالىقنى يوقىتالمايدۇ.",
+ example:"ئەگەر بىر خەتتە «مۇكاپات» دېگەن سۆز كۆرۈنسە، ئۇنى ئۆچۈرۈۋېتىدىغان سۈزگۈچ ئالدىن يېزىلغان قائىدىگە ئەگىشىدۇ. ئەكسىچە، ئەخلەت ۋە ئادەتتىكى خەتلەرنىڭ نۇرغۇن مىسالىدىن ئۆگەنگەن مودېل خەتتىكى بىر نەچچە بەلگىنى نەزەردە تۇتۇپ پەرەز قىلىدۇ.",
+ alternate:"بىرى تاماق رېتسېپىغا ئەگىشىشكە ئوخشايدۇ: قەدەملەر تەييار. يەنە بىرى نۇرغۇن تاماقنىڭ تەمىنى تېتىپ، يېڭى تاماقتا قايسى تەركىب بارلىقىنى پەرەز قىلىشقا ئوخشايدۇ.",
+ prompt:"تېلېفوندىكى بىر ئىقتىدارنى تاللاڭ. ئۇ نېمە قوبۇل قىلىدۇ، نېمە چىقىرىدۇ؟ قايسى ئەھۋالدا خاتالىشىشى مۇمكىن؟",
+ rubric:["كىرگۈزۈلگەن ئۇچۇر بىلەن چىقىرىلغان نەتىجىنى ئايرىدىممۇ؟","خاتالىق بولىدىغان بىر ئەھۋالنى كونكرېت يازدىممۇ؟"],
+ questions:[
+ {text:"مىساللاردىن ئۆگەنگەن سۈزگۈچ يېڭى خەتكە ئۇچرىسا نېمە قىلىدۇ؟",options:["ھەر قېتىم چوقۇم توغرا جاۋاب بېرىدۇ.","ئۆگەنگەن بەلگىلەرگە قاراپ پەرەز قىلىدۇ.","خەتنىڭ ئىگىسىنى سورىماي تۇرۇپ ھېچ ئىش قىلالمايدۇ."],answer:1,hint:"مودېل ئالدىن كۆرۈپ باقمىغان خەتتە ئەندىزە ئىزدەيدۇ؛ نەتىجە كاپالەتلىك ئەمەس.",explain:"توغرا: مودېل ئەندىزىگە ئاساسلىنىدۇ. بەزى ئادەتتىكى خەتنى ئەخلەت دەپ خاتا ئايرىشىمۇ مۇمكىن."},
+ {text:"«مۇكاپات» سۆزى بولسا خەتنى ئۆچۈر» قايسى ئۇسۇل؟",options:["ئالدىن يېزىلغان قائىدە.","مىساللاردىن ئۆگەنگەن مودېل.","مەنبەدىن خۇلاسە چىقىرىش."],answer:0,hint:"بۇ يەردە كومپيۇتېر ئۆزى ئەندىزە تاپتىمۇ ياكى شەرت تەييار يېزىلدىمۇ؟",explain:"توغرا: شەرتنى ئادەم ئالدىن يېزىپ قويغان."}]
+},
+{
+ title:"تىل مودېلى ۋە ياخشى كۆرسەتمە",
+ goal:"ۋەزىپە، مەنبە، چەك ۋە چىقىرىش شەكلى ئېنىق بولغان كۆرسەتمە يېزىش.",
+ body:"چوڭ تىل مودېلى (LLM) تېكىستنىڭ ئالدىدىكى قىسمىغا قاراپ، كېيىنكى تېكىست پارچىسىنى پەرەز قىلىپ جاۋاب قۇرىدۇ. راۋان جاۋابنىڭ ھەر بىر جۈملىسى پاكىت دېگەنلىك ئەمەس. مەنبە ۋە چەكنى كۆرسەتسىڭىز، چىققان جاۋابنى تەكشۈرۈش ئاسانلىشىدۇ.",
+ example:"«ماقالىنى چۈشەندۈر» دېيىشنىڭ ئورنىغا: «تۆۋەندىكى تېكىستنى پەقەت مەنبەگە تايىنىپ ئۈچ نۇقتىدا خۇلاسىلە. سانلارنى ئۆزگەرتمە. مەنبەدە يوق ئۇچۇرغا ‹كۆرسىتىلمىگەن› دەپ ياز.»",
+ alternate:"يول سورىغاندا پەقەت «مەن بارماقچى» دېسىڭىز، قارشى تەرەپ پەرەز قىلىدۇ. مەنزىل، قاتناش تۈرى ۋە ۋاقىتنى ئېيتسىڭىز، جاۋابنى تەكشۈرۈش ئاسانلىشىدۇ. AI كۆرسەتمىسىمۇ شۇنداق.",
+ prompt:"«تېخنىكا خەۋىرى يېزىپ بەر» دېگەن كۆرسەتمىنى تۆت قىسىمغا بۆلۈپ قايتا يېزىڭ: ۋەزىپە، مەنبە، چەك، چىقىرىش شەكلى.",
+ rubric:["قايسى مەنبەنى ئىشلىتىشنى يازدىممۇ؟","قايسى ئۇچۇرنى قوشماسلىق ۋە نەتىجە شەكلىنى كۆرسەتتىممۇ؟"],
+ questions:[
+ {text:"تېكىستتە ئۇچرىشىشنىڭ ئورنى يوق بولسا، نېمە دەپ كۆرسەتمە بېرىش توغرا؟",options:["ئەڭ مۇمكىن ئورۇننى تەخمىن قىل.","‹كۆرسىتىلمىگەن› دەپ ياز.","جاۋابنى چوقۇم ئۇزۇنراق قىل."],answer:1,hint:"بىز مەنبە قوللىمىغان پاكىتنىڭ خەۋەرگە كىرىشىنى خالىمايمىز.",explain:"توغرا: ئېنىق بولمىغاننى ئېنىق ئەمەس دەپ قويۇش كونترولنى ساقلايدۇ."},
+ {text:"قايسى كۆرسەتمىدە نەتىجىنىڭ شەكلى ئېنىق؟",options:["قولۇڭدىن كېلىشىچە ياخشى ياز.","بۇنى ئوقۇپ قوي.","ئۇيغۇرچە ئۈچ نۇقتىدا خۇلاسىلە؛ ھەر نۇقتا بىر جۈملە بولسۇن."],answer:2,hint:"ئۇزۇنلۇق، تىل ياكى تىزىملىك شەكلىنىڭ بەلگىلەنگەن-بەلگىلەنمىگەنلىكىگە قاراڭ.",explain:"توغرا: تىل، نۇقتا سانى ۋە ھەر نۇقتىنىڭ ئۇزۇنلۇقى ئېنىق."}]
+},
+{
+ title:"جاۋابنى تەكشۈرۈش ۋە تەستىق",
+ goal:"جاۋابتىكى پاكىتنى مەنبە بىلەن سېلىشتۇرۇش ۋە قاچان ئىنسان تەستىقى لازىملىقىنى بەلگىلەش.",
+ body:"AI جاۋاب قۇرغاندا مەنبەدە يوق تەپسىلاتنىمۇ ئىشەنچلىك ئاڭلىتىپ يېزىشى مۇمكىن. بىز بۇرۇن مۇھىم دەپ بەلگىلىگەن ئىسىم، سان، ۋاقىت ۋە قارارلارنى مەنبە بىلەن بىردىن سېلىشتۇرىمىز. نەتىجە سىرتقا تارقىتىلىدىغان بولسا، مەزمۇننى تەييارلاش بىلەن ئۇنى ئېلان قىلىشنى ئايرىيمىز.",
+ example:"مەنبە: «كۇرس شەنبە كۈنى سائەت 10:00 دا. ھەقسىز، ئالدىن تىزىملىتىش كېرەك.» لايىھە: «كۇرس شەنبە كۈنى سائەت 10:00 دا مەدەنىيەت مەركىزىدە.» ئورۇن مەنبەدە يوق، تىزىملىتىش شەرتىمۇ قالغان. ئېلان قىلىشتىن بۇرۇن ئىككىلىسىنى تەكشۈرىمىز.",
+ alternate:"AI نى تەھرىرچىنىڭ ياردەمچىسى دەپ تەسەۋۋۇر قىلىڭ: ئۇ دەسلەپكى نۇسخىنى تەييارلايدۇ، تەھرىرچى بولسا دەلىلنى كۆرۈپ ئاندىن تارقىتىشقا ئىمزا قويىدۇ.",
+ prompt:"مىسالدىكى لايىھەنى قايتا يېزىڭ. ئاخىرىدا قايسى ئۇچۇرنىڭ ھازىرچە ئېنىق ئەمەسلىكىنى، ئېلان قىلىشتىن كىم تەستىقلىشى كېرەكلىكىنى قوشۇڭ.",
+ rubric:["مەنبەدە يوق ئورۇننى ئېلىۋەتتىممۇ؟","ھەقسىز ۋە تىزىملىتىش كېرەك دېگەن ئىككى شەرتنى ساقلىدىممۇ؟","ئېلان قىلىشتىن بۇرۇن تەستىق قەدىمىنى قوشتىممۇ؟"],
+ questions:[
+ {text:"«مەدەنىيەت مەركىزىدە» دېگەن ئۇچۇرغا نېمە قىلىمىز؟",options:["مەنبەدە يوق، تەكشۈرمىگۈچە قوشمايمىز.","راۋان ئاڭلانغانلىقى ئۈچۈن قالدۇرىمىز.","ۋاقىت توغرا بولغاچقا، ئورۇنمۇ چوقۇم توغرا."],answer:0,hint:"ۋاقىتنىڭ توغرىلىقى ئورۇنغىمۇ دەلىل بولالامدۇ؟",explain:"توغرا: ھەر بىر مۇھىم تەپسىلاتنى ئۆز مەنبەسى بىلەن ئايرىم تەكشۈرىمىز."},
+ {text:"خەۋەر Agent ىنىڭ دەسلەپكى بىخەتەر جەريانى قايسى؟",options:["جاۋاب يازدىلا بىۋاسىتە ئېلان قىلىش.","لايىھە تەييارلاش، مەنبە تەكشۈرۈش، ئىنسان تەستىقلىغاندىن كېيىن ئېلان قىلىش.","ھەر قانداق خاتالىقنى ئېلاندىن كېيىنلا تەكشۈرۈش."],answer:1,hint:"ئېلان سىرتقا تەسىر قىلىدىغان قەدەم. شۇ قەدەمنى لايىھەدىن ئايرىڭ.",explain:"توغرا: تەستىق دەل ئاخىرقى، سىرتقا تەسىر قىلىدىغان قەدەمدىن بۇرۇن كېلىدۇ."}]
+}
+,
+{"title":"Python: خەۋەر سانلىق مەلۇماتىنى رەتلەش","goal":"تىزىملىك، شەرت ۋە تەكرارلاش ئارقىلىق مۇۋاپىق خەۋەرنى تاللاش.","body":"تىزىملىك نۇرغۇن قىممەتنى بىللە ساقلايدۇ. ھەر بىر خەۋەرنى ماۋزۇ، مەنبە ۋە ھالەتتىن تۈزۈلگەن خاتىرە دەپ قارىساق، Python ھەر خاتىرىنى تەكشۈرۈپ، بىز بەلگىلىگەن شەرتكە ماسلىرىنى ئايرىيالايدۇ. بۇ يەردە مودېل ئەمەس، بىز يازغان شەرت قارار قىلىدۇ.","example":"items = [{'title': 'AI news', 'approved': True}, {'title': 'Draft', 'approved': False}]\nready = [item['title'] for item in items if item['approved']]\nprint(ready)","alternate":"ئۈستەلدىكى قەغەزلەرنى بىردىن كۆرۈپ، پەقەت «تەستىقلاندى» دەپ بەلگە قويۇلغانلىرىنىڭ ماۋزۇسىنى يېزىۋالغاندەك.","prompt":"ئۈچىنچى خاتىرە قوشۇپ، ئۇنى تەستىقلانغان قىلىڭ. كودنى ئىجرا قىلىشتىن ئاۋۋال ready دا قايسى ئىككى ماۋزۇ چىقىدىغانلىقىنى يېزىڭ.","rubric":["ready دا پەقەت تەستىقلانغانلىرى قالدىمۇ؟","كىرگۈزۈلگەن تەرتىپ ساقلىنامدۇ؟"],"questions":[{"text":"ئەگەر ھەممە خەۋەردە approved قىممىتى False بولسا، ready نېمە بولىدۇ؟","options":["بوش تىزىملىك","ھەممە ماۋزۇ","True"],"answer":0,"hint":"if شەرتىدىن ھېچبىرى ئۆتەلمەيدۇ.","explain":"توغرا. ھېچقانداق ماۋزۇ قوشۇلمىغاچقا، نەتىجە [] بولىدۇ."}]},
+{"title":"JSON ۋە API: سىستېمىلار سۆزلەشكەندە","goal":"تەلەپ، جاۋاب، HTTP ھالەت كودى ۋە JSON نىڭ خىزمىتىنى ئايرىش.","body":"API بىر پروگراممىنىڭ يەنە بىر پروگراممىدىن بەلگىلەنگەن شەكىلدە ئىش تەلەپ قىلىشىغا يول قويىدۇ. HTTP تەلەپنى ۋە جاۋابنى توشۇيدۇ؛ JSON بولسا قۇرۇلمىلىق مەزمۇننىڭ بىر شەكلى. مۇۋەپپەقىيەتلىك جاۋاب كەلگەن تەقدىردىمۇ، ئىچىدىكى لازىملىق ئۇچۇر تولۇقمۇ دەپ تەكشۈرۈش كېرەك.","example":"{\"title\": \"AI workshop\", \"source\": \"https://example.com/news\", \"verified\": false}","alternate":"HTTP خەتنى توشۇيدىغان يول. JSON خەتنىڭ ئىچىدىكى ئۆلچەملىك جەدۋەل. ھالەت كودى بولسا خەت بارغان-بارمىغانلىقىغا دائىر بەلگە.","prompt":"مەنبەسى يوق خەۋەر ئۈچۈن JSON مىسالى يېزىڭ. مەنبە بولمىسا سىستېما نەتىجىنى قانداق بەلگىلىسۇن؟","rubric":["ماۋزۇ بىلەن مەنبەنى ئايرىم مەيدان قىلدىممۇ؟","مەنبەسىز خەۋەرنى تەستىقلانغان دەپ بەلگىلىمىدىممۇ؟"],"questions":[{"text":"جاۋاب 200 بولدى، ئەمما مەنبە مەيدانى يوق. نېمە قىلىمىز؟","options":["خەۋەرنى تارقىتىمىز.","مەزمۇننى تەكشۈرۈپ، تولۇق ئەمەس دەپ بەلگىلەيمىز.","مەنبەنى تەخمىن قىلىمىز."],"answer":1,"hint":"200 كودى مەزمۇندىكى بارلىق مەيداننىڭ توغرىلىقىنى كاپالەتلەندۈرمەيدۇ.","explain":"توغرا. تەلەپنىڭ مۇۋەپپەقىيىتى بىلەن مەزمۇننىڭ تولۇقلۇقى ئىككى ئايرىم تەكشۈرۈش."}]},
+{"title":"ماشىنا ئۆگىنىشى: نەتىجىنى ئۆلچەش","goal":"ئۆگىتىش سانلىق مەلۇماتى بىلەن كۆرۈلمىگەن سىناق مەلۇماتىنى ئايرىش.","body":"مودېل ئۆگىتىش سانلىق مەلۇماتىدىن ئەندىزە تاپىدۇ. سىناققا ئايرىلغان يېڭى مىساللار مودېلنىڭ كۆرۈپ باقمىغان ئەھۋالدا قانداق ئىشلىگەنلىكىنى ئۆلچەشكە ياردەم بېرىدۇ. ئادەتتىكى «توغرىلىق نىسبىتى» نىڭ ئۆزى بەزىدە مۇھىم خاتالىقنى يوشۇرىدۇ.","example":"100 خەۋەرنىڭ 95 ى تېخنىكىغا مۇناسىۋەتسىز، 5 ى مۇناسىۋەتلىك. ھەممىسىگە «مۇناسىۋەتسىز» دېگەن مودېل %95 توغرا چىقىدۇ، لېكىن لازىم بولغان 5 خەۋەرنىڭ بىرسىنىمۇ تاپمايدۇ.","alternate":"ئىمتىھاندا مەشىقتىكى سوئاللارنىلا قايتا سوراش ياخشى ئەستە ساقلاشنى كۆرسىتىشى مۇمكىن؛ يېڭى سوئال بولسا چۈشەنچىنى ئايرىپ كۆرسىتىدۇ.","prompt":"10 مىساللىق سىناق تىزىملىكى لايىھىلەڭ: ئادەتتىكى خەۋەر، مۇناسىۋەتلىك تېخنىكا خەۋىرى ۋە چېگرا ئەھۋالنى ئارىلاشتۇرۇڭ.","rubric":["سىناق مىساللىرى ئۆگىتىشكە ئىشلىتىلمەمدۇ؟","ئۆتكۈزۈۋەتكەن مۇناسىۋەتلىك خەۋەرلەر ئايرىم سانالدىمۇ؟"],"questions":[{"text":"بۇ يەردە %95 توغرىلىق نېمىنى يوشۇردى؟","options":["بەش مۇناسىۋەتلىك خەۋەرنىڭ ھەممىسى ئۆتكۈزۈۋېتىلدى.","مودېل مەنبەلەرنى تەرجىمە قىلدى.","توغرا جاۋاب يوق."],"answer":0,"hint":"مۇناسىۋەتلىك بولغان 5 خەۋەرنىڭ قانچىسى تېپىلدى؟","explain":"توغرا. ئىزدەنگەن تۈردىن بىرسىنىمۇ تاپالمىدى؛ شۇڭا ئۇ تۈرنى ئايرىم ئۆلچەيمىز."}]},
+{"title":"ھۆججەتتىن مەنبەلىك جاۋاب (RAG)","goal":"ئاۋۋال ئىزدەش، ئاندىن تېپىلغان مەنبەگە تايىنىپ جاۋاب بېرىش جەريانىنى چۈشىنىش.","body":"RAG دا سىستېما ئالدى بىلەن ماس ھۆججەت پارچىلىرىنى تاپىدۇ، كېيىن تىل مودېلى شۇ پارچىلارنى ئىشلىتىپ جاۋاب قۇرىدۇ. ھەر جاۋابقا پايدىلانغان ھۆججەت ياكى بەتنى قوشۇش تەكشۈرۈشنى ئاسانلاشتۇرىدۇ. ئەگەر ماس دەلىل تېپىلمىسا، سىستېما «تېپىلمىدى» دەيدۇ.","example":"«كۇرس قاچان؟» دېگەن سوئالدا ‹كۇرس تەرتىپى› ھۆججىتىنىڭ ۋاقىت يېزىلغان قىسمىنى تېپىڭ. جاۋابتا ۋاقىت بىلەن بىللە ھۆججەت ئىسمىنى كۆرسىتىڭ.","alternate":"بۇ ئېچىق كىتابلىق ئىمتىھانغا ئوخشايدۇ: ئاۋۋال مۇناسىۋەتلىك بەتنى تېپىپ، ئاندىن ئۇنى ئاساس قىلىپ جاۋاب يازىسىز.","prompt":"كۇرس ۋاقتى، باھاسى ۋە ئورنى توغرىسىدا ئۈچ قىسقا ھۆججەت تەييارلاڭ. «كۇرس قاچان ۋە نەدە؟» دېگەن سوئال ئۈچۈن قايسى پارچىلارنى تاللايدىغانلىقىڭىزنى يېزىڭ.","rubric":["جاۋابتىكى ھەربىر تەپسىلاتنىڭ مەنبەسى بارمۇ؟","ماس مەزمۇن تېپىلمىغاندا نېمە بولىدىغانلىقى ئېنىقمۇ؟"],"questions":[{"text":"ئىزدەش ئورۇنغا دائىر ئىشەنچلىك پارچە تاپمىسا نېمە دەيمىز؟","options":["كۆپ ئۇچرايدىغان ئورۇننى قوشىمىز.","ئورۇننى مەنبەدىن جەزملەشتۈرەلمىدۇق.","ئۇچرىشىش يوق دەپ ئېلان قىلىمىز."],"answer":1,"hint":"دەلىل يوقلۇقى بىلەن ۋەقە يوقلۇقى بىر نەرسە ئەمەس.","explain":"توغرا. سىستېما نېمىنى جەزملەشتۈرەلمىگەنلىكىنى ئېنىق ئېيتىدۇ."}]},
+{"title":"تۇنجى Agent تۈرى: تەستىقلىق خەۋەر","goal":"مەنبە، قورال، ھالەت، سىناق ۋە ئىنسان تەستىقىنى ئىش جەريانىغا ئورۇنلاشتۇرۇش.","body":"Agent بىر نىشانغا يېتىش ئۈچۈن قورال ئىشلىتىپ، نەتىجىسىنى كۆرۈپ، كېيىنكى قەدەمنى تاللايدىغان سىستېما. بۇ تۈردە مەنبە ئوقۇش، خۇلاسە ۋە سىنارىيە يېزىش، سىرتقا تارقىتىش ئايرىم قەدەملەر. تارقىتىش قورالىغا پەقەت تەستىقلانغان نەشرىلا يوللىنىدۇ؛ تەستىقتىن كېيىن مەزمۇن ئۆزگەرسە، قايتا تەستىق لازىم.","example":"مەنبە تەكشۈرۈلدى → لايىھە تەييار → سىزگە كۆرسىتىلدى → تەستىقلاندى → تارقىتىلدى. سىستېما بىر نەشرنى ئىككى قېتىم تارقاتماسلىق ئۈچۈن، قايسى نەشرى قايسى قانالغا چىققانلىقىنى خاتىرىلەيدۇ.","alternate":"مۇخبىر لايىھەنى تەييارلايدۇ، تەھرىرچى بولسا كونكرېت بىر نۇسخىغا ئىمزا قويىدۇ. كېيىن ماۋزۇ ئۆزگەرسە، بۇرۇنقى ئىمزا يېڭى نۇسخىغا تەۋە ئەمەس.","prompt":"بەش سىناق يېزىڭ: نورمال خەۋەر، مەنبەسى يوق، تەستىق رەت قىلىندى، تەستىقتىن كېيىن لايىھە ئۆزگەردى، يوللاش قايتا سىنالدى. ھەر بىرىگە كۈتۈلگەن نەتىجىنى يېزىڭ.","rubric":["تەستىق بولمىغان ياكى ئۆزگەرتىلگەن نۇسخا تارقالماسمۇ؟","قايتا سىناشتا بىر خەۋەر قوش تارقىلىپ كەتمەمدۇ؟","قايسى مەنبە ۋە نەشرى ئىشلىتىلگەنلىكىنى تەكشۈرگىلى بولامدۇ؟"],"questions":[{"text":"تەستىقتىن كېيىن سىنارىيە ئۆزگەرتىلدى. كېيىنكى قەدەم قايسى؟","options":["بۇرۇنقى تەستىق بىلەن يوللاش.","يېڭى نۇسخىنى قايتا تەستىققا يوللاش.","نەشر نومۇرىنى ئۆچۈرۈش."],"answer":1,"hint":"تەستىق بىر ئىدىيەگە ئەمەس، كۆرۈپ چىققان كونكرېت نۇسخىغا بېرىلىدۇ.","explain":"توغرا. يېڭى نۇسخا تەستىقلانماي تۇرۇپ تارقىتىشقا بولمايدۇ."}]}
+
+];
+const key='ai-ustaz-pilot-v1';
+const norm=x=>{
+ const raw=x&&typeof x==='object'?x:{};
+ const active=Number.isInteger(raw.active)&&lessons[raw.active]?raw.active:0;
+ const done=Array.isArray(raw.done)?[...new Set(raw.done.filter(n=>Number.isInteger(n)&&lessons[n]))]:[];
+ const drafts={}; if(raw.drafts&&typeof raw.drafts==='object') for(let n=0;n<lessons.length;n++){if(typeof raw.drafts[n]==='string')drafts[n]=raw.drafts[n].slice(0,2500)}
+ return {active,done,drafts};
+};
+const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
+function load(){try{return norm(JSON.parse(localStorage.getItem(key)))}catch{return norm(null)}}
+let state=load(), marks=new Set();
+const by=id=>document.getElementById(id);
+function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
+const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
+function updateNav(){
+ let nav=by('nav');nav.replaceChildren();
+ lessons.forEach((l,i)=>{
+   const b=make('button', i+1+'. '+l.title+(state.done.includes(i)?' ✓':''));
+   b.type='button';if(i===state.active)b.setAttribute('aria-current','step');
+   b.onclick=()=>{if(state.active!==i)marks.clear();state.active=i;save();render(true)};nav.append(b);
+ });
+ by('progress').value=state.done.length;
+ by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
+}
+function render(focus){
+ updateNav();
+ const i=state.active,l=lessons[i],a=by('lesson');a.replaceChildren();
+ const title=make('h2',l.title);title.tabIndex=-1;
+ const prereq=make('p','نىشان: '+l.goal,'muted');
+ const box=make('section',null,'soft');
+ box.append(make('h3','مىسال'),Object.prototype.hasOwnProperty.call(l,'example')&&i===3?make('pre',l.example,'code-sample'):make('p',l.example));
+ const alt=make('details');alt.append(make('summary','باشقا مىسال بىلەن چۈشەندۈرۈڭ'),make('p',l.alternate));
+ const form=make('section',null,'soft'), label=make('label','ئەمەلىي مەشىق: '+l.prompt);label.htmlFor='practice';
+ const answer=make('textarea');answer.id='practice';answer.maxLength=2500;answer.value=state.drafts[i]||'';answer.oninput=()=>{state.drafts[i]=answer.value;save()};
+ const guide=make('details'),ul=make('ul');l.rubric.forEach(x=>ul.append(make('li',x)));
+ guide.append(make('summary','ئۆز جاۋابىڭىزنى مۇشۇ ئۆلچەم بىلەن سېلىشتۇرۇڭ'),ul);
+ form.append(label,answer,guide);
+ a.append(make('p','ئاساسىي باسقۇچ · '+(i+1)+'/'+lessons.length,'badge'),title,prereq,make('p',l.body),box,alt,form,make('hr'),make('h3','چۈشەنچىڭىزنى سىناڭ'));
+ const finish=make('button','دەرسنى تاماملاش','primary finish');finish.type='button';
+ const msg=make('p',null,'feedback');msg.setAttribute('role','status');
+ function updateFinish(){
+   const complete=state.done.includes(i);
+   finish.disabled=!complete&&marks.size!==l.questions.length;
+   finish.textContent=complete?(i<lessons.length-1?'كېيىنكى دەرس':'بۇ باسقۇچ تاماملاندى'):'دەرسنى تاماملاش';
+   if(complete&&i===lessons.length-1)finish.disabled=true;
+ }
+ l.questions.forEach((q,j)=>{
+   const qbox=make('section'),qtitle=make('h3',(j+1)+'. '+q.text), choices=make('div',null,'choices');
+   qtitle.id='q-'+j;qbox.setAttribute('aria-labelledby',qtitle.id);
+   const feedback=make('p',marks.has(j)?q.explain:'',marks.has(j)?'feedback good':'feedback');feedback.setAttribute('role','status');
+   q.options.forEach((s,n)=>{
+     const b=make('button',s);b.type='button';b.setAttribute('aria-pressed','false');
+     b.onclick=()=>{
+       for(const child of choices.children){child.dataset.selected='false';child.setAttribute('aria-pressed','false')}
+       b.dataset.selected='true';b.setAttribute('aria-pressed','true');
+       const ok=judge(i,j,n);if(ok)marks.add(j);else marks.delete(j);
+       feedback.textContent=ok?q.explain:'يەنە بىر قېتىم سىناپ بېقىڭ. '+q.hint;
+       feedback.className='feedback '+(ok?'good':'try');
+       updateFinish();
+     };choices.append(b);
+   });
+   qbox.append(qtitle,choices,feedback);a.append(qbox);
+ });
+ finish.onclick=()=>{
+   if(state.done.includes(i)){if(i+1<lessons.length){marks.clear();state.active=i+1;save();render(true)}return}
+   if(marks.size!==l.questions.length)return;
+   state=norm({...state,active:i,done:[...state.done,i]});save();updateNav();updateFinish();
+   msg.textContent='ياخشى بولدى، بۇ دەرسنى تاماملىدىڭىز!';
+ };
+ a.append(finish,msg);updateFinish();if(focus)title.focus();
+}
+by('resume').onclick=()=>{const n=lessons.findIndex((_,i)=>!state.done.includes(i));if(n!==-1){marks.clear();state.active=n;save();render(true)}else{by('lesson').querySelector('h2')?.focus()}};
+by('make-transfer').onclick=()=>{const field=by('transfer');field.value='USTAZ1:'+state.done.join(',');field.focus();field.select();by('transfer-note').textContent='كودنى كۆچۈرۈپ يەنە بىر ئۈسكۈنىگە چاپلىسىڭىز بولىدۇ.'};
+by('read-transfer').onclick=()=>{const code=by('transfer').value.trim();if(!/^USTAZ1:(?:[0-7](?:,[0-7]){0,7})?$/.test(code)){by('transfer-note').textContent='بۇ يۆتكەش كودى توغرا ئەمەس.';return}const added=code.slice(7).split(',').filter(Boolean).map(Number);state=norm({...state,done:[...state.done,...added]});save();updateNav();render(false);by('transfer-note').textContent='تاماملانغان دەرسلەر بىرلەشتۈرۈلدى؛ بۇرۇنقى خاتىرىلەر ئۆچمىدى.'};
+render(false);
+if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+
+</script>
+</html>
