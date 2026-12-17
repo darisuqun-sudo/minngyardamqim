@@ -20,5 +20,5 @@ java -jar "$ECJ_JAR" -source 1.8 -target 1.8 -proc:none -classpath "$ANDROID_JAR
 "$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 23 --output "$tmp/dex" $(find "$tmp/classes" -name '*.class')
 (cd "$tmp/dex"; zip -q -j -0 "$tmp/unsigned.apk" classes.dex)
 "$BUILD_TOOLS/zipalign" -p -f 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"
-"$BUILD_TOOLS/apksigner" sign --ks "$USTAZ_TEST_KEYSTORE" --ks-key-alias ustaz-test --ks-pass env:USTAZ_TEST_KEY_PASSWORD --out "$out" "$tmp/aligned.apk"
+"$BUILD_TOOLS/apksigner" sign --v4-signing-enabled false --ks "$USTAZ_TEST_KEYSTORE" --ks-key-alias ustaz-test --ks-pass env:USTAZ_TEST_KEY_PASSWORD --out "$out" "$tmp/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --verbose "$out"

@@ -8,7 +8,8 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
  class El {
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attributes={};this.textContent='';}
   append(...c){this.children.push(...c);}
-  replaceChildren(){this.children=[];}
+  get textContent(){return this._textContent;}
+  set textContent(value){this._textContent=value;this.children=[];}
   setAttribute(k,v){this.attributes[k]=v;}
   focus(){this.focused=true;}
   select(){}
@@ -16,6 +17,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
  const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
  const ctx=vm.createContext({location,navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
+ if(location.hostname==='appassets.androidplatform.net') vm.runInContext('Object.hasOwn=undefined',ctx);
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
   return {choices:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[1].children),
@@ -24,7 +26,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
 }
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
-const b=boot(),s=b.nodes;
+const b=boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}),s=b.nodes;
 assert.equal(s.nav.children.length,32);
 assert.equal(s.nav.children[1].disabled,true);
 s.nav.children[1].onclick();
