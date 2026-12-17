@@ -55,5 +55,61 @@ export const ustazLessons = [
     "body": "Agent بىر نىشانغا يېتىش ئۈچۈن قورال ئىشلىتىپ، نەتىجىسىنى كۆرۈپ، كېيىنكى قەدەمنى تاللايدىغان سىستېما. بۇ تۈردە مەنبە ئوقۇش، خۇلاسە ۋە سىنارىيە يېزىش، سىرتقا تارقىتىش ئايرىم قەدەملەر. تارقىتىش قورالىغا پەقەت تەستىقلانغان نەشرىلا يوللىنىدۇ؛ تەستىقتىن كېيىن مەزمۇن ئۆزگەرسە، قايتا تەستىق لازىم.",
     "example": "مەنبە تەكشۈرۈلدى → لايىھە تەييار → سىزگە كۆرسىتىلدى → تەستىقلاندى → تارقىتىلدى. سىستېما بىر نەشرنى ئىككى قېتىم تارقاتماسلىق ئۈچۈن، قايسى نەشرى قايسى قانالغا چىققانلىقىنى خاتىرىلەيدۇ.",
     "alternate": "مۇخبىر لايىھەنى تەييارلايدۇ، تەھرىرچى بولسا كونكرېت بىر نۇسخىغا ئىمزا قويىدۇ. كېيىن ماۋزۇ ئۆزگەرسە، بۇرۇنقى ئىمزا يېڭى نۇسخىغا تەۋە ئەمەس."
+  },
+  {
+    "title": "Python 01: تۇنجى پروگراممىڭىزنى ئىجرا قىلىڭ",
+    "goal": "بىر Python ھۆججىتى قۇرۇش، ئۆزگەرگۈچى قىممەتنى ئۆزگەرتىش ۋە نەتىجىنى كۆرۈش.",
+    "body": "كودنى ئوقۇش بىلەن ئىجرا قىلىش ئايرىم ماھارەت. بۇ باسقۇچتا Python 3 ۋە تېكىست تەھرىرلىگۈچ يېتەرلىك. تور بېتىدىكى كود كۆرگەزمە؛ كودنى كومپيۇتېرىڭىزدا ئىجرا قىلىسىز.",
+    "example": "title = \"تۇنجى AI خەۋىرى\"\ncount = 3\nprint(title)\nprint(count + 2)",
+    "alternate": "ئۆزگەرگۈچىنى ئىسمى يېزىلغان قۇتىغا ئوخشىتىڭ. title قۇتىسىدا تېكىست، count قۇتىسىدا سان بار."
+  },
+  {
+    "title": "Python 02: ئۇيغۇرچە JSON ھۆججىتى",
+    "goal": "UTF-8 تا يېزىلغان JSON نى ئوقۇش ۋە يېڭى ھۆججەتكە ساقلاش.",
+    "body": "JSON خەۋەرلەرنىڭ قۇرۇلمىسىنى ئادەمگە ھەم پروگراممىغا چۈشىنىشلىك قىلىدۇ. بۇ مىسال ھۆججەتنى مەشىق مۇندەرىجىسىگە يازىدۇ؛ ئەسلى خەۋەر ياكى تور مۇلازىمىتىگە تەسىر قىلمايدۇ.",
+    "example": "import json\nfrom pathlib import Path\n\npath = Path(\"practice-10.json\")\nitems = [{\"title\": \"سۈنئىي ئەقىل دەرسى\", \"approved\": False}]\npath.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding=\"utf-8\")\ndata = json.loads(path.read_text(encoding=\"utf-8\"))\nprint(data[0][\"title\"])",
+    "alternate": "JSON نى ئادرېس دەپتەرگە ئوخشىتىڭ: ھەر خاتىرىدە ئوخشاش ئىسىمدىكى مەيدان بار."
+  },
+  {
+    "title": "Python 03: فۇنكسىيە بىلەن خەۋەر تاللاش",
+    "goal": "بىر فۇنكسىيە قۇرۇپ، پەقەت تەستىقلانغان خاتىرىلەرنى ئايرىش ۋە سىناش.",
+    "body": "فۇنكسىيەگە كىرگۈزۈش بېرىسىز، ئۇ يېڭى نەتىجە قايتۇرىدۇ. بۇ يەردە تەستىق قارارىنى پروگرامما چىقارمايدۇ؛ ئالدىن قويۇلغان بەلگىگە قارايدۇ، مەيدان يوق بولسا تارقىتىشقا تەييار دەپ قارىمايدۇ.",
+    "example": "def approved_titles(items):\n    ready = []\n    for item in items:\n        if item.get(\"approved\") is True:\n            ready.append(item[\"title\"])\n    return ready\n\nsample = [{\"title\": \"A\", \"approved\": True},\n          {\"title\": \"B\", \"approved\": \"false\"},\n          {\"title\": \"C\"}]\nassert approved_titles(sample) == [\"A\"]\nprint(approved_titles(sample))",
+    "alternate": "فۇنكسىيەگە ھۆججەتلەرنى بېرىپ، شەرتكە ماسلىرىنىڭ تىزىملىكىنى ئېلىدىغان ئۈستەلنى تەسەۋۋۇر قىلىڭ."
+  },
+  {
+    "title": "Python 04: تەكرار خەۋەرنى ئايرىش",
+    "goal": "مۇقىم خەۋەر ID سى بويىچە تەكرار خاتىرىلەرنى پەرقلەندۈرۈش.",
+    "body": "ئىككى ماۋزۇ ئوخشاش بولسىمۇ ئىككى خەۋەر بولۇشى مۇمكىن. ئەكسىچە، بىر خەۋەرنىڭ ماۋزۇسى تۈزىتىلىشى مۇمكىن. مەنبە بەرگەن مۇقىم نومۇرنى مەنبە نامى بىلەن بىللە ئىشلىتىپ، تەكرارلارنى ئايرىيمىز.",
+    "example": "samples = [(\"news-a\", \"12\", \"First\"), (\"news-a\", \"12\", \"Edited\"),\n           (\"news-b\", \"12\", \"Different\")]\nseen = set()\nunique = []\nfor source, item_id, title in samples:\n    key = (source, item_id)\n    if key not in seen:\n        seen.add(key)\n        unique.append(title)\nassert unique == [\"First\", \"Different\"]\nprint(unique)",
+    "alternate": "ئىككى كىتابخانىدا 12-نومۇرلۇق كىتاب بولۇشى مۇمكىن؛ كىتابخانا نامىنىمۇ قوشسىڭىز ئاندىن ئايرىيالايسىز."
+  },
+  {
+    "title": "Git: كودنىڭ تارىخىنى ساقلاش",
+    "goal": "يەرلىك مەشىق تۈرىدە ئۆزگەرتىشنى كۆرۈش، تاللاش ۋە خاتىرىلەش.",
+    "body": "Git زاپاس ھۆججەت قىسقۇچى ئەمەس؛ ئۆزگىرىش تارىخىنى ساقلايدۇ. بۇ دەرس پەقەت يەرلىك Git نى ئىشلىتىدۇ. ھېساب ئېچىش ياكى تۈرنى GitHub قا يوللاش كېرەك ئەمەس.",
+    "example": "git init\ngit status --short\ngit add 09_first.py\ngit diff --cached\ngit commit -m \"Add first Python exercise\"\ngit log --oneline",
+    "alternate": "ھەر commit دەپتەردىكى بىر نەشر: قايسى ئۆزگىرىش قوشۇلغانلىقىنى ۋە نېمە ئۈچۈن قوشۇلغانلىقىنى خاتىرىلەيدۇ."
+  },
+  {
+    "title": "API مەشىقى: كەلگەن ئۇچۇرنى دەلىللەش",
+    "goal": "تورغا ئۇلانماي API جاۋابىنى تەقلىد قىلىش ۋە ھالەت، قۇرۇلما، مەزمۇننى تەكشۈرۈش.",
+    "body": "تەلەپ مۇۋەپپەقىيەتلىك بولغان تەقدىردىمۇ، مەزمۇن لازىملىق شەكىلدە بولماسلىقى مۇمكىن. ئۈچ ئايرىم تەكشۈرۈش قىلىمىز: HTTP ھالىتى، JSON قۇرۇلمىسى ۋە خەۋەر مەيدانلىرى.",
+    "example": "import json\n\ndef read_items(status, payload):\n    if status != 200:\n        raise ValueError(\"HTTP status is not 200\")\n    data = json.loads(payload)\n    if not isinstance(data, dict) or not isinstance(data.get(\"items\"), list):\n        raise ValueError(\"Expected an items list\")\n    return [row for row in data[\"items\"] if isinstance(row, dict)\n            and isinstance(row.get(\"title\"), str) and row[\"title\"].strip()\n            and isinstance(row.get(\"source\"), str) and row[\"source\"].strip()]\n\nsample = '{\"items\":[{\"title\":\"A\",\"source\":\"example-A\"},{\"title\":\"B\"}]}'\nassert len(read_items(200, sample)) == 1\nprint(read_items(200, sample)[0][\"title\"])",
+    "alternate": "خەت ساندۇقىغا خەت يېتىپ كەلدى دېگەنلىك، ئىچىدە توغرا جەدۋەل بار دېگەنلىك ئەمەس."
+  },
+  {
+    "title": "سىناق: خاتا كىرگۈزۈشتە بىخەتەر توختاش",
+    "goal": "نورمال، بوش ۋە خاتا مەزمۇننى ئايرىم سىناپ، خاتالىقنى يوشۇرماسلىق.",
+    "body": "سىناق بىزنىڭ كۈتكەن نەتىجىمىزنى ئېنىق قىلىدۇ. بوش تىزىملىك بىلەن بۇزۇلغان JSON نى بىرلا نەرسە دەپ قارىساق، مەنبە خاتالىقىنى «يېڭى خەۋەر يوق» دەپ خاتا بىلدۈرۈپ قويىمىز.",
+    "example": "import json\n\ndef parse_feed(text):\n    try:\n        value = json.loads(text)\n    except json.JSONDecodeError:\n        return (\"invalid_json\", [])\n    if not isinstance(value, list):\n        return (\"invalid_shape\", [])\n    return (\"ok\", value)\n\ncases = [(\"[]\", \"ok\"), (\"{\", \"invalid_json\"), (\"{}\", \"invalid_shape\")]\nfor text, expected in cases:\n    status, rows = parse_feed(text)\n    assert status == expected, (text, status)\nprint(\"3 tests passed\")",
+    "alternate": "قاچا بوش بولسا بىر ئەھۋال؛ قاچا سۇنۇپ كەتكەن بولسا باشقا ئەھۋال. ئىككىسىنى ئايرىم خاتىرىلەيمىز."
+  },
+  {
+    "title": "كىچىك تۈر: تەستىق كۈتىدىغان خەۋەر لايىھىسى",
+    "goal": "ئۆرنەك خەۋەرلەرنى تەكشۈرۈش، تەكرارنى چىقىرىۋېتىش ۋە يەرلىك لايىھە ھۆججىتى قۇرۇش.",
+    "body": "بۇ تۈردە Python، JSON، تەكرارنى ئايرىش ۋە سىناقنى بىرلەشتۈرىمىز. ھەقىقىي تور بېكەتلەرنى ئاقتۇرمايدۇ، ھېچقانداق خەۋەرنى ئېلان قىلمايدۇ. چىقىرىلغان ھۆججەت تەھرىرچىنىڭ تەستىقىنى كۈتىدىغان مەشىق لايىھىسى.",
+    "example": "import json\nfrom pathlib import Path\n\ndef make_drafts(rows):\n    drafts = {}\n    for row in rows:\n        source, item_id, title = (row.get(k) for k in (\"source\", \"id\", \"title\"))\n        if not all(isinstance(x, str) and x.strip() for x in (source, item_id, title)):\n            continue\n        key = (source, item_id)\n        drafts.setdefault(key, {\"title\": title, \"source\": source,\n                                \"id\": item_id, \"status\": \"pending_review\"})\n    return list(drafts.values())\n\nsamples = [{\"source\": \"practice\", \"id\": \"1\", \"title\": \"AI دەرسى\"},\n           {\"source\": \"practice\", \"id\": \"1\", \"title\": \"تەكرار\"},\n           {\"id\": \"2\", \"title\": \"مەنبە يوق\"}]\ndrafts = make_drafts(samples)\nassert len(drafts) == 1 and drafts[0][\"status\"] == \"pending_review\"\nPath(\"drafts-16.json\").write_text(\n    json.dumps(drafts, ensure_ascii=False, indent=2), encoding=\"utf-8\")\nprint(len(drafts))",
+    "alternate": "مۇخبىرنىڭ ئۈستىلىدىكى لايىھە خەۋەرنىڭ بېسىلىپ بولغانلىقىنى بىلدۈرمەيدۇ؛ بۇ يەرلىك ھۆججەتمۇ شۇنداق."
   }
 ] as const;
