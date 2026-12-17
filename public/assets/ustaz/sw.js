@@ -1,5 +1,5 @@
 'use strict';
-const name='ustaz-learning-v2';
+const name='ustaz-learning-v3';
 const scope=new URL(self.registration.scope);
 const targets=['./learn','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(x=>new URL(x,scope).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(name);await cache.addAll(targets);await self.skipWaiting()})()));

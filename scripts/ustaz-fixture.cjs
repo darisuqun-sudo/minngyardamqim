@@ -22,6 +22,19 @@ function boot(storage={},denied=false) {
 }
 const b=boot(),s=b.nodes;
 assert.equal(s.nav.children.length,8);
+for(let i=0;i<8;i++){
+ s.nav.children[i].onclick();
+ const chapter=s.lesson.children.find(el=>el.children[0]?.textContent==='قەدەممۇ قەدەم ئۆگىنىڭ');
+ assert.ok(chapter, 'expanded chapter '+(i+1));
+ assert.ok(chapter.children[1].children.length>=4);
+ assert.equal(chapter.children.at(-1).tag,'details');
+ assert.notEqual(chapter.children.at(-1).open,true);
+ const help=b.parts().form.children.filter(el=>el.tag==='details');
+ assert.equal(help.length,3);
+ assert.equal(help.at(-1).children[1].tag,[3,4].includes(i)?'pre':'p');
+}
+s.nav.children[0].onclick();
+
 let {choices,finish,feedback,form}=b.parts();
 assert.equal(finish.disabled,true);
 choices[0][0].onclick();
