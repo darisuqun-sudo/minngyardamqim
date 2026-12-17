@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.minngyardamqim.ustaz.pilot.test">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
+    <application android:label="AI Ustaz offline smoke test" />
+    <instrumentation android:name=".OfflineSmoke"
+        android:targetPackage="com.minngyardamqim.ustaz.pilot"
+        android:label="AI Ustaz offline smoke test" />
+</manifest>

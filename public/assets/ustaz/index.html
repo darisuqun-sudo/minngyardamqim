@@ -2382,13 +2382,23 @@ const norm=x=>{
  return {active,done,drafts,best,project};
 };
 const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
-function load(){try{return norm(JSON.parse(localStorage.getItem(key)))}catch{return norm(null)}}
+const nativeProgress=location.hostname==='appassets.androidplatform.net' && typeof window!=='undefined' && window.UstazOfflineProgress;
+function load(){try{
+ const saved=nativeProgress?nativeProgress.read():null;
+ return norm(JSON.parse(saved===null?localStorage.getItem(key):saved))
+}catch{return norm(null)}}
 let state=load();
 const by=id=>document.getElementById(id);
-function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
+// Keep the packaged lessons compatible with older Android WebViews.
+const clearChildren=element=>{element.textContent=''};
+function save(){try{
+ const data=JSON.stringify(state);
+ if(nativeProgress){if(!nativeProgress.write(data))throw Error('Native storage write failed')}
+ else localStorage.setItem(key,data)
+}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
 function updateNav(){
- let nav=by('nav');nav.replaceChildren();
+ let nav=by('nav');clearChildren(nav);
  lessons.forEach((l,i)=>{
    const open=canOpen(i,state.done);
    const b=make('button', i+1+'. '+l.title+(!open?' · قۇلۇپلانغان':state.done.includes(i)?' ✓':''));
@@ -2504,7 +2514,7 @@ const normalizeLab=text=>text.normalize('NFKC').toLowerCase().replace(/[\u0640\u
 const labStops=new Set(['ۋە','بۇ','شۇ','نېمە','ھەققىدە','ھەققىدىكى','دىگەن','دېگەن','مۇ','كېرەك','بارمۇ','بار','بولسا','قانداق','قايسى','ماڭا']);
 const labTopicAliases={'دەرسى':'دەرس','دەرسىنىڭ':'دەرس','دەرسنىڭ':'دەرس','كۆرگەزمىنىڭ':'كۆرگەزمە','كۆرگەزمىسى':'كۆرگەزمە'};
 function labTokens(text){
- return [...new Set(normalizeLab(text).split(/\s+/).filter(x=>x.length>1&&!labStops.has(x)).map(x=>Object.hasOwn(labTopicAliases,x)?labTopicAliases[x]:x))];
+ return [...new Set(normalizeLab(text).split(/\s+/).filter(x=>x.length>1&&!labStops.has(x)).map(x=>Object.prototype.hasOwnProperty.call(labTopicAliases,x)?labTopicAliases[x]:x))];
 }
 function retrieveLab(documents,question){
  const query=normalizeLab(question.slice(0,260)), padded=' '+query+' ';
@@ -2572,10 +2582,10 @@ function documentLab(){
  const output=make('div');output.id='lab-evidence';
  const checkOutput=make('div');checkOutput.id='lab-cases';checkOutput.setAttribute('aria-live','polite');
  const notices={found:'مەنبەدىن دەلىل تېپىلدى.',partial:'سوئالنىڭ بىر قىسمىغا دەلىل تېپىلدى. قالغىنىنى پەرەز قىلمىدىم.',missing:'يېتەرلىك دەلىل تېپىلمىدى.',conflict:'مەنبەلەردە پەرقلىق ئۇچۇر بار؛ قايسىسى توغرا ئىكەنلىكىنى پەرەز قىلمىدىم.'};
- const reset=()=>{status.textContent='';output.replaceChildren()};
+ const reset=()=>{status.textContent='';clearChildren(output)};
  fields.forEach(f=>{f.oninput=reset});question.oninput=reset;
  loadSample.onclick=()=>{fields.forEach((f,i)=>{f.value=labExamples[i].text});question.value='Python دەرسى قاچان ۋە نەدە؟';reset();status.textContent='ئۈلگە ھۆججەتلەر يۈكلەندى.';question.focus()};
- clear.onclick=()=>{fields.forEach(f=>{f.value=''});question.value='';reset();checkOutput.replaceChildren();fields[0].focus()};
+ clear.onclick=()=>{fields.forEach(f=>{f.value=''});question.value='';reset();clearChildren(checkOutput);fields[0].focus()};
  ask.onclick=()=>{
    reset();
    const q=question.value.trim();
@@ -2597,7 +2607,7 @@ function documentLab(){
  check.onclick=()=>{
    const results=checkLab(),passed=results.filter(x=>x.passed).length,list=make('ol');
    results.forEach(r=>list.append(make('li',r.name+' · '+(r.passed?'ئۆتتى':'ئۆتمىدى'))));
-   checkOutput.replaceChildren();checkOutput.append(make('p',passed+' / '+results.length+' ئەھۋال ئۆتتى. بۇ سىناقلار ئۆلچەملىك ئۈلگىدە ئىجرا بولدى.'),list);
+   clearChildren(checkOutput);checkOutput.append(make('p',passed+' / '+results.length+' ئەھۋال ئۆتتى. بۇ سىناقلار ئۆلچەملىك ئۈلگىدە ئىجرا بولدى.'),list);
  };
  panel.append(label,question,bar,status,output,checkOutput);
  return panel;
@@ -2644,7 +2654,7 @@ function engineeringLab(){
  sample.type=go.type='button';actions.append(sample,go);
  const result=make('div');result.id='engineering-lab-result';result.setAttribute('role','status');
  block.append(policy,actions,result);
- const invalidate=()=>result.replaceChildren();
+ const invalidate=()=>clearChildren(result);
  fields.forEach(f=>f.oninput=invalidate);flag.onchange=invalidate;
  sample.onclick=()=>{fields[0].value='120,140,160,180,200,210,230,270,290,320';fields[1].value='0';fields[2].value='0.004';flag.checked=false;invalidate()};
  go.onclick=()=>{
@@ -2729,16 +2739,16 @@ function researchLab(){
    const body=make('tbody');
    for(const entry of r.rows){const row=make('tr');for(const text of [entry.question,entry.want||'توختاش',entry.exact||'توختاش',entry.overlap||'توختاش'])row.append(make('td',text));body.append(row)}
    table.append(body);const wrap=make('div',null,'research-table-wrap');wrap.append(table);
-   output.replaceChildren();output.append(make('p','تولۇق جۈملە: '+format(r.exact)),make('p','سۆز قاپلاش: '+format(r.overlap)),wrap);
+   clearChildren(output);output.append(make('p','تولۇق جۈملە: '+format(r.exact)),make('p','سۆز قاپلاش: '+format(r.overlap)),wrap);
  };
- threshold.onchange=()=>output.replaceChildren();
+ threshold.onchange=()=>clearChildren(output);
  return block;
 }
 
 function render(focus){
  if(mentorRequest){mentorRequest.abort();mentorRequest=null}
  updateNav();
- const i=state.active,l=lessons[i],chapter=chapters[i],a=by('lesson');a.replaceChildren();
+ const i=state.active,l=lessons[i],chapter=chapters[i],a=by('lesson');clearChildren(a);
  const title=make('h2',l.title);title.tabIndex=-1;
  const prereq=make('p','نىشان: '+l.goal,'muted');
  const box=make('section',null,'soft');
