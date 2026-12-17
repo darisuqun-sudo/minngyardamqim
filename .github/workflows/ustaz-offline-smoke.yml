@@ -13,9 +13,9 @@ jobs:
         shell: bash
         run: |
           git init .
-          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git fetch --depth=4 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD^)" = "afc03f04e32a7e8829b5184ee0196a49b258f879"
+          test "$(git diff --name-only afc03f04e32a7e8829b5184ee0196a49b258f879 HEAD)" = ".github/workflows/ustaz-offline-smoke.yml"
       - name: Build and run signed pilot in a disposable Android 11 emulator
         shell: bash
         run: |
