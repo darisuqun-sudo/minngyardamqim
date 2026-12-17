@@ -1394,16 +1394,8 @@ function WorkspaceApp() {
           <OverviewDashboard
             lang={lang}
             setActiveTab={setActiveTab}
-            roadmapPhases={roadmapPhases}
             modules={siteConfig?.modules}
-            tasks={tasks}
-            notes={notes}
             onQuickAsk={handleQuickAsk}
-            onSelectPillar={(pillarId) => {
-              setSelectedPillarId(pillarId);
-              setActiveTab('blueprint');
-            }}
-            onOpenMorningBriefing={() => setIsMorningBriefingOpen(true)}
           />
         )}
 

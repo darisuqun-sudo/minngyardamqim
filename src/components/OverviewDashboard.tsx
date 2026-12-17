@@ -1,23 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import {
-  BookOpen, Bot, CalendarDays, Check, ChevronDown, ClipboardList, Cloud, Code2, Compass,
-  FileDown, FolderKanban, Globe, HeartPulse, Languages, Mic, NotebookPen, Palette,
-  ScrollText, Sparkles, SunMedium, Target, Timer, TrendingUp, type LucideIcon,
-} from 'lucide-react';
-import type { AppLanguage, NavTab, RoadmapPhase, TaskItem, NoteItem } from '../types';
-import { LOCALIZED_PILLARS } from '../data/localizedData';
+import { BookOpen, Bot, Code2, Globe, Sparkles, type LucideIcon } from 'lucide-react';
+import type { AppLanguage, NavTab } from '../types';
+import { AiResources } from './AiResources';
 import { TRANSLATIONS } from '../data/translations';
 import { isSiteTabEnabled, type PublicSiteConfig } from '../siteConfig';
 
 interface OverviewDashboardProps {
   lang: AppLanguage;
   setActiveTab: (tab: NavTab) => void;
-  roadmapPhases: RoadmapPhase[];
-  tasks: TaskItem[];
-  notes: NoteItem[];
   onQuickAsk: (prompt: string, persona?: string) => void;
-  onSelectPillar: (pillarId: string) => void;
-  onOpenMorningBriefing?: () => void;
   modules?: PublicSiteConfig['modules'];
 }
 
@@ -31,57 +22,13 @@ const learningCopy = {
 const learningAnchors = ['beginner','intermediate','advanced'] as const;
 
 const copy = {
-  ug: {
-    brand: 'مىڭ ياردەمچىم', hero: 'خىزمىتىڭىزنى بىر يەردىن باشقۇرۇڭ',
-    desc: 'سۈنئىي ئەقىلدىن سوراڭ، تۈرلىرىڭىزنى پىلانلاڭ، ۋەزىپە ۋە خاتىرىلىرىڭىزنى بىر يەردە تەرتىپلەڭ.',
-    prompt: 'بۈگۈن نېمىگە ياردەم كېرەك؟', ask: 'سوراش',
-    shortcuts: 'تېز كىرىش', today: 'خىزمەت ئەھۋالى', tools: 'باشقا قوراللار', plans: 'قۇرۇلما پىلانى',
-    pending: 'تاماملانمىغان ۋەزىپە', notes: 'ساقلانغان خاتىرە', roadmap: 'پىلان ئىلگىرىلىشى',
-    emptyTasks: 'ھازىرچە ۋەزىپە يوق.', emptyNotes: 'ھازىرچە خاتىرە يوق.',
-    assistant: 'سۈنئىي ئەقىل ياردەمچىسى', assistantDesc: 'سوئال سوراڭ، پىكىر ئالماشتۇرۇڭ.', work: 'ۋەزىپە ۋە خاتىرە',
-    workDesc: 'خىزمەتلىرىڭىزنى تەرتىپلەڭ.', projects: 'تۈرلەر', projectsDesc: 'تۈرلىرىڭىزنى پىلانلاڭ.', image: 'رەسىم ستۇدىيىسى',
-    imageDesc: 'تەسۋىردىن رەسىم ھاسىل قىلىڭ.', noItems: 'ھازىرچە قورال يوق.',
-    planInput: 'كۆپ ئىقتىدارلىق ياردەمچى ئەپنىڭ قۇرۇلما پىلانىنى تۈزۈپ بېرىڭ.',
-  },
-  en: {
-    brand: 'My Assistant', hero: 'A workspace for the work that matters.',
-    desc: 'Ask your AI assistant, plan projects, and keep tasks and notes together.',
-    prompt: 'What can I help you with today?', ask: 'Ask AI',
-    shortcuts: 'Quick access', today: 'Your work at a glance', tools: 'More tools', plans: 'Architecture blueprint',
-    pending: 'Open tasks', notes: 'Saved notes', roadmap: 'Roadmap progress',
-    emptyTasks: 'No tasks yet.', emptyNotes: 'No notes yet.',
-    assistant: 'AI assistant', assistantDesc: 'Ask questions and explore ideas.', work: 'Tasks and notes',
-    workDesc: 'Organize your day.', projects: 'Projects', projectsDesc: 'Plan and track your work.', image: 'Image studio',
-    imageDesc: 'Create an image from a description.', noItems: 'No tools available.',
-    planInput: 'Draft a practical architecture plan for a multifunctional assistant app.',
-  },
-  tr: {
-    brand: 'Asistanım', hero: 'İşlerinizi tek yerden yönetin.',
-    desc: 'Yapay zekâya sorun, projeleri planlayın, görevlerinizi ve notlarınızı düzenleyin.',
-    prompt: 'Bugün size nasıl yardımcı olabilirim?', ask: 'Sor',
-    shortcuts: 'Hızlı erişim', today: 'İşlerinize genel bakış', tools: 'Diğer araçlar', plans: 'Mimari plan',
-    pending: 'Açık görev', notes: 'Kayıtlı not', roadmap: 'Plan ilerlemesi',
-    emptyTasks: 'Henüz görev yok.', emptyNotes: 'Henüz not yok.',
-    assistant: 'Yapay zekâ asistanı', assistantDesc: 'Sorular sorun, fikirler geliştirin.', work: 'Görevler ve notlar',
-    workDesc: 'Gününüzü düzenleyin.', projects: 'Projeler', projectsDesc: 'İşlerinizi planlayın ve izleyin.', image: 'Görsel stüdyosu',
-    imageDesc: 'Bir açıklamadan görsel üretin.', noItems: 'Kullanılabilir araç yok.',
-    planInput: 'Çok işlevli bir asistan uygulaması için uygulanabilir bir mimari plan hazırla.',
-  },
-  ar: {
-    brand: 'مساعدي', hero: 'أدر عملك من مكان واحد.',
-    desc: 'اسأل مساعدك الذكي، وخطّط لمشاريعك، ونظّم مهامك وملاحظاتك.',
-    prompt: 'كيف يمكنني مساعدتك اليوم؟', ask: 'اسأل المساعد',
-    shortcuts: 'وصول سريع', today: 'عملك في لمحة', tools: 'أدوات أخرى', plans: 'المخطط المعماري',
-    pending: 'مهام مفتوحة', notes: 'ملاحظات محفوظة', roadmap: 'تقدّم الخطة',
-    emptyTasks: 'لا توجد مهام بعد.', emptyNotes: 'لا توجد ملاحظات بعد.',
-    assistant: 'المساعد الذكي', assistantDesc: 'اطرح أسئلة واستكشف أفكارًا.', work: 'المهام والملاحظات',
-    workDesc: 'نظّم يومك.', projects: 'المشاريع', projectsDesc: 'خطّط لأعمالك وتابعها.', image: 'استوديو الصور',
-    imageDesc: 'أنشئ صورة من وصف.', noItems: 'لا توجد أدوات متاحة.',
-    planInput: 'أعدّ خطة معمارية عملية لتطبيق مساعد متعدد الوظائف.',
-  },
+  ug:{brand:'مىنىڭ ياردەمچىم',hero:'سۈنئىي ئەقىلنى ئۇيغۇرچە ئۆگىنىڭ',desc:'قەدەممۇ قەدەم دەرس، ئەمەلىي كود مەشىقى ۋە ئىشەنچلىك ئۆگىنىش مەنبەلىرى.',prompt:'سۈنئىي ئەقىل ھەققىدە نېمە بىلگۈڭىز بار؟',ask:'سوراش',tools:'ئۆگىنىشكە ياردەمچى قوراللار',assistant:'AI ياردەمچىسى'},
+  en:{brand:'My Assistant',hero:'Learn AI in Uyghur',desc:'Step-by-step lessons, practical coding exercises, and reliable study resources.',prompt:'What would you like to know about AI?',ask:'Ask AI',tools:'Study tools',assistant:'AI assistant'},
+  tr:{brand:'Asistanım',hero:'Yapay zekâyı Uygurca öğrenin',desc:'Adım adım dersler, uygulamalı kod alıştırmaları ve güvenilir kaynaklar.',prompt:'Yapay zekâ hakkında ne öğrenmek istersiniz?',ask:'Sor',tools:'Öğrenme araçları',assistant:'Yapay zekâ asistanı'},
+  ar:{brand:'مساعدي',hero:'تعلّم الذكاء الاصطناعي بالأويغورية',desc:'دروس تدريجية وتمارين برمجة عملية ومصادر تعلّم موثوقة.',prompt:'ماذا تريد أن تعرف عن الذكاء الاصطناعي؟',ask:'اسأل',tools:'أدوات التعلّم',assistant:'مساعد الذكاء الاصطناعي'},
 } satisfies Record<AppLanguage, Record<string, string>>;
 
-type Shortcut = { id: NavTab; title: string; desc?: string; icon: LucideIcon };
+type Shortcut = { id: NavTab; title: string; icon: LucideIcon };
 
 function WorkspaceIllustration() {
   return (
@@ -115,38 +62,20 @@ function WorkspaceIllustration() {
 }
 
 export function OverviewDashboard({
-  lang, setActiveTab, roadmapPhases, tasks, notes, onQuickAsk, onSelectPillar, onOpenMorningBriefing, modules,
+  lang, setActiveTab, onQuickAsk, modules,
 }: OverviewDashboardProps) {
   const t = TRANSLATIONS[lang];
   const c = copy[lang];
   const learning = learningCopy[lang];
   const [quickInput, setQuickInput] = useState('');
   const enabled = (id: NavTab) => isSiteTabEnabled(id, modules);
-  const roadmapTasks = roadmapPhases.flatMap(phase => phase.tasks);
-  const percent = roadmapTasks.length ? Math.round(100 * roadmapTasks.filter(task => task.done).length / roadmapTasks.length) : 0;
-  const recentNotes = [...notes].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0, 2);
-  const recentTasks = [...tasks].sort((a, b) => Number(!!a.completed) - Number(!!b.completed)).slice(0, 3);
-  const featured: Shortcut[] = [
-    { id: 'assistant', title: c.assistant, desc: c.assistantDesc, icon: Bot },
-    { id: 'productivity', title: c.work, desc: c.workDesc, icon: ClipboardList },
-    { id: 'projects', title: c.projects, desc: c.projectsDesc, icon: FolderKanban },
-    { id: 'imageStudio', title: c.image, desc: c.imageDesc, icon: Palette },
+  const tools: Shortcut[] = [
+    { id:'assistant', title:c.assistant, icon:Bot },
+    { id:'codingStudio', title:t.codingStudio || t.codeGuruCardTitle, icon:Code2 },
+    { id:'webReader', title:lang==='ug'?'ماقالە ئوقۇغۇچ':t.webreader, icon:Globe },
+    { id:'knowledge', title:t.knowledge, icon:BookOpen },
   ];
-  const extra: Shortcut[] = [
-    { id: 'codingStudio', title: t.codingStudio || t.codeGuruCardTitle, icon: Code2 },
-    { id: 'calendar', title: t.calendar, icon: CalendarDays },
-    { id: 'languageTutor', title: t.languageTutor, icon: Languages },
-    { id: 'voicememos', title: lang === 'ug' ? 'ئاۋاز خاتىرىسى' : t.voicememo, icon: Mic },
-    { id: 'webReader', title: lang === 'ug' ? 'ماقالە ئوقۇغۇچ' : t.webreader, icon: Globe },
-    { id: 'analytics', title: t.analytics, icon: TrendingUp },
-    { id: 'docExporter', title: lang === 'ug' ? 'ھۆججەت چىقىرىش' : t.exporter, icon: FileDown },
-    { id: 'contractBuilder', title: t.contractBuilder, icon: ScrollText },
-    { id: 'okrGoals', title: lang === 'ug' ? 'نىشان ۋە نەتىجە' : t.okr, icon: Target },
-    { id: 'focus', title: t.focusAndTools, icon: Timer },
-    { id: 'mindfulness', title: t.mindfulness, icon: HeartPulse },
-    { id: 'cloudSync', title: t.cloudSync, icon: Cloud },
-    { id: 'knowledge', title: t.knowledge, icon: BookOpen },
-  ];
+  const studyTools=tools.filter(({id})=>enabled(id));
   function handleQuickSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = quickInput.trim();
@@ -169,11 +98,6 @@ export function OverviewDashboard({
                 value={quickInput} onChange={e => setQuickInput(e.target.value)} />
               <button type="submit" id="hero-quick-ai-submit-btn" disabled={!quickInput.trim()}>{c.ask}</button>
             </form>
-          )}
-          {onOpenMorningBriefing && (
-            <button type="button" className="studio-briefing" onClick={onOpenMorningBriefing}>
-              <SunMedium size={17} aria-hidden="true" />{t.morningBriefing}
-            </button>
           )}
         </div>
         <WorkspaceIllustration />
@@ -198,81 +122,17 @@ export function OverviewDashboard({
         </ul>
       </section>
 
-      <section aria-labelledby="studio-shortcuts">
-        <div className="studio-section-head"><h2 id="studio-shortcuts">{c.shortcuts}</h2></div>
-        <div className="studio-shortcuts">
-          {featured.filter(item => enabled(item.id)).map(({ id, title, desc, icon: Icon }) => (
-            <button type="button" key={id} className="studio-shortcut" onClick={() => setActiveTab(id)}>
-              <span className="studio-icon"><Icon size={20} aria-hidden="true" /></span>
-              <span className="studio-shortcut-copy"><strong>{title}</strong><span>{desc}</span></span>
-            </button>
-          ))}
-        </div>
-        {!featured.some(item => enabled(item.id)) && <p className="studio-empty">{c.noItems}</p>}
-      </section>
-
-      <section aria-labelledby="studio-today">
-        <div className="studio-section-head"><h2 id="studio-today">{c.today}</h2></div>
-        <div className="studio-overview-grid">
-          <div id="metrics-overview-grid" className="studio-panel studio-stats">
-            <div className="studio-stat"><span>{c.pending}</span><strong>{tasks.filter(task => !task.completed).length}</strong></div>
-            <div className="studio-stat"><span>{c.notes}</span><strong>{notes.length}</strong></div>
-            <div className="studio-stat"><span>{c.roadmap}</span><strong dir="ltr">{percent}%</strong>
-              <progress value={percent} max={100} aria-label={c.roadmap} /></div>
-          </div>
-          <section className="studio-panel studio-list-panel" aria-labelledby="studio-tasks">
-            <header><h3 id="studio-tasks">{t.todayTasksTitle}</h3>
-              {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.manageAll}</button>}</header>
-            {recentTasks.length ? (
-              <ul>{recentTasks.map(task => <li key={task.id} className={task.completed ? 'studio-task-done' : ''}>
-                <span className="studio-task-mark">{task.completed && <Check size={12} aria-hidden="true" />}</span>
-                <span dir="auto">{task.title}</span>
-              </li>)}</ul>
-            ) : <p className="studio-empty">{c.emptyTasks}</p>}
-          </section>
-          <section className="studio-panel studio-list-panel" aria-labelledby="studio-notes">
-            <header><h3 id="studio-notes">{t.smartNotesTitle}</h3>
-              {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.openNotepad}</button>}</header>
-            {recentNotes.length ? <ul>{recentNotes.map(note => <li key={note.id}>
-              <NotebookPen size={17} className="studio-note-icon" aria-hidden="true" />
-              <span dir="auto">{note.title}</span>
-            </li>)}</ul> : <p className="studio-empty">{c.emptyNotes}</p>}
-          </section>
-        </div>
-      </section>
-
-      <section aria-labelledby="studio-tools">
+      <AiResources lang={lang}/>
+      {studyTools.length>0&&<section aria-labelledby="studio-tools">
         <div className="studio-section-head"><h2 id="studio-tools">{c.tools}</h2></div>
         <div className="studio-tools-list">
-          {extra.filter(({ id }) => enabled(id)).map(({ id, title, icon: Icon }) => (
-            <button type="button" key={id} onClick={() => setActiveTab(id)}>
-              <Icon size={18} aria-hidden="true" /><span>{title}</span>
+          {studyTools.map(({id,title,icon:Icon})=>(
+            <button type="button" key={id} data-learning-tool={id} onClick={()=>setActiveTab(id)}>
+              <Icon size={18} aria-hidden="true"/><span>{title}</span>
             </button>
           ))}
-          {enabled('assistant') && <button type="button" onClick={() => onQuickAsk(c.planInput, 'planner')}>
-            <Compass size={18} aria-hidden="true" /><span>{t.customPlanCardTitle}</span>
-          </button>}
         </div>
-      </section>
-
-      {enabled('blueprint') && (
-        <section id="blueprint-pillars-preview-section">
-          <details className="studio-blueprint">
-            <summary><span>{c.plans}</span><ChevronDown size={19} aria-hidden="true" /></summary>
-            <div className="studio-blueprint-body">
-              <button className="studio-text-button" id="view-all-blueprint-btn" type="button" onClick={() => setActiveTab('blueprint')}>{t.exploreFullBlueprint}</button>
-              <div className="studio-blueprint-grid">
-                {LOCALIZED_PILLARS.map(pillar => (
-                  <button type="button" className="studio-shortcut" key={pillar.id} id={`dashboard-pillar-card-${pillar.id}`}
-                    onClick={() => { onSelectPillar(pillar.id); setActiveTab('blueprint'); }}>
-                    <span className="studio-shortcut-copy"><strong>{pillar.title[lang]}</strong><span>{pillar.summary[lang]}</span></span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </details>
-        </section>
-      )}
+      </section>}
     </div>
   );
 }
