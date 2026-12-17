@@ -13,11 +13,11 @@ interface OverviewDashboardProps {
 }
 
 const learningCopy = {
-  ug: { title: 'AI ئۇستاز', description: 'باشلانغۇچتىن تەتقىقاتقىچە ئۈچ سەۋىيەلىك ئۇيغۇرچە ئۆگىنىش يولى.', action: 'دەرسلەرنى ئېچىش', levels: ['باشلانغۇچ', 'ئوتتۇرا', 'ئالىي'], available: '16 دەرس بار', planned: 'پىلاندا' },
-  en: { title: 'AI Tutor', description: 'A three-level Uyghur learning path from foundations to research.', action: 'Open lessons', levels: ['Beginner', 'Intermediate', 'Advanced'], available: '16 lessons available', planned: 'Planned' },
-  tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Temellerden araştırmaya, üç seviyeli Uygurca öğrenme yolu.', action: 'Dersleri aç', levels: ['Başlangıç', 'Orta', 'İleri'], available: '16 ders hazır', planned: 'Planlanıyor' },
-  ar: { title: 'معلّم الذكاء الاصطناعي', description: 'مسار تعلّم بالأويغورية من الأساسيات إلى البحث، في ثلاثة مستويات.', action: 'افتح الدروس', levels: ['مبتدئ', 'متوسط', 'متقدم'], available: '١٦ درسًا متاحًا', planned: 'قيد التخطيط' },
-} satisfies Record<AppLanguage, { title: string; description: string; action: string; levels: [string, string, string]; available: string; planned: string }>;
+  ug: { title: 'AI ئۇستاز', description: 'باشلانغۇچتىن تەتقىقاتقىچە ئۈچ سەۋىيەلىك ئۇيغۇرچە ئۆگىنىش يولى.', action: 'دەرسلەرنى ئېچىش', levels: ['باشلانغۇچ', 'ئوتتۇرا', 'ئالىي'], available: '16 دەرس بار', intermediate: '8 دەرس بار', planned: 'پىلاندا' },
+  en: { title: 'AI Tutor', description: 'A three-level Uyghur learning path from foundations to research.', action: 'Open lessons', levels: ['Beginner', 'Intermediate', 'Advanced'], available: '16 lessons available', intermediate: '8 lessons available', planned: 'Planned' },
+  tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Temellerden araştırmaya, üç seviyeli Uygurca öğrenme yolu.', action: 'Dersleri aç', levels: ['Başlangıç', 'Orta', 'İleri'], available: '16 ders hazır', intermediate: '8 ders hazır', planned: 'Planlanıyor' },
+  ar: { title: 'معلّم الذكاء الاصطناعي', description: 'مسار تعلّم بالأويغورية من الأساسيات إلى البحث، في ثلاثة مستويات.', action: 'افتح الدروس', levels: ['مبتدئ', 'متوسط', 'متقدم'], available: '١٦ درسًا متاحًا', intermediate: '٨ دروس متاحة', planned: 'قيد التخطيط' },
+} satisfies Record<AppLanguage, { title: string; description: string; action: string; levels: [string, string, string]; available: string; intermediate: string; planned: string }>;
 
 const learningAnchors = ['beginner','intermediate','advanced'] as const;
 
@@ -115,7 +115,7 @@ export function OverviewDashboard({
             <li key={key}>
               <a href={'/ustaz/learn#level-'+key}>
                 <strong>{learning.levels[i]}</strong>
-                <span>{i===0 ? learning.available : learning.planned}</span>
+                <span>{i===0 ? learning.available : i===1 ? learning.intermediate : learning.planned}</span>
               </a>
             </li>
           ))}

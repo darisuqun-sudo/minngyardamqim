@@ -25,7 +25,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot(),s=b.nodes;
-assert.equal(s.nav.children.length,16);
+assert.equal(s.nav.children.length,24);
 assert.equal(s.nav.children[1].disabled,true);
 s.nav.children[1].onclick();
 assert.equal(s.nav.children[0].attributes['aria-current'],'step');
@@ -51,7 +51,7 @@ assert.equal(s.progress.value,1);
 assert.equal(first.next.hidden,false);
 assert.equal(boot(b.storage).nodes.nav.children[1].disabled,false);
 first.next.onclick();assert.equal(s.nav.children[1].attributes['aria-current'],'step');
-for(let i=1;i<16;i++){
+for(let i=1;i<24;i++){
  const chapter=s.lesson.children.find(el=>el.children[0]?.textContent==='قەدەممۇ قەدەم ئۆگىنىڭ');
  assert.ok(chapter&&chapter.children[1].children.length>=4,'expanded chapter '+(i+1));
  const [,,,takeaway,recall,recallAnswer]=vm.runInContext('chapters['+i+']',b.ctx);
@@ -63,13 +63,31 @@ for(let i=1;i<16;i++){
  const answer=vm.runInContext('lessons['+i+'].questions.map(q=>q.answer)',b.ctx);
  result.choices.forEach((c,j)=>c[answer[j]].onclick());
  assert.equal(result.finish.disabled,false);result.finish.onclick();
- assert.equal(result.next.hidden,i===15);
- if(i<15)result.next.onclick();
+ assert.equal(result.next.hidden,i===23);
+ if(i<23)result.next.onclick();
 }
-assert.equal(s.progress.value,16);
+assert.equal(s.progress.value,24);
 for(const level of ['beginner','intermediate','advanced']) assert.match(html,new RegExp('id="level-'+level+'"'));
-assert.equal((html.match(/class="badge planned"/g)||[]).length,2);
+assert.equal((html.match(/class="badge planned"/g)||[]).length,1);
 function projectOf(session){return session.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='capstone-title')}
+const lab = s.lesson.children.find(e=>e.attributes['aria-labelledby']==='document-lab-title');
+assert.ok(lab,'lab belongs to lesson 24');
+const [heading,privacy,controls,d1,fieldA,d2,fieldB,d3,fieldC,lq,question,actions,status,evidence,reports]=lab.children;
+controls.children[0].onclick();
+actions.children[0].onclick();
+assert.match(status.textContent,/دەلىل تېپىلدى/);
+assert.equal(evidence.children.length,2);
+assert.equal(evidence.children[0].children[1].textContent,'ھۆججەت A · 1-قۇر');
+assert.match(evidence.children[1].children[2].textContent,/2-دەرسخانا/);
+question.value='Python دەرسىنىڭ ئوقۇتقۇچىسى كىم؟';question.oninput();actions.children[0].onclick();
+assert.match(status.textContent,/يېتەرلىك دەلىل تېپىلمىدى/);
+question.value='Python دەرسى قاچان؟';fieldC.value='Python دەرسىنىڭ ۋاقتى: شەنبە سائەت 09:00.';actions.children[0].onclick();
+assert.match(status.textContent,/پەرقلىق ئۇچۇر/);
+actions.children[1].onclick();
+assert.match(reports.children[0].textContent,/5 \/ 5/);
+assert.doesNotMatch(JSON.stringify(b.storage),/شەنبە سائەت 09:00/);
+controls.children[1].onclick();assert.equal(fieldA.value,'');assert.equal(question.value,'');
+s.nav.children[15].onclick();
 let project=projectOf(b);
 assert.ok(project);
 assert.equal(project.children.at(-1).textContent,'0 / 3 تەكشۈرۈش تاماملاندى.');
@@ -78,7 +96,7 @@ assert.equal(boxes.length,3);
 boxes.forEach(box=>{box.checked=true;box.onchange()});
 assert.match(project.children.at(-1).textContent,/ئاخىرقى تۈرنىڭ ئۈچ تەكشۈرۈشى/);
 const resumed=boot(b.storage);
-assert.equal(resumed.nodes.progress.value,16);
+assert.equal(resumed.nodes.progress.value,24);
 project=projectOf(resumed);
 assert.ok(project.children.filter(e=>e.tag==='label').every(e=>e.children[0].checked));
 resumed.nodes.nav.children[0].onclick();
@@ -101,4 +119,4 @@ for(const tail of ['learn','manifest.webmanifest','sw.js','icon-192.png','icon-5
  assert.ok(rules.indexOf(r)<rules.findIndex(x=>x.source==='/(.*)'));
 }
 assert.doesNotMatch(fs.readFileSync('ustaz-android/AndroidManifest.xml','utf8'),/uses-permission/);
-console.log('PASS: sixteen lessons, 98-point gate, failure and retry, persisted score and draft, legacy progress, Android permissions and PWA route assets.');
+console.log('PASS: 24 lessons, 98-point gate, persistence, capstones, document citations, abstention and conflict handling.');

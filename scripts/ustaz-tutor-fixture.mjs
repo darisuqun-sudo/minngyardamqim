@@ -10,7 +10,7 @@ const html=await readFile('public/assets/ustaz/index.html','utf8');
 const lessonSource=html.split("'use strict';")[1].split('const key=')[0];
 const publicLessons=vm.runInNewContext(lessonSource+';lessons').map(({title,goal,body,example,alternate})=>({title,goal,body,example,alternate}));
 assert.equal(JSON.stringify(ustazLessons),JSON.stringify(publicLessons));
-assert.equal(ustazPrompt({lesson:17,mode:'hint'}),null);
+assert.equal(ustazPrompt({lesson:25,mode:'hint'}),null);
 assert.equal(ustazPrompt({lesson:1,mode:'question',question:' '.repeat(401)}),null);
 assert.equal(ustazPrompt({lesson:1,mode:'example',question:'Something unsolicited'}),null);
 assert.equal(ustazPrompt({lesson:1,mode:'question',question:'a'.repeat(401)}),null);
