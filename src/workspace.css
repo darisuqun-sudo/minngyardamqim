@@ -445,3 +445,31 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
   .split-topbar .visitor-account-label { display: none; }
   .split-chat-pane [data-split-chat-window] { min-block-size: 29rem; block-size: max(29rem, 73dvh); }
 }
+
+/* Dedicated entry to the same-origin course. */
+.studio-learning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  cursor: default;
+}
+.studio-learning h2 { margin: 0; font-size: clamp(1.1rem, 2.4vw, 1.35rem); font-weight: 750; }
+.studio-learning p { margin: .2rem 0 0; color: var(--workspace-muted); line-height: 1.7; }
+.studio-learning-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  padding: .45rem 1rem;
+  color: #fff;
+  background: #2053a0;
+  border-radius: .65rem;
+  font-weight: 700;
+  text-align: center;
+}
+.studio-learning-link:hover { background: #153d7d; }
+.studio-learning-link:focus-visible { outline: 3px solid #5485d1; outline-offset: 3px; }
+@media (max-width: 570px) {
+  .studio-learning { grid-template-columns: auto minmax(0, 1fr); }
+  .studio-learning-link { grid-column: 1 / -1; }
+}

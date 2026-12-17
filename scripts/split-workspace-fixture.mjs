@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFile } from 'node:fs/promises';
 import { SplitWorkspace, ThreePageNavigation, ToolDirectory } from '../src/components/SplitWorkspace.tsx';
+import { OverviewDashboard } from '../src/components/OverviewDashboard.tsx';
 import { tabFromHash, toolPages, workspaceHash } from '../src/workspaceRoutes.ts';
 
 assert.equal(tabFromHash(''), 'dashboard');
@@ -15,6 +16,9 @@ const css=await readFile(new URL('../src/workspace.css',import.meta.url),'utf8')
 assert.match(css, /data-mobile-pane=chat.*split-work-pane/s);
 assert.match(css, /data-mobile-pane=work.*split-chat-pane/s);
 for(const lang of ['ug','en','tr','ar']) {
+ const home=renderToStaticMarkup(createElement(OverviewDashboard,{lang,setActiveTab:noop,roadmapPhases:[],tasks:[],notes:[],onQuickAsk:noop,onSelectPillar:noop}));
+ assert.match(home, /aria-labelledby="studio-learning-title"/);
+ assert.match(home, /href="\/ustaz\/learn"/);
  const nav=renderToStaticMarkup(createElement(ThreePageNavigation,{lang,active:'imageStudio',navigate:noop}));
  assert.equal((nav.match(/<a /g)||[]).length,3);
  assert.match(nav, /href="#\/tools" aria-current="page"/);

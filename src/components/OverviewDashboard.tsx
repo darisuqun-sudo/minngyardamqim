@@ -21,6 +21,13 @@ interface OverviewDashboardProps {
   modules?: PublicSiteConfig['modules'];
 }
 
+const learningCopy = {
+  ug: { title: 'AI ئۇستاز', description: 'سۈنئىي ئەقىلنىڭ ئاساسىدىن Agent لايىھەلەشكىچە 8 ئۇيغۇرچە دەرس. مىسال، مەشىق ۋە جانلىق ئۇستاز بىلەن ئۆگىنىڭ.', action: 'دەرسلەرنى ئېچىش' },
+  en: { title: 'AI Tutor', description: 'Eight lessons in Uyghur, from AI basics to designing an agent, with examples, exercises and a live tutor.', action: 'Open lessons' },
+  tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Yapay zekânın temellerinden ajan tasarımına, örnekler ve alıştırmalarla sekiz Uygurca ders.', action: 'Dersleri aç' },
+  ar: { title: 'معلّم الذكاء الاصطناعي', description: 'ثمانية دروس باللغة الأويغورية من أساسيات الذكاء الاصطناعي إلى تصميم وكيل، مع أمثلة وتمارين.', action: 'افتح الدروس' },
+} satisfies Record<AppLanguage, { title: string; description: string; action: string }>;
+
 const copy = {
   ug: {
     brand: 'مىڭ ياردەمچىم', hero: 'خىزمىتىڭىزنى بىر يەردىن باشقۇرۇڭ',
@@ -110,6 +117,7 @@ export function OverviewDashboard({
 }: OverviewDashboardProps) {
   const t = TRANSLATIONS[lang];
   const c = copy[lang];
+  const learning = learningCopy[lang];
   const [quickInput, setQuickInput] = useState('');
   const enabled = (id: NavTab) => isSiteTabEnabled(id, modules);
   const roadmapTasks = roadmapPhases.flatMap(phase => phase.tasks);
@@ -167,6 +175,15 @@ export function OverviewDashboard({
           )}
         </div>
         <WorkspaceIllustration />
+      </section>
+
+      <section className="studio-shortcut studio-learning" aria-labelledby="studio-learning-title">
+        <span className="studio-icon"><BookOpen size={22} aria-hidden="true" /></span>
+        <div className="studio-shortcut-copy">
+          <h2 id="studio-learning-title">{learning.title}</h2>
+          <p>{learning.description}</p>
+        </div>
+        <a className="studio-learning-link" href="/ustaz/learn">{learning.action}</a>
       </section>
 
       <section aria-labelledby="studio-shortcuts">
