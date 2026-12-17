@@ -4,6 +4,21 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OverviewDashboard } from '../src/components/OverviewDashboard.tsx';
 import { SiteNavigation } from '../src/components/SiteNavigation.tsx';
+import { readPublishedNews } from '../src/aiNews.ts';
+
+
+const example = {id:'news-fixture',title:'سىناق خەۋىرى',summary:'مەنبەگە تايىنىدىغان قىسقا خۇلاسە.',why:'بۇ پەقەت سىناق.',source:'google',href:'https://blog.google/innovation-and-ai/example/',sourceDate:'2026-12-16',publishedAt:'2026-12-17T04:00:00Z'};
+assert.equal(readPublishedNews({version:1,articles:[example]})[0].href,example.href);
+for(const bad of [
+ {...example,draft:true},
+ {...example,href:'https://blog.google.evil.example/page'},
+ {...example,sourceDate:'2026-02-31'},
+ {...example,summary:'<img src=x>'},
+ {...example,href:'https://blog.google/innovation-and-ai/example/?token=hidden'},
+]) assert.throws(()=>readPublishedNews({version:1,articles:[bad]}));
+assert.throws(()=>readPublishedNews({version:1,articles:[example,{...example,id:'news-fixture-2',href:example.href.slice(0,-1)}]}));
+const editions = JSON.parse(await fs.readFile(new URL('../public/assets/ai-news/published.json',import.meta.url),'utf8'));
+assert.doesNotThrow(()=>readPublishedNews(editions));
 
 const noop = () => {};
 const data = {
