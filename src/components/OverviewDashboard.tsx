@@ -22,11 +22,13 @@ interface OverviewDashboardProps {
 }
 
 const learningCopy = {
-  ug: { title: 'AI ئۇستاز', description: 'سۈنئىي ئەقىلنىڭ ئاساسىدىن Agent لايىھەلەشكىچە 16 ئۇيغۇرچە دەرس. مىسال، مەشىق ۋە جانلىق ئۇستاز بىلەن ئۆگىنىڭ.', action: 'دەرسلەرنى ئېچىش' },
-  en: { title: 'AI Tutor', description: 'Sixteen lessons in Uyghur, from AI basics to designing an agent, with examples, exercises and a live tutor.', action: 'Open lessons' },
-  tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Yapay zekânın temellerinden ajan tasarımına, örnekler ve alıştırmalarla on altı Uygurca ders.', action: 'Dersleri aç' },
-  ar: { title: 'معلّم الذكاء الاصطناعي', description: 'ستة عشر درسًا باللغة الأويغورية من أساسيات الذكاء الاصطناعي إلى تصميم وكيل، مع أمثلة وتمارين.', action: 'افتح الدروس' },
-} satisfies Record<AppLanguage, { title: string; description: string; action: string }>;
+  ug: { title: 'AI ئۇستاز', description: 'باشلانغۇچتىن تەتقىقاتقىچە ئۈچ سەۋىيەلىك ئۇيغۇرچە ئۆگىنىش يولى.', action: 'دەرسلەرنى ئېچىش', levels: ['باشلانغۇچ', 'ئوتتۇرا', 'ئالىي'], available: '16 دەرس بار', planned: 'پىلاندا' },
+  en: { title: 'AI Tutor', description: 'A three-level Uyghur learning path from foundations to research.', action: 'Open lessons', levels: ['Beginner', 'Intermediate', 'Advanced'], available: '16 lessons available', planned: 'Planned' },
+  tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Temellerden araştırmaya, üç seviyeli Uygurca öğrenme yolu.', action: 'Dersleri aç', levels: ['Başlangıç', 'Orta', 'İleri'], available: '16 ders hazır', planned: 'Planlanıyor' },
+  ar: { title: 'معلّم الذكاء الاصطناعي', description: 'مسار تعلّم بالأويغورية من الأساسيات إلى البحث، في ثلاثة مستويات.', action: 'افتح الدروس', levels: ['مبتدئ', 'متوسط', 'متقدم'], available: '١٦ درسًا متاحًا', planned: 'قيد التخطيط' },
+} satisfies Record<AppLanguage, { title: string; description: string; action: string; levels: [string, string, string]; available: string; planned: string }>;
+
+const learningAnchors = ['beginner','intermediate','advanced'] as const;
 
 const copy = {
   ug: {
@@ -184,6 +186,16 @@ export function OverviewDashboard({
           <p>{learning.description}</p>
         </div>
         <a className="studio-learning-link" href="/ustaz/learn">{learning.action}</a>
+        <ul className="studio-learning-levels">
+          {learningAnchors.map((key,i) => (
+            <li key={key}>
+              <a href={'/ustaz/learn#level-'+key}>
+                <strong>{learning.levels[i]}</strong>
+                <span>{i===0 ? learning.available : learning.planned}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="studio-shortcuts">

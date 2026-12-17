@@ -67,6 +67,23 @@ for(let i=1;i<16;i++){
  if(i<15)result.next.onclick();
 }
 assert.equal(s.progress.value,16);
+for(const level of ['beginner','intermediate','advanced']) assert.match(html,new RegExp('id="level-'+level+'"'));
+assert.equal((html.match(/class="badge planned"/g)||[]).length,2);
+function projectOf(session){return session.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='capstone-title')}
+let project=projectOf(b);
+assert.ok(project);
+assert.equal(project.children.at(-1).textContent,'0 / 3 تەكشۈرۈش تاماملاندى.');
+const boxes=project.children.filter(e=>e.tag==='label').map(e=>e.children[0]);
+assert.equal(boxes.length,3);
+boxes.forEach(box=>{box.checked=true;box.onchange()});
+assert.match(project.children.at(-1).textContent,/ئاخىرقى تۈرنىڭ ئۈچ تەكشۈرۈشى/);
+const resumed=boot(b.storage);
+assert.equal(resumed.nodes.progress.value,16);
+project=projectOf(resumed);
+assert.ok(project.children.filter(e=>e.tag==='label').every(e=>e.children[0].checked));
+resumed.nodes.nav.children[0].onclick();
+assert.equal(projectOf(resumed),undefined);
+
 const prior=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:6,done:[0,1,6],drafts:{0:'kept'}})});
 assert.equal(prior.nodes.nav.children[2].attributes['aria-current'],'step');
 assert.equal(prior.nodes.nav.children[6].disabled,true);

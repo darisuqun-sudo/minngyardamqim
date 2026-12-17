@@ -11,25 +11,54 @@
 :root{font-family:"UKIJ Ekran","Noto Sans Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif;color:#15264c;background:#edf2fa;line-height:1.85;}
 *{box-sizing:border-box}body{margin:0}main{max-width:75rem;margin:auto;padding:1rem clamp(.75rem,3vw,2rem) 3rem}h1,h2,h3,p{margin:0 0 .55rem}h1{font-size:clamp(1.9rem,4vw,3rem);line-height:1.4}h2{font-size:clamp(1.35rem,3vw,2rem);line-height:1.5}h3{font-size:1.05rem}p,li{overflow-wrap:anywhere}button,textarea{font:inherit}button{cursor:pointer;padding:.6rem .85rem;border:1px solid #94a6c6;color:#163566;background:#f4f7fd;border-radius:.7rem;font-weight:700;text-align:start}button:hover{background:#e2ecfb}button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #175ac3;outline-offset:3px}button:disabled{opacity:.72;cursor:default}.primary{background:#1b56ac;color:white;border-color:#1b56ac}.primary:hover{background:#163e82}
 .top{border-radius:1.3rem;padding:clamp(1.2rem,4vw,2.7rem);color:#f5f8ff;background:radial-gradient(ellipse at 0 110%,#255696,transparent 61%),#101f41;margin-bottom:1rem}.home-link{display:inline-block;color:#f5f8ff;text-decoration:underline;text-underline-offset:.2em;margin-block-end:.5rem;padding:.2rem 0}.home-link:focus-visible{outline:3px solid #b4dbff;outline-offset:3px}.top p{max-width:49rem;color:#dfeaff}.kicker{font-weight:800;color:#b4dbff!important}.layout{display:grid;grid-template-columns:minmax(14rem,.67fr) minmax(0,1.7fr);gap:1rem;align-items:start}.panel{background:white;border:1px solid #d3e0f3;border-radius:1.1rem;padding:clamp(.8rem,2vw,1.4rem);box-shadow:0 8px 24px #17336312;min-width:0}.muted{color:#445778}.lessons{display:grid;gap:.5rem;margin-block:.8rem 1rem}.lessons button{width:100%}.lab-start{margin-block-start:.65rem}.lessons button[aria-current]{background:#dbeafb;border-color:#2b66ad}.badge{display:inline-block;border-radius:.7rem;background:#e5efff;color:#15428d;padding:.15rem .5rem;font-weight:700;margin-bottom:.55rem}.steps{display:flex;gap:.5rem;flex-wrap:wrap}.soft{background:#eef5ff;padding:.9rem;border-radius:.7rem;margin-block:.8rem}.feedback{min-height:1.8em;font-weight:700}.good{color:#155640}.try{color:#893911}.choices{display:grid;gap:.42rem;margin:.4rem 0 1rem}.choices button[data-selected="true"]{background:#dbeafb;border-color:#1b56ac}.tip{padding:.65rem .8rem;border-inline-start:3px solid #658cbe;background:#eff5ff}.road{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));padding-inline-start:1.3rem}.road li{padding:.45rem}.section{margin-top:1rem}progress{width:100%;appearance:auto;accent-color:#2264ae;height:1rem}.finish{margin-top:1rem}.code-sample{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}.chapter-steps{padding-inline-start:1.45rem;margin-block:.6rem}.chapter-steps li{padding:.4rem 0 .65rem}.chapter-steps h4{margin:0 0 .25rem}.chapter-help{border-block-start:1px solid #d3e0f3;padding:.6rem 0}.chapter-help[open] summary{margin-block-end:.5rem}.mentor-panel{border:1px solid #b6cbeb}.mentor-panel textarea{min-height:4.3rem}.mentor-answer{white-space:pre-wrap;margin-top:.75rem;padding:.75rem .9rem;background:white;border-radius:.7rem;border:1px solid #d3e0f3}.mentor-answer:empty{display:none}.mentor-panel .steps{margin-block-start:.35rem}.foot{margin-top:1rem;font-size:.91rem;color:#455473}blockquote{margin:.75rem 0;padding:.5rem .8rem;border-inline-start:3px solid #3872ac;background:#f0f5fb}summary{cursor:pointer;font-weight:700}textarea{width:100%;min-height:5rem;padding:.6rem;border:1px solid #94a6c6;border-radius:.6rem;margin:.35rem 0}hr{border:0;border-top:1px solid #d8e4f6;margin:1.15rem 0}[hidden]{display:none!important}@media(max-width:720px){.layout{grid-template-columns:1fr}.top{border-radius:.95rem}}
+
+.level-panel{margin:0 0 1rem}
+.level-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;align-items:start}
+.level-card{min-width:0;border:1px solid #d3e0f3;border-radius:.8rem;background:#f8faff;padding:.85rem;scroll-margin-top:1rem}
+.level-card.is-open{border-color:#9ab7df;background:#eef5ff}
+.level-card h3{font-size:1.13rem}
+.level-card .planned{color:#414c66;background:#e8ecf4}
+.level-card details{border-block-start:1px solid #d3e0f3;margin-block-start:.4rem;padding-block:.35rem}
+.level-card details p{margin-block:.45rem 0}
+.level-link{display:inline-block;color:#15428d;font-weight:700;padding-block:.25rem}
+.level-link:focus-visible,.project-check input:focus-visible{outline:3px solid #175ac3;outline-offset:3px}
+#lesson-list{scroll-margin-top:1rem}
+.project-check label{display:flex;gap:.55rem;align-items:baseline;margin-block:.4rem;cursor:pointer}
+.project-check input{accent-color:#1b56ac;flex:none}
+@media(max-width:760px){.level-grid{grid-template-columns:1fr}}
 </style>
 <main>
-<header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>«سۈنئىي ئەقىل دېگەن نېمە؟»دىن Agent قۇرۇشقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
+<header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>سۈنئىي ئەقىل: باشلانغۇچتىن تەتقىقاتقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
 <noscript><p>دەرسلەرنى ئېچىش ۋە مەشىق قىلىش ئۈچۈن كۆرگۈچتە JavaScript نى قوزغىتىڭ.</p></noscript>
+<section class="panel level-panel section" aria-labelledby="levels-title">
+  <h2 id="levels-title">ئۈچ سەۋىيەلىك ئۆگىنىش يولى</h2>
+  <div class="level-grid">
+    <section id="level-beginner" class="level-card is-open" aria-labelledby="beginner-title">
+      <p class="badge">ھازىر بار · 16 دەرس</p>
+      <h3 id="beginner-title">1. باشلانغۇچ</h3>
+      <p>1–8: AI نى چۈشىنىش ۋە جاۋابنى تەكشۈرۈش. 9–16: Python، JSON، Git ۋە ئەمەلىي كود.</p>
+      <p><strong>ئاخىرقى تۈر:</strong> تەكرار خەۋەرنى ئايرىپ، تەستىق كۈتىدىغان ھۆججەت تەييارلاش.</p>
+      <a class="level-link" href="#lesson-list">باشلانغۇچ دەرسلىرىگە ئۆتۈش</a>
+    </section>
+    <section id="level-intermediate" class="level-card" aria-labelledby="intermediate-title">
+      <p class="badge planned">پىلاندا</p>
+      <h3 id="intermediate-title">2. ئوتتۇرا</h3>
+      <p>سانلىق مەلۇمات تەييارلاش، مودېلنى ئۆلچەش، مەنبەلىك جاۋاب (RAG) ۋە تەستىقلىق Agent.</p>
+      <details><summary>ئاخىرقى تۈر ۋە نەتىجە</summary><p>ئۇيغۇرچە ھۆججەت ياردەمچىسى قۇرۇش. جاۋاب ھۆججەتتىكى ئورۇننى كۆرسەتسۇن، دەلىل تاپالمىسا شۇنى ئېنىق ئېيتسۇن، سىرتقى ھەرىكەتتىن بۇرۇن تەستىق سورىسۇن.</p><p>سىناش: كۆرۈپ باقمىغان سوئاللار، مەنبەسى يوق سوئاللار ۋە تەستىق رەت قىلىنغان ئەھۋال.</p></details>
+    </section>
+    <section id="level-advanced" class="level-card" aria-labelledby="advanced-title">
+      <p class="badge planned">پىلاندا</p>
+      <h3 id="advanced-title">3. ئالىي</h3>
+      <p>نىشانىڭىزغا قاراپ ئىنژېنېرلىق ياكى تەتقىقات يولىنى تاللايسىز.</p>
+      <details><summary>ئىنژېنېرلىق تۈرى</summary><p>AI ئەپنى سىناق مۇھىتىغا چىقىرىش. جاۋاب ۋاقتى، تەننەرخ ۋە مەغلۇب بولۇش نىسبىتىنى ئۆلچەپ، مۇلازىمەت ئۈزۈلگەندە قانداق ئەسلىگە كېلىدىغانلىقىنى سىناش.</p></details>
+      <details><summary>تەتقىقات تۈرى</summary><p>بىر ماقالىدىكى نەتىجىنى قايتا ھاسىل قىلىپ، ئوخشاش ئۇسۇلنى ئۇيغۇرچە سانلىق مەلۇماتتا سىناش. سانلىق مەلۇمات، كود، ئۆلچەم ۋە نەتىجىنىڭ چەكلىمىسىنى خاتىرىلەش.</p></details>
+    </section>
+  </div>
+</section>
 <div class="layout">
-<aside class="panel"><h2>دەرسلەر</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="16"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="lock-guide">كېيىنكى دەرسنى ئېچىش ئۈچۈن ئالدىنقى دەرسنىڭ سىنىقىدىن كەم دېگەندە 98 نومۇر ئېلىڭ.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="lock-guide"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
+<aside id="lesson-list" class="panel"><h2>باشلانغۇچ دەرسلىرى</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="16"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="lock-guide">كېيىنكى دەرسنى ئېچىش ئۈچۈن ئالدىنقى دەرسنىڭ سىنىقىدىن كەم دېگەندە 98 نومۇر ئېلىڭ.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="lock-guide"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
 <article class="panel" id="lesson" aria-label="دەرس"></article>
 </div>
-<section class="panel section" aria-labelledby="road-title"><p class="badge">تولۇق دەرسلىك يول خەرىتىسى</p><h2 id="road-title">ئۆگىنىش يول خەرىتىسى</h2><p class="muted">كېيىنكى باسقۇچلارنىڭ ھەر بىرى ئۆلچىگىلى بولىدىغان ئەمەلىي نەتىجە بىلەن ئاخىرلىشىدۇ.</p>
-<ol class="road">
-<li><strong>AI نىڭ ئاساسى:</strong> قائىدە، ئۆگەنگەن ئەندىزە ۋە ھاسىل قىلىنغان جاۋابنى ئايرىش.</li>
-<li><strong>AI نى ئىشلىتىش:</strong> دەلىللىك خۇلاسە، تەرجىمە، رەسىم ۋە ئاۋاز؛ خاتا جاۋابنى بايقاش.</li>
-<li><strong>كود ئاساسى:</strong> Python، Git، سانلىق مەلۇمات، JSON ۋە API؛ ئۇچۇرنى پروگراممىدا بىر تەرەپ قىلىش.</li>
-<li><strong>ماشىنا ئۆگىنىشى:</strong> لازىملىق ماتېماتىكا، ئۆگىتىش ۋە سىناق سانلىق مەلۇماتى؛ مودېلنى ئۆلچەش.</li>
-<li><strong>چوڭ تىل مودېلى:</strong> مودېلنىڭ جاۋاب قۇرۇشى، مەزمۇن چېكى ۋە نەتىجە سىنىقى.</li>
-<li><strong>AI ئەپ:</strong> ئۆز ھۆججىتىدىن مەنبە كۆرسىتىپ جاۋاب بېرىدىغان ياردەمچى قۇرۇش.</li>
-<li><strong>Agent:</strong> قورال تاللاش، باسقۇچ خاتىرىلەش، خاتالىقتىن ئەسلىگە كېلىش ۋە ئىنسان تەستىقى.</li>
-<li><strong>ئىنژېنېرلىق تۈرى:</strong> تەستىقلانغان مەنبەدىن خەۋەر لايىھىسى تەييارلايدىغان Agent؛ تارقىتىشتىن بۇرۇن تەستىق، سىناق، تەننەرخ ۋە تورغا چىقىرىش.</li>
-</ol></section>
 <footer class="foot">دەرس ۋە سىناق تورسىزمۇ ئىشلىتىلىدۇ. جانلىق ئۇستاز تور تەلەپ قىلىدۇ؛ ئۇنىڭ جاۋابىنى دەرس مەزمۇنى بىلەن سېلىشتۇرۇڭ. نومۇر ۋە ئىلگىرىلەش مۇشۇ ئۈسكۈنىدە ساقلىنىدۇ.</footer>
 </main>
 <script>
@@ -1096,6 +1125,11 @@ const practical = [
 ];
 practical.forEach(([lesson,chapter])=>{lessons.push(lesson);chapters.push(chapter)});
 const key='ai-ustaz-pilot-v1';
+const capstoneChecks=[
+ 'مىسالنى Python دا ئىجرا قىلىپ، تەكرار خەۋەرنىڭ بىرلا قېتىم قالغانلىقىنى تەكشۈردۈم.',
+ 'مەنبەسى يوق خاتىرىنىڭ لايىھەگە قوشۇلمىغانلىقىنى دەلىللىدىم.',
+ 'چىققان drafts-16.json ھۆججىتىدىكى خەۋەرنىڭ ھالىتى تەستىق كۈتۈۋاتىدۇ؛ ھېچ نەرسە تورغا چىقمىدى.'
+];
 const PASS=98;
 const canOpen=(i,done)=>Number.isInteger(i)&&Boolean(lessons[i])&&lessons.slice(0,i).every((_,n)=>done.includes(n));
 const norm=x=>{
@@ -1109,7 +1143,8 @@ const norm=x=>{
  }
  const frontier=lessons.findIndex((_,i)=>!done.includes(i));
  const active=canOpen(raw.active,done)?raw.active:Math.max(0,frontier);
- return {active,done,drafts,best};
+ const project=capstoneChecks.map((_,i)=>Array.isArray(raw.project)&&raw.project[i]===true);
+ return {active,done,drafts,best,project};
 };
 const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
 function load(){try{return norm(JSON.parse(localStorage.getItem(key)))}catch{return norm(null)}}
@@ -1202,6 +1237,22 @@ function chapterPanel(c){
  section.append(list,make('p','ئەستە تۇتۇڭ: '+takeaway,'tip'),make('h4','كىتابقا قارىماي ئېيتىپ بېقىڭ'),make('p',prompt),reveal('قايتىلاش جاۋابىنى ئېچىش',answer));
  return section;
 }
+function capstonePanel(){
+ const panel=make('section',null,'soft project-check');
+ panel.setAttribute('aria-labelledby','capstone-title');
+ const name=make('h3','باشلانغۇچ سەۋىيەنىڭ ئاخىرقى تۈرى');name.id='capstone-title';
+ const note=make('p','16-دەرسنىڭ Python مىسالىنى ئۆز كومپيۇتېرىڭىزدا ئىجرا قىلىڭ. نەتىجىنى كۆرگەندىن كېيىن تۆۋەندىكىلەرنى بەلگە قىلىڭ. بۇ ئۆزىڭىزنى تەكشۈرۈش تىزىملىكى؛ سىناق نومۇرىنى ئۆزگەرتمەيدۇ.');
+ const progress=make('p',null,'muted');progress.setAttribute('role','status');
+ const refresh=()=>{const n=state.project.filter(Boolean).length;progress.textContent=n===capstoneChecks.length?'ئاخىرقى تۈرنىڭ ئۈچ تەكشۈرۈشى تاماملاندى.':n+' / '+capstoneChecks.length+' تەكشۈرۈش تاماملاندى.'};
+ panel.append(name,note);
+ capstoneChecks.forEach((text,i)=>{
+   const label=make('label'),input=make('input');
+   input.type='checkbox';input.checked=state.project[i];
+   input.onchange=()=>{state.project[i]=input.checked;save();refresh()};
+   label.append(input,make('span',text));panel.append(label);
+ });
+ refresh();panel.append(progress);return panel;
+}
 function render(focus){
  if(mentorRequest){mentorRequest.abort();mentorRequest=null}
  updateNav();
@@ -1216,7 +1267,9 @@ function render(focus){
  const guide=make('details'),ul=make('ul');l.rubric.forEach(x=>ul.append(make('li',x)));
  guide.append(make('summary','ئۆز جاۋابىڭىزنى مۇشۇ ئۆلچەم بىلەن سېلىشتۇرۇڭ'),ul);
  form.append(label,answer,reveal('ئاۋۋال يىپ ئۇچىنى كۆرۈڭ',chapter[1]),guide,reveal('ئۈلگە جاۋابنى كۆرۈش',chapter[2],i===3||i===4||l.code));
- a.append(make('p',(i<8?'ئاساسىي باسقۇچ':'ئەمەلىي كود دەرسى')+' · '+(i+1)+'/'+lessons.length,'badge'),title,prereq,make('p',l.body),box,alt,chapterPanel(chapter),form,mentorPanel(i),make('hr'),make('h3','چۈشەنچىڭىزنى سىناڭ'));
+ a.append(make('p',(i<8?'ئاساسىي باسقۇچ':'ئەمەلىي كود دەرسى')+' · '+(i+1)+'/'+lessons.length,'badge'),title,prereq,make('p',l.body),box,alt,chapterPanel(chapter),form,mentorPanel(i));
+ if(i===15)a.append(capstonePanel());
+ a.append(make('hr'),make('h3','چۈشەنچىڭىزنى سىناڭ'));
  const selected=new Map(),feedbacks=[],groups=[];
  const quizNote=make('p','كېيىنكى دەرسنى ئېچىش ئۈچۈن '+PASS+' نومۇر كېرەك. سوئال سانى ئاز بولغاچقا، بۇ سىناقتا ھەممىسىگە توغرا جاۋاب بېرىشىڭىز كېرەك.','muted');
  a.append(quizNote);

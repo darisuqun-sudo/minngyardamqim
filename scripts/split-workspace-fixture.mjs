@@ -18,6 +18,9 @@ assert.match(css, /data-mobile-pane=work.*split-chat-pane/s);
 for(const lang of ['ug','en','tr','ar']) {
  const home=renderToStaticMarkup(createElement(OverviewDashboard,{lang,setActiveTab:noop,roadmapPhases:[],tasks:[],notes:[],onQuickAsk:noop,onSelectPillar:noop}));
  assert.match(home, /aria-labelledby="studio-learning-title"/);
+ for(const level of ['beginner','intermediate','advanced']) assert.ok(home.includes('/ustaz/learn#level-'+level));
+ if(lang==='ug')assert.equal((home.match(/<span>پىلاندا<\/span>/g)||[]).length,2);
+
  assert.match(home, /href="\/ustaz\/learn"/);
  const nav=renderToStaticMarkup(createElement(ThreePageNavigation,{lang,active:'imageStudio',navigate:noop}));
  assert.equal((nav.match(/<a /g)||[]).length,3);
