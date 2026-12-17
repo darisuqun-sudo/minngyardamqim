@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, Newspaper, PlayCircle } from 'lucide-react';
 import type { AppLanguage } from '../types';
+import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
 import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } from '../aiNews';
 
 const copy = {
@@ -9,6 +10,7 @@ const copy = {
    title: 'AI ئۆگىنىش مەنبەلىرى', intro: 'دەرسلىكنىڭ سىرتىدىكى تاللانغان مەنبەلەر. خالىغان بۆلەكنى ئايرىم ئىشلىتەلەيسىز.',
    news: 'كۈندىلىك AI خەۋەرلىرى', newsStatus: 'ئەسلى مەنبەلەر', note: 'خەۋەر لايىھەسى تەستىقلانغاندىن كېيىنلا بۇ يەردە ئېلان قىلىنىدۇ.',
    videos: 'YouTube سىن دەرسلىرى', books: 'AI كىتابخانىسى', source: 'ئەسلى مەنبە', play: 'قويغۇچنى ئېچىش', close: 'قويغۇچنى تاقاش',
+   translated: 'ئۇيغۇرچە تەرجىمە بۆلەكلىرى', translation: 'تەرجىمىنى ئوقۇش',
    guidance: 'ئۇيغۇرچە ئۆگىنىش يېتەكچىسى', reading: 'ئۇيغۇرچە ئوقۇش يېتەكچىسى',
    thirdParty: 'قويغۇچنى ئاچسىڭىز YouTube غا ئۇلىنىدۇ. سىنلار ئەسلى تىلىدا؛ يېتەكچى ئۇيغۇرچە.'
  },
@@ -17,6 +19,7 @@ const copy = {
    title: 'AI learning resources', intro: 'Curated resources outside the course, available independently.',
    news: 'Daily AI news', newsStatus: 'Original news sources', note: 'Uyghur stories appear here only after editorial approval.',
    videos: 'YouTube lessons', books: 'AI library', source: 'Original source', play: 'Open player', close: 'Close player',
+   translated: 'Uyghur translations', translation: 'Read translation',
    guidance: 'Study guide in Uyghur', reading: 'Reading guide in Uyghur',
    thirdParty: 'The player connects to YouTube when opened. Videos use their original language; notes are in Uyghur.'
  },
@@ -25,6 +28,7 @@ const copy = {
    title: 'Yapay zekâ öğrenme kaynakları', intro: 'Ders programından bağımsız, seçilmiş kaynaklar.',
    news: 'Günlük yapay zekâ haberleri', newsStatus: 'Özgün haber kaynakları', note: 'Uygurca haberler burada yalnızca editör onayından sonra yayımlanır.',
    videos: 'YouTube dersleri', books: 'Yapay zekâ kütüphanesi', source: 'Asıl kaynak', play: 'Oynatıcıyı aç', close: 'Oynatıcıyı kapat',
+   translated: 'Uygurca çeviriler', translation: 'Çeviriyi oku',
    guidance: 'Uygurca ders rehberi', reading: 'Uygurca okuma rehberi',
    thirdParty: 'Oynatıcı açıldığında YouTube’a bağlanır. Videolar özgün dilindedir; notlar Uygurcadır.'
  },
@@ -33,6 +37,7 @@ const copy = {
    title: 'مصادر تعلّم الذكاء الاصطناعي', intro: 'مصادر مختارة يمكنك استخدامها بصورة مستقلة عن الدروس.',
    news: 'أخبار الذكاء الاصطناعي اليومية', newsStatus: 'مصادر الأخبار الأصلية', note: 'لا تُنشر الأخبار بالأويغورية إلا بعد موافقة التحرير.',
    videos: 'دروس يوتيوب', books: 'مكتبة الذكاء الاصطناعي', source: 'المصدر الأصلي', play: 'افتح المشغّل', close: 'أغلق المشغّل',
+   translated: 'ترجمات أويغورية', translation: 'اقرأ الترجمة',
    guidance: 'دليل التعلّم بالأويغورية', reading: 'دليل القراءة بالأويغورية',
    thirdParty: 'يتصل المشغّل بيوتيوب عند فتحه. الفيديوهات بلغتها الأصلية، والملاحظات بالأويغورية.'
  },
@@ -64,6 +69,18 @@ function SourceLink({ href, label, name }: {href:string;label:string;name:string
 
 export function AiResources({lang}: {lang:AppLanguage}) {
  const c=copy[lang];
+ const [editorial,setEditorial]=useState(EMPTY_EDITORIAL_RESOURCES);
+ useEffect(()=>{
+   const req=new AbortController();
+   const timer=window.setTimeout(()=>req.abort(),8000);
+   fetch(EDITORIAL_RESOURCE_MANIFEST,{cache:'no-store',credentials:'omit',signal:req.signal})
+     .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw Error('Resources unavailable');return r.json()})
+     .then(value=>{const approved=readPublishedResources(value);if(!req.signal.aborted)setEditorial(approved)})
+     .catch(()=>{ /* Keep the original catalog when supplemental material is unavailable. */ })
+     .finally(()=>window.clearTimeout(timer));
+   return()=>{window.clearTimeout(timer);req.abort()};
+ },[]);
+ const catalog=[...editorial.videos.filter(v=>!videos.some(base=>base.id===v.id)),...videos];
  const [player,setPlayer]=useState<string|null>(null);
  const [news,setNews]=useState<{ state:'loading'|'ready'|'error'; articles:Article[] }>({state:'loading',articles:[]});
  useEffect(()=>{
@@ -99,7 +116,7 @@ export function AiResources({lang}: {lang:AppLanguage}) {
      <section id="ai-videos" className="studio-panel ai-resource-panel" aria-labelledby="ai-videos-title">
        <header><span className="studio-icon"><PlayCircle size={20} aria-hidden="true"/></span><h3 id="ai-videos-title">{c.videos}</h3></header>
        <p className="ai-resource-note">{c.thirdParty}</p>
-       <ul>{videos.map(v=><li key={v.id}>
+       <ul>{catalog.map(v=><li key={v.id}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{v.title}</strong><span>{v.author}</span></div>
          <details><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol><p lang="ug" dir="rtl"><strong>{v.lesson}-دەرسكە ماس.</strong></p></details>
          <div className="ai-resource-actions">
@@ -115,6 +132,13 @@ export function AiResources({lang}: {lang:AppLanguage}) {
      <section id="ai-library" className="studio-panel ai-resource-panel" aria-labelledby="ai-library-title">
        <header><span className="studio-icon"><BookOpen size={20} aria-hidden="true"/></span><h3 id="ai-library-title">{c.books}</h3></header>
        <p className="ai-resource-note">{c.bookNotice}</p>
+       {editorial.translations.length>0&&<><h4>{c.translated}</h4><ul>{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
+         <div className="ai-resource-name"><strong>{tr.title}</strong><span lang="en" dir="ltr">{tr.work} · {tr.author}</span></div>
+         <p className="ai-resource-note">{tr.scope}</p>
+         <details><summary>{c.translation}</summary>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}<p><strong>{tr.lesson}-دەرسكە ماس.</strong></p></details>
+         <div className="ai-resource-actions"><SourceLink href={tr.source} label={c.source} name={tr.work}/>
+           <a className="ai-source-link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr">{tr.license}</a></div>
+       </li>)}</ul></>}
        <ul>{books.map(book=><li key={book.href}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{book.title}</strong><span>{book.author}</span></div>
          <details><summary>{c.reading}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{book.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
