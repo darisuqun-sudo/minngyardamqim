@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OverviewDashboard } from '../src/components/OverviewDashboard.tsx';
 import { SiteNavigation } from '../src/components/SiteNavigation.tsx';
+import { readPublishedResources } from '../src/aiResourcesEditorial.ts';
 import { readPublishedNews } from '../src/aiNews.ts';
 
 
@@ -19,6 +20,23 @@ for(const bad of [
 assert.throws(()=>readPublishedNews({version:1,articles:[example,{...example,id:'news-fixture-2',href:example.href.slice(0,-1)}]}));
 const editions = JSON.parse(await fs.readFile(new URL('../public/assets/ai-news/published.json',import.meta.url),'utf8'));
 assert.doesNotThrow(()=>readPublishedNews(editions));
+
+const editorial = JSON.parse(await fs.readFile(new URL('../public/assets/ai-resources/published.json',import.meta.url),'utf8'));
+assert.doesNotThrow(()=>readPublishedResources(editorial));
+const clip={id:'Example_01a',title:'Test video',author:'Test owner',guide:['قەدەم بىرىنچى','قەدەم ئىككىنچى'],lesson:17};
+const tr={id:'demo-translation',title:'سىناق تەرجىمە',work:'Fixture',author:'Fixture author',
+ source:'https://d2l.ai/chapter_linear-regression/generalization.html#validation-sets',
+ license:'CC BY-SA 4.0',scope:'سىناق بۆلىكى',paragraphs:['تېكىست بىرىنچى','تېكىست ئىككىنچى'],lesson:17};
+const resourceCase={version:1,videos:[clip],translations:[tr]};
+assert.deepEqual(readPublishedResources(resourceCase),{videos:[clip],translations:[tr]});
+for(const v of [
+ {...resourceCase,videos:[clip,clip]},
+ {...resourceCase,videos:[{...clip,id:'wrong/path!'}]},
+ {...resourceCase,videos:[{...clip,draft:true}]},
+ {...resourceCase,translations:[{...tr,source:'https://d2l.ai.evil.invalid/chapter_fake/data.html'}]},
+ {...resourceCase,translations:[{...tr,license:'CC BY-NC-ND 4.0'}]},
+ {...resourceCase,translations:[{...tr,paragraphs:['<b>تەرجىمە</b>','ئەسلى تېكىست']}]},
+]) assert.throws(()=>readPublishedResources(v));
 
 const noop = () => {};
 const data = {
