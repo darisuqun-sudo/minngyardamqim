@@ -16,7 +16,7 @@
 <header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>«سۈنئىي ئەقىل دېگەن نېمە؟»دىن Agent قۇرۇشقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
 <noscript><p>دەرسلەرنى ئېچىش ۋە مەشىق قىلىش ئۈچۈن كۆرگۈچتە JavaScript نى قوزغىتىڭ.</p></noscript>
 <div class="layout">
-<aside class="panel"><h2>دەرسلەر</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="8"></progress><p id="status" class="muted" role="status"></p><nav id="nav" class="lessons" aria-label="دەرس تاللاش"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p><details><summary>ئىلگىرىلەشنى باشقا ئۈسكۈنىگە يۆتكەش</summary><p>كودنى كۆچۈرۈپ، يەنە بىر ئۈسكۈنىدىكى ئەپ ياكى تور بېتىگە چاپلاڭ. پەقەت تاماملانغان دەرسلەر يۆتكىلىدۇ.</p><label for="transfer">يۆتكەش كودى</label><textarea id="transfer" rows="2" dir="ltr"></textarea><div class="steps"><button type="button" id="make-transfer">كود چىقىرىش</button><button type="button" id="read-transfer">كودنى قوشۇش</button></div><p id="transfer-note" role="status"></p></details></aside>
+<aside class="panel"><h2>دەرسلەر</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="8"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="lock-guide">كېيىنكى دەرسنى ئېچىش ئۈچۈن ئالدىنقى دەرسنىڭ سىنىقىدىن كەم دېگەندە 98 نومۇر ئېلىڭ.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="lock-guide"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
 <article class="panel" id="lesson" aria-label="دەرس"></article>
 </div>
 <section class="panel section" aria-labelledby="road-title"><p class="badge">تولۇق دەرسلىك يول خەرىتىسى</p><h2 id="road-title">ئۆگىنىش يول خەرىتىسى</h2><p class="muted">كېيىنكى باسقۇچلارنىڭ ھەر بىرى ئۆلچىگىلى بولىدىغان ئەمەلىي نەتىجە بىلەن ئاخىرلىشىدۇ.</p>
@@ -30,7 +30,7 @@
 <li><strong>Agent:</strong> قورال تاللاش، باسقۇچ خاتىرىلەش، خاتالىقتىن ئەسلىگە كېلىش ۋە ئىنسان تەستىقى.</li>
 <li><strong>ئىنژېنېرلىق تۈرى:</strong> تەستىقلانغان مەنبەدىن خەۋەر لايىھىسى تەييارلايدىغان Agent؛ تارقىتىشتىن بۇرۇن تەستىق، سىناق، تەننەرخ ۋە تورغا چىقىرىش.</li>
 </ol></section>
-<footer class="foot">دەرس ۋە سىناق تورسىزمۇ ئىشلىتىلىدۇ. جانلىق ئۇستاز تور تەلەپ قىلىدۇ؛ ئۇنىڭ جاۋابىنى دەرس مەزمۇنى بىلەن سېلىشتۇرۇڭ. تاماملانغان دەرسلەرنى ئۈسكۈنىلەر ئارىسىدا كود بىلەن يۆتكىگىلى بولىدۇ.</footer>
+<footer class="foot">دەرس ۋە سىناق تورسىزمۇ ئىشلىتىلىدۇ. جانلىق ئۇستاز تور تەلەپ قىلىدۇ؛ ئۇنىڭ جاۋابىنى دەرس مەزمۇنى بىلەن سېلىشتۇرۇڭ. نومۇر ۋە ئىلگىرىلەش مۇشۇ ئۈسكۈنىدە ساقلىنىدۇ.</footer>
 </main>
 <script>
 'use strict';
@@ -293,26 +293,230 @@ const chapters = [
   "بولمايدۇ. تېكىست تەستىقى سىن ياساشقا ھوقۇق بېرىدۇ، ئېلانغا ئەمەس. سىن ۋە قاناللارنى ئايرىم تەستىقلاڭ."
  ]
 ];
+const applicationQuestions = [
+ [
+  {
+   "text": "قاراڭغۇدا تارتىلغان رەسىمدە مودېل مۈشۈكنى تونۇمىدى. قايسى سىناق ئەڭ پايدىلىق؟",
+   "options": [
+    "پەقەت كونا توغرا رەسىملەرنى قايتا ئىشلىتىش.",
+    "يېڭى يورۇق ۋە قاراڭغۇ رەسىملەردىكى نەتىجىنى ئايرىم سېلىشتۇرۇش.",
+    "رەسىم سانىنى ئۆلچىمەي، «توغرا» دەپ يېزىش."
+   ],
+   "answer": 1,
+   "hint": "خاتالىق كۆرۈلگەن شارائىتنى نورمال شارائىت بىلەن سېلىشتۇرۇڭ.",
+   "explain": "يېڭى مىساللاردا يورۇقلۇقنىڭ تەسىرىنى ئايرىم ئۆلچەيمىز."
+  },
+  {
+   "text": "رەسىمدىن «مۈشۈك بار» ياكى «مۈشۈك يوق» دەپ بەلگە چىقارغاندا كىرگۈزۈلگەن ئۇچۇر قايسى؟",
+   "options": [
+    "«مۈشۈك بار» دېگەن جاۋاب.",
+    "مودېلنىڭ ئىسمى.",
+    "تەكشۈرۈلىدىغان رەسىم."
+   ],
+   "answer": 2,
+   "hint": "پروگراممىغا ئاۋۋال نېمە بېرىلگەنلىكىنى ئويلاڭ.",
+   "explain": "رەسىم كىرگۈزۈش، مۈشۈك ھەققىدىكى بەلگە نەتىجە."
+  }
+ ],
+ [
+  {
+   "text": "كۆرسەتمە «پەقەت مەنبەدىكى ساننى ياز» دېدى، مودېل مەنبەدە يوق ساننى قوشتۇ. نېمە قىلىسىز؟",
+   "options": [
+    "ساننى مەنبەگە سېلىشتۇرۇپ، دەلىل بولمىسا ئېلىۋېتىمەن.",
+    "كۆرسەتمەم ئېنىق بولغاچقا، سانغا ئىشىنىمەن.",
+    "ساننى يۇمۇلاقلاپ قالدۇرىمەن."
+   ],
+   "answer": 0,
+   "hint": "كۆرسەتمە بېرىش بىلەن نەتىجىنى تەكشۈرۈش ئايرىم ئىش.",
+   "explain": "راۋان يېزىلغان ساننىڭ راستلىقىنى مەنبە دەلىللەيدۇ."
+  },
+  {
+   "text": "«بۇنى ياخشى ياز» دېگەننى ئۆلچىگىلى بولىدىغان شەكىلگە ئۆزگەرتىدىغان تاللاش قايسى؟",
+   "options": [
+    "قىزىقارلىقراق ياز.",
+    "ئۆزۈڭ بىلگەندەك ياز.",
+    "ئۇيغۇرچە ئىككى جۈملە ياز: بىرىدە نېمە بولغانلىقى، بىرىدە نېمىشقا مۇھىملىقى."
+   ],
+   "answer": 2,
+   "hint": "جاۋابنىڭ تىلى، ئۇزۇنلۇقى ۋە مەزمۇنىنى ئېنىق كۆرسەتكەن تاللاشنى ئىزدەڭ.",
+   "explain": "ئىككى جۈملىنىڭ شەكلى ئېنىق، شۇڭا ئۇنى تەكشۈرگىلى بولىدۇ."
+  }
+ ],
+ [
+  {
+   "text": "مەنبەدە «20 ئورۇن» بار. لايىھەدە «20 كىشى قاتناشتى» دەپ يېزىلغان. نېمىشقا تۈزىتىمىز؟",
+   "options": [
+    "ھەر قانداق ساننى خەۋەردىن ئېلىۋېتىش كېرەك.",
+    "ئورۇن سانى قاتناشقان كىشى سانىنى دەلىللىمەيدۇ.",
+    "«قاتناشتى» دېگەن سۆز تېخىمۇ راۋان."
+   ],
+   "answer": 1,
+   "hint": "ئىككى سان ئوخشاش بولسىمۇ، نېمىنى سانىغانلىقىنى سېلىشتۇرۇڭ.",
+   "explain": "مەنبە پەقەت ئورۇن سانىنى دەلىللەيدۇ، قاتناشقانلارنى ئەمەس."
+  },
+  {
+   "text": "سىز تەستىقلىغان خەۋەرنىڭ ۋاقتى كېيىن تۈزىتىلدى. يېڭى نۇسخانى نېمە قىلىمىز؟",
+   "options": [
+    "ۋاقىتنى مەنبە بىلەن تەكشۈرۈپ، يېڭى نۇسخىنى قايتا تەستىققا قويىمىز.",
+    "بۇرۇنقى تەستىق بىلەن ئېلان قىلىمىز.",
+    "تۈزىتىشنى ئېلاندىن كېيىنلا تەكشۈرىمىز."
+   ],
+   "answer": 0,
+   "hint": "تەستىق كۆرۈپ چىققان كونكرېت نۇسخىغا تەۋە.",
+   "explain": "ئۆزگەرتىلگەن ۋاقىتنى تەكشۈرۈپ، يېڭى نۇسخىغا تەستىق ئېلىمىز."
+  }
+ ],
+ [
+  {
+   "text": "A نىڭ approved قىممىتى False، B بىلەن C نىڭ True. تىزىملىك تەرتىپى A، B، C بولسا نەتىجە نېمە؟",
+   "options": [
+    "A، B، C",
+    "C، B",
+    "B، C"
+   ],
+   "answer": 2,
+   "hint": "for نىڭ تەرتىپى ۋە if شەرتىنى بىر-بىرلەپ قەغەزگە يېزىڭ.",
+   "explain": "ئالدى بىلەن A چىقىرىۋېتىلىدۇ؛ قالغانلىرىنىڭ تەرتىپى ساقلىنىدۇ."
+  },
+  {
+   "text": "ready = [] قۇرى نېمە قىلىدۇ؟",
+   "options": [
+    "تاللانغان ماۋزۇلارنى قوشۇش ئۈچۈن بوش تىزىملىك قۇرىدۇ.",
+    "بارلىق خاتىرىنى تەستىقلايدۇ.",
+    "تورغا يوللاشنى باشلايدۇ."
+   ],
+   "answer": 0,
+   "hint": "كۋادرات تىرناق ئىچىدە دەسلەپ قىممەت يوق.",
+   "explain": "بۇ تېخى نۆل ماۋزۇ بار بوش تىزىملىك، تارقىتىش قورالى ئەمەس."
+  }
+ ],
+ [
+  {
+   "text": "API جاۋابى 429، مۇلازىمېتىر 30 سېكۇنت ساقلاشنى ئېيتتى. نېمە قىلىمىز؟",
+   "options": [
+    "دەرھال كۆپ قېتىم قايتا ئەۋەتىمىز.",
+    "كۆرسىتىلگەن ۋاقىتنى ساقلاپ، ئاندىن چەكلىك قېتىم قايتا سىنايمىز.",
+    "جاۋابنى تەستىقلانغان خەۋەر دەپ قوبۇل قىلىمىز."
+   ],
+   "answer": 1,
+   "hint": "429 تەلەپ بەك كۆپ بولغانلىقىنى بىلدۈرىدۇ.",
+   "explain": "ساقلاش ۋاقتىنى ھۆرمەت قىلىش تەلەپنىڭ يەنە رەت قىلىنىش خەۋپىنى ئازايتىدۇ."
+  },
+  {
+   "text": "JSON دا مەنبە يوقلۇقىنى تېكىست ئەمەس، يوق قىممەت قىلىپ قانداق كۆرسىتىمىز؟",
+   "options": [
+    "\"source\": null",
+    "\"source\": \"null\"",
+    "\"source\": true"
+   ],
+   "answer": 0,
+   "hint": "قوش تىرناق ئىچىدىكى قىممەت تېكىست، يوق قىممەت ئەمەس.",
+   "explain": "تىرناقسىز null مەنبە قىممىتىنىڭ يوقلىقىنى بىلدۈرىدۇ."
+  }
+ ],
+ [
+  {
+   "text": "10 خەۋەرنىڭ 4 ى مۇناسىۋەتلىك، مودېل ئۇلارنىڭ 2 سىنى تاپتى. تېپىش نىسبىتى نېمە؟",
+   "options": [
+    "2/10",
+    "4/10",
+    "2/4"
+   ],
+   "answer": 2,
+   "hint": "مەخرەجگە مودېل تاللىغانلىرىنى ئەمەس، ئەسلى مۇناسىۋەتلىكلىرىنىڭ سانىنى قويۇڭ.",
+   "explain": "2 تېپىلغاننى 4 ئەسلى مۇناسىۋەتلىك خەۋەرگە بۆلىمىز."
+  },
+  {
+   "text": "بىر خەۋەرنىڭ ئوخشاش نۇسخىسى ئۆگىتىش ۋە سىناققا بىللە كىرىپ قالدى. نېمە قىلىمىز؟",
+   "options": [
+    "نۇسخىلارنى بىر توپتا ساقلاپ، ئايرىم يېڭى خەۋەر بىلەن سىنايمىز.",
+    "ئىككىلىسىنى ساقلاپ، سىناقنى تېخىمۇ ياخشى دەپ ئېلان قىلىمىز.",
+    "ئۇنىڭغا ئوخشىغان يەنە بىر نۇسخىنى سىناققا قوشىمىز."
+   ],
+   "answer": 0,
+   "hint": "سىناقتا مودېل كۆرمىگەن مىسال كېرەك.",
+   "explain": "يېقىن نۇسخىلارنى ئايرىۋەتمەسلىك سىناق نەتىجىسىنىڭ سۈنئىي ياخشىلىنىشىنى توسىدۇ."
+  }
+ ],
+ [
+  {
+   "text": "A پارچە ۋاقىتنى، B باھانى، C ئورۇننى ئېيتىدۇ. «قاچان ۋە نەدە؟» ئۈچۈن قايسىلىرى كېرەك؟",
+   "options": [
+    "B ۋە C.",
+    "A ۋە C.",
+    "پەقەت B."
+   ],
+   "answer": 1,
+   "hint": "سوئالدىكى ئىككى تەپسىلاتقا ھەر بىرىنىڭ دەلىلىنى تېپىڭ.",
+   "explain": "ۋاقىتقا A، ئورۇنغا C دەلىل."
+  },
+  {
+   "text": "ئىككى چىققان پارچىدا كۇرس ۋاقتى ئوخشىمايدۇ. ئەڭ ياخشى قەدەم قايسى؟",
+   "options": [
+    "ئەڭ بۇرۇن چىققاننى تاللاش.",
+    "ئىككى ۋاقىتنىڭ ئوتتۇرىسىنى پەرەز قىلىش.",
+    "مەنبە ۋە يېڭىلانغان ۋاقىتنى سېلىشتۇرۇش؛ ئېنىق بولمىسا زىددىيەتنى بىلدۈرۈش."
+   ],
+   "answer": 2,
+   "hint": "زىددىيەت بار بولسا، دەلىلسىز بىرنى تاللاش مەسىلىنى ھەل قىلمايدۇ.",
+   "explain": "مەنبە ۋە ۋاقىتنى تەكشۈرۈپ، يەنىلا زىت بولسا شۇنى ئېنىق ئېيتىمىز."
+  }
+ ],
+ [
+  {
+   "text": "سىنارىيە تەستىقلاندى، ئەمما سىن تېخى كۆرۈپ چىقىلمىدى. Agent قايسى ئىشنى قىلالايدۇ؟",
+   "options": [
+    "سىننى تەييارلاپ ئىككىنچى تەستىققا قويالايدۇ.",
+    "سىننى بارلىق قانالغا يوللىيالايدۇ.",
+    "كونا سىننى قايتا ئېلان قىلالايدۇ."
+   ],
+   "answer": 0,
+   "hint": "بىرىنچى تەستىق سىن ياساش بىلەنلا چەكلىنىدۇ.",
+   "explain": "سىن ياساشقا بولىدۇ، ئېلان ئۈچۈن سىن ۋە نىشان قانالغا ئايرىم تەستىق كېرەك."
+  },
+  {
+   "text": "تارقىتىش قورالىنىڭ جاۋابى ئۈزۈلدى، سىن چىققان-چىقمىغانلىقى ئېنىق ئەمەس. كېيىنكى ئىش نېمە؟",
+   "options": [
+    "ھەممە قانالغا دەرھال قايتا يوللاش.",
+    "ھالەتنى «ئېنىق ئەمەس» دەپ ساقلاپ، ئالدى بىلەن شۇ قانالنى تەكشۈرۈش.",
+    "خەۋەرنىڭ نەشر نومۇرىنى ئۆچۈرۈش."
+   ],
+   "answer": 1,
+   "hint": "باجارغان بولۇشى مۇمكىن بولغان ئىشنى تەكشۈرمەي تەكرارلىماڭ.",
+   "explain": "ئاۋۋال شۇ نۇسخىنىڭ قانالدىكى ھالىتىنى تەكشۈرۈپ، قوش ئېلاننىڭ ئالدىنى ئالىمىز."
+  }
+ ]
+];
+applicationQuestions.forEach((questions,i)=>lessons[i].questions.push(...questions));
 const key='ai-ustaz-pilot-v1';
+const PASS=98;
+const canOpen=(i,done)=>Number.isInteger(i)&&Boolean(lessons[i])&&lessons.slice(0,i).every((_,n)=>done.includes(n));
 const norm=x=>{
  const raw=x&&typeof x==='object'?x:{};
- const active=Number.isInteger(raw.active)&&lessons[raw.active]?raw.active:0;
+
  const done=Array.isArray(raw.done)?[...new Set(raw.done.filter(n=>Number.isInteger(n)&&lessons[n]))]:[];
  const drafts={}; if(raw.drafts&&typeof raw.drafts==='object') for(let n=0;n<lessons.length;n++){if(typeof raw.drafts[n]==='string')drafts[n]=raw.drafts[n].slice(0,2500)}
- return {active,done,drafts};
+ const best={};
+ if(raw.best&&typeof raw.best==='object')for(let i=0;i<lessons.length;i++){
+   if(Number.isInteger(raw.best[i])&&raw.best[i]>=0&&raw.best[i]<=100)best[i]=raw.best[i];
+ }
+ const frontier=lessons.findIndex((_,i)=>!done.includes(i));
+ const active=canOpen(raw.active,done)?raw.active:Math.max(0,frontier);
+ return {active,done,drafts,best};
 };
 const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
 function load(){try{return norm(JSON.parse(localStorage.getItem(key)))}catch{return norm(null)}}
-let state=load(), marks=new Set();
+let state=load();
 const by=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
 function updateNav(){
  let nav=by('nav');nav.replaceChildren();
  lessons.forEach((l,i)=>{
-   const b=make('button', i+1+'. '+l.title+(state.done.includes(i)?' ✓':''));
-   b.type='button';if(i===state.active)b.setAttribute('aria-current','step');
-   b.onclick=()=>{if(state.active!==i)marks.clear();state.active=i;save();render(true)};nav.append(b);
+   const open=canOpen(i,state.done);
+   const b=make('button', i+1+'. '+l.title+(!open?' · قۇلۇپلانغان':state.done.includes(i)?' ✓':''));
+   b.type='button';b.disabled=!open;if(i===state.active)b.setAttribute('aria-current','step');
+   b.onclick=()=>{if(!canOpen(i,state.done))return;state.active=i;save();render(true)};nav.append(b);
  });
  by('progress').value=state.done.length;
  by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
@@ -406,42 +610,68 @@ function render(focus){
  guide.append(make('summary','ئۆز جاۋابىڭىزنى مۇشۇ ئۆلچەم بىلەن سېلىشتۇرۇڭ'),ul);
  form.append(label,answer,reveal('ئاۋۋال يىپ ئۇچىنى كۆرۈڭ',chapter[1]),guide,reveal('ئۈلگە جاۋابنى كۆرۈش',chapter[2],i===3||i===4));
  a.append(make('p','ئاساسىي باسقۇچ · '+(i+1)+'/'+lessons.length,'badge'),title,prereq,make('p',l.body),box,alt,chapterPanel(chapter),form,mentorPanel(i),make('hr'),make('h3','چۈشەنچىڭىزنى سىناڭ'));
- const finish=make('button','دەرسنى تاماملاش','primary finish');finish.type='button';
+ const selected=new Map(),feedbacks=[],groups=[];
+ const quizNote=make('p','كېيىنكى دەرسنى ئېچىش ئۈچۈن '+PASS+' نومۇر كېرەك. سوئال سانى ئاز بولغاچقا، بۇ سىناقتا ھەممىسىگە توغرا جاۋاب بېرىشىڭىز كېرەك.','muted');
+ a.append(quizNote);
+ const best=make('p',null,'muted');
+ const updateBest=()=>{best.textContent=Number.isInteger(state.best[i])?'ئەڭ يۇقىرى نەتىجىڭىز: '+state.best[i]+'/100':state.done.includes(i)?'بۇ دەرس بۇرۇن تاماملانغان.':''};
+ updateBest();a.append(best);
+ const finish=make('button','جاۋابلارنى تەكشۈرۈش','primary finish');finish.type='button';finish.disabled=true;
+ const next=make('button','كېيىنكى دەرس','finish');next.type='button';
  const msg=make('p',null,'feedback');msg.setAttribute('role','status');
- function updateFinish(){
-   const complete=state.done.includes(i);
-   finish.disabled=!complete&&marks.size!==l.questions.length;
-   finish.textContent=complete?(i<lessons.length-1?'كېيىنكى دەرس':'بۇ باسقۇچ تاماملاندى'):'دەرسنى تاماملاش';
-   if(complete&&i===lessons.length-1)finish.disabled=true;
- }
+ function updateNext(){next.hidden=!state.done.includes(i)||!canOpen(i+1,state.done)}
+ next.onclick=()=>{if(!state.done.includes(i)||!canOpen(i+1,state.done))return;state.active=i+1;save();render(true)};
  l.questions.forEach((q,j)=>{
-   const qbox=make('section'),qtitle=make('h3',(j+1)+'. '+q.text), choices=make('div',null,'choices');
+   const qbox=make('section'),qtitle=make('h3',(j+1)+'. '+q.text),choices=make('div',null,'choices');
    qtitle.id='q-'+j;qbox.setAttribute('aria-labelledby',qtitle.id);
-   const feedback=make('p',marks.has(j)?q.explain:'',marks.has(j)?'feedback good':'feedback');feedback.setAttribute('role','status');
-   q.options.forEach((s,n)=>{
-     const b=make('button',s);b.type='button';b.setAttribute('aria-pressed','false');
+   const feedback=make('p',null,'feedback');feedback.setAttribute('aria-live','polite');feedbacks.push(feedback);groups.push(choices);
+   q.options.forEach((option,n)=>{
+     const b=make('button',option);b.type='button';b.setAttribute('aria-pressed','false');
      b.onclick=()=>{
        for(const child of choices.children){child.dataset.selected='false';child.setAttribute('aria-pressed','false')}
        b.dataset.selected='true';b.setAttribute('aria-pressed','true');
-       const ok=judge(i,j,n);if(ok)marks.add(j);else marks.delete(j);
-       feedback.textContent=ok?q.explain:'يەنە بىر قېتىم سىناپ بېقىڭ. '+q.hint;
-       feedback.className='feedback '+(ok?'good':'try');
-       updateFinish();
+       selected.set(j,n);feedback.textContent='';feedback.className='feedback';msg.textContent='';
+       finish.disabled=selected.size!==l.questions.length;
      };choices.append(b);
    });
    qbox.append(qtitle,choices,feedback);a.append(qbox);
  });
  finish.onclick=()=>{
-   if(state.done.includes(i)){if(i+1<lessons.length){marks.clear();state.active=i+1;save();render(true)}return}
-   if(marks.size!==l.questions.length)return;
-   state=norm({...state,active:i,done:[...state.done,i]});save();updateNav();updateFinish();
-   msg.textContent='ياخشى بولدى، بۇ دەرسنى تاماملىدىڭىز!';
+   if(!canOpen(i,state.done)||selected.size!==l.questions.length)return;
+   const correct=l.questions.reduce((n,q,j)=>n+Number(judge(i,j,selected.get(j))),0);
+   const score=Math.floor(100*correct/l.questions.length);
+   state.best[i]=Math.max(state.best[i]??0,score);
+   if(score<PASS){
+     msg.textContent=score+'/100 · تېخى '+PASS+' غا يەتمىدى. يىپ ئۇچىغا قاراپ قايتا سىناپ بېقىڭ.';
+     msg.className='feedback try';
+   }else{
+     if(!state.done.includes(i)){
+       state.done.push(i);
+       const navButton=by('nav').children[i];
+       updateNav();
+       if(navButton===document.activeElement)by('nav').children[i]?.focus();
+     }
+     msg.textContent=score+'/100 · دەرس تاماملاندى.'+(canOpen(i+1,state.done)?' كېيىنكى دەرس ئېچىلدى.':'');
+     msg.className='feedback good';
+   }
+   l.questions.forEach((q,j)=>{
+     const ok=judge(i,j,selected.get(j));
+     feedbacks[j].textContent=ok?q.explain:'يىپ ئۇچى: '+q.hint;
+     feedbacks[j].className='feedback '+(ok?'good':'try');
+     if(!ok){
+       selected.delete(j);
+       for(const child of groups[j].children){child.dataset.selected='false';child.setAttribute('aria-pressed','false')}
+     }
+   });
+   finish.disabled=selected.size!==l.questions.length;save();updateBest();updateNext();
  };
- a.append(finish,msg);updateFinish();if(focus)title.focus();
+ a.append(finish,next,msg);updateNext();if(focus)title.focus();
 }
-by('resume').onclick=()=>{const n=lessons.findIndex((_,i)=>!state.done.includes(i));if(n!==-1){marks.clear();state.active=n;save();render(true)}else{by('lesson').querySelector('h2')?.focus()}};
-by('make-transfer').onclick=()=>{const field=by('transfer');field.value='USTAZ1:'+state.done.join(',');field.focus();field.select();by('transfer-note').textContent='كودنى كۆچۈرۈپ يەنە بىر ئۈسكۈنىگە چاپلىسىڭىز بولىدۇ.'};
-by('read-transfer').onclick=()=>{const code=by('transfer').value.trim();if(!/^USTAZ1:(?:[0-7](?:,[0-7]){0,7})?$/.test(code)){by('transfer-note').textContent='بۇ يۆتكەش كودى توغرا ئەمەس.';return}const added=code.slice(7).split(',').filter(Boolean).map(Number);state=norm({...state,done:[...state.done,...added]});save();updateNav();render(false);by('transfer-note').textContent='تاماملانغان دەرسلەر بىرلەشتۈرۈلدى؛ بۇرۇنقى خاتىرىلەر ئۆچمىدى.'};
+by('resume').onclick=()=>{
+ const n=lessons.findIndex((_,i)=>!state.done.includes(i));
+ if(n!==-1&&canOpen(n,state.done)){state.active=n;save();render(true)}
+ else by('lesson').querySelector('h2')?.focus();
+};
 render(false);
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')by('home-link').hidden=false;
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
