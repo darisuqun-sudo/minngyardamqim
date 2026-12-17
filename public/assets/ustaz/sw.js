@@ -1,0 +1,10 @@
+'use strict';
+const name='ustaz-learning-v1';
+const scope=new URL(self.registration.scope);
+const targets=['./learn','./manifest.webmanifest','./icon-192.png','./icon-512.png'].map(x=>new URL(x,scope).href);
+self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(name);await cache.addAll(targets);await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('ustaz-learning-')&&k!==name)await caches.delete(k);await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{const req=e.request,url=new URL(req.url);if(req.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
+if(req.mode==='navigate')e.respondWith((async()=>{try{const r=await fetch(req);if(r.ok){const c=await caches.open(name);await c.put(targets[0],r.clone());return r}}catch{}return (await (await caches.open(name)).match(targets[0]))||Response.error()})());
+else if(targets.includes(url.href))e.respondWith((async()=>{const c=await caches.open(name);return (await c.match(req))||fetch(req)})());
+});

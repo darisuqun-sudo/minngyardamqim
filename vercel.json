@@ -7,8 +7,46 @@
       "destination": "/api?__route=$1"
     },
     {
+      "source": "/ustaz/learn",
+      "destination": "/assets/ustaz/index.html"
+    },
+    {
+      "source": "/ustaz/manifest.webmanifest",
+      "destination": "/assets/ustaz/manifest.webmanifest"
+    },
+    {
+      "source": "/ustaz/sw.js",
+      "destination": "/assets/ustaz/sw.js"
+    },
+    {
+      "source": "/ustaz/icon-192.png",
+      "destination": "/assets/ustaz/icon-192.png"
+    },
+    {
+      "source": "/ustaz/icon-512.png",
+      "destination": "/assets/ustaz/icon-512.png"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/ustaz",
+      "destination": "/ustaz/learn",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/ustaz/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ]
 }
