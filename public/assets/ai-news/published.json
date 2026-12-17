@@ -1,4 +1,15 @@
 {
   "version": 1,
-  "articles": []
+  "articles": [
+    {
+      "id": "news-20261217-google",
+      "title": "Google نەق مەيدان ئاۋازلىق سۆھبەت ئۈچۈن ئىككى Gemini مودېلىنى تونۇشتۇردى",
+      "summary": "Google 16-دېكابىر Gemini Live 1 ۋە Gemini Live Duplex 1 نى تونۇشتۇردى. شىركەتنىڭ ئېيتىشىچە، Duplex نۇسخىسى سۆزلەۋاتقاندىمۇ ئاڭلاپ، كامېرادىكى كۆرۈنۈشكە ئىنكاس قايتۇرالايدۇ. ئىككى مودېلنى Google AI Studio دا سىناشقا بولىدۇ. Duplex ئاساسلىقى ئىنگلىزچە سۆھبەتكە ماسلاشتۇرۇلغان.",
+      "why": "ئاۋازلىق AI ياردەمچىسى ياسىغۇچىلار ئۈچۈن، ئىشلەتكۈچى گەپنى ئۈزۈپ يېڭى سوئال سورىغاندا سۆھبەتنى قانداق داۋاملاشتۇرۇشنى سىنايدىغان يېڭى تاللاش بار.",
+      "href": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/",
+      "source": "google",
+      "sourceDate": "2026-12-16",
+      "publishedAt": "2026-12-17T04:31:02Z"
+    }
+  ]
 }
