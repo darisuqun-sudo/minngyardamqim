@@ -19,7 +19,21 @@ jobs:
       - name: Build and run signed pilot in a disposable Android 11 emulator
         shell: bash
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+          test -c /dev/kvm
+          export ANDROID_HOME="${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          tool="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [[ -z "$tool" ]]; then
+            curl --fail --silent --show-error --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11479570_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            echo "2e1a11866ce7146dee1456152ff64d6c8158b2c0  $RUNNER_TEMP/android-tools.zip" | sha1sum -c -
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/13.0"
+            tool="$ANDROID_HOME/cmdline-tools/13.0/bin/sdkmanager"
+          fi
+          export PATH="$(dirname "$tool"):$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          "$tool" --sdk_root="$ANDROID_HOME" --licenses < <(yes) >/dev/null
+          "$tool" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-30;default;x86_64"
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" ANDROID_SERIAL=emulator-5554 USTAZ_DISPOSABLE_EMULATOR=yes
