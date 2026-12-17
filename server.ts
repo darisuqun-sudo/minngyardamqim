@@ -2,6 +2,7 @@ import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { createSiteAdmin } from "./server/admin";
+import { createUstazTutor } from "./server/ustazTutor";
 import { createVisitorAccounts } from "./server/visitorAccounts";
 import { createSupabaseStore } from "./server/supabaseStore";
 import { latinOrPinyinToUyghurArabic } from "./src/utils/UyghurScriptConverter";
@@ -106,6 +107,21 @@ if (useSupabase) {
     }
   });
 }
+
+app.use("/api/ustaz/tutor", createUstazTutor(async ({ contents, systemInstruction }) => {
+  const ai = getGeminiClient();
+  if (!ai) return undefined;
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-flash-lite",
+    contents,
+    config: {
+      systemInstruction,
+      maxOutputTokens: 650,
+      abortSignal: AbortSignal.timeout(12_000),
+    },
+  });
+  return response.text;
+}));
 
 app.use(express.json({ limit: "30mb" }));
 

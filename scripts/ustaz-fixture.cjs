@@ -16,8 +16,8 @@ function boot(storage={},denied=false) {
  const ctx=vm.createContext({location:{protocol:'file:'},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
-  return {choices:all.filter(x=>x.attributes['aria-labelledby']).map(x=>x.children[1].children),
-   feedback:all.filter(x=>x.attributes['aria-labelledby']).map(x=>x.children[2]),finish:all.at(-2),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
+  return {choices:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[1].children),
+   feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.at(-2),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
  return {storage,nodes,ctx,parts};
 }
 const b=boot(),s=b.nodes;
