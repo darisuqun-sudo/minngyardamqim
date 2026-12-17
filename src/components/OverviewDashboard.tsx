@@ -76,31 +76,47 @@ type Shortcut = { id: NavTab; title: string; desc?: string; icon: LucideIcon };
 
 function WorkspaceIllustration() {
   return (
-    <svg aria-hidden="true" className="studio-illustration" viewBox="0 0 420 320" fill="none">
+    <svg aria-hidden="true" className="studio-illustration" viewBox="0 0 380 360" fill="none">
       <defs>
-        <pattern id="workspace-diagram-grid" width="20" height="20" patternUnits="userSpaceOnUse">
-          <path d="M 20 0 H 0 V 20" stroke="#caefdb" strokeOpacity=".11" />
-        </pattern>
-        <linearGradient id="workspace-diagram-face" x1="100" y1="95" x2="310" y2="276" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#28614f" /><stop offset="1" stopColor="#123b34" />
+        <radialGradient id="studio-art-glow">
+          <stop stopColor="#2b8bfa" stopOpacity=".55" />
+          <stop offset="1" stopColor="#2b8bfa" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="studio-art-glass" x1="94" y1="58" x2="292" y2="306" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#203b77" /><stop offset="1" stopColor="#0f2552" />
+        </linearGradient>
+        <linearGradient id="studio-art-orbit" x1="18" y1="290" x2="352" y2="76" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#79cbff" stopOpacity=".16" /><stop offset=".6" stopColor="#7abbff" /><stop offset="1" stopColor="#a18eff" stopOpacity=".25" />
         </linearGradient>
       </defs>
-      <rect x="22" y="20" width="376" height="280" fill="url(#workspace-diagram-grid)" />
-      <path d="M42 160H378M210 35V285" stroke="#92d5b7" strokeOpacity=".27" strokeDasharray="3 7"/>
-      <ellipse cx="210" cy="160" rx="158" ry="110" stroke="#82c3aa" strokeOpacity=".26" />
-      <ellipse cx="210" cy="160" rx="114" ry="76" stroke="#a4e5c6" strokeOpacity=".32" strokeDasharray="4 7" />
-      <path d="m90 198 120 57 120-57v19l-120 58-120-58v-19Z" stroke="#6ba995" strokeOpacity=".65" fill="#112e2a"/>
-      <path d="m90 198 120-57 120 57-120 57-120-57Z" fill="#153e36" stroke="#649886"/>
-      <path d="m81 160 129 61 129-61v13l-129 62-129-62v-13Z" fill="#19493e" stroke="#7abc9f"/>
-      <path d="m81 160 129-61 129 61-129 61-129-61Z" fill="url(#workspace-diagram-face)" stroke="#7abc9f"/>
-      <path d="m111 160 99-47 99 47-99 47-99-47Z" stroke="#8fd1b0" strokeOpacity=".55" />
-      <path d="m160 160 50-24 50 24-50 24-50-24Z" fill="#9be9bf" fillOpacity=".18" stroke="#c3f7d7" />
-      <circle cx="210" cy="160" r="9" fill="#cdf6d9" /><circle cx="210" cy="160" r="17" stroke="#bdeed0" strokeOpacity=".55"/>
-      <path d="M256 119l34-39h54M135 177l-27 50H63" stroke="#8dccaf" strokeOpacity=".78"/>
-      <circle cx="344" cy="80" r="4" fill="#c1f6d4"/><circle cx="63" cy="227" r="4" fill="#c1f6d4"/>
-      <rect x="308" y="55" width="51" height="10" rx="5" fill="#b7efd0" fillOpacity=".14"/>
-      <rect x="45" y="246" width="34" height="10" rx="5" fill="#b7efd0" fillOpacity=".14"/>
-      <path d="M22 40V20h20m336 0h20v20m0 240v20h-20m-336 0H22v-20" stroke="#aae2c2" strokeOpacity=".53"/>
+      <ellipse cx="190" cy="178" rx="186" ry="158" fill="url(#studio-art-glow)" />
+      <g stroke="url(#studio-art-orbit)">
+        <ellipse cx="190" cy="184" rx="171" ry="72" transform="rotate(-32 190 184)" />
+        <ellipse cx="190" cy="184" rx="160" ry="63" transform="rotate(28 190 184)" strokeDasharray="3 7" opacity=".7" />
+      </g>
+      <g transform="rotate(-9 188 177)">
+        <rect x="107" y="61" width="160" height="234" rx="27" fill="#101c44" stroke="#6a86bc" />
+        <rect x="115" y="62" width="151" height="225" rx="24" fill="url(#studio-art-glass)" stroke="#9bc9ff" />
+        <path d="M172 76h33" stroke="#91aed6" strokeWidth="3" strokeLinecap="round"/>
+        <rect x="132" y="100" width="117" height="80" rx="14" fill="#153460" stroke="#5997ec" />
+        <path d="M190 115c2 13 8 18 18 22-10 3-16 9-18 23-2-14-8-20-18-23 10-4 16-9 18-22Z" fill="#c5eaff" />
+        <path d="M216 111v14m-7-7h14m-55 30v10m-5-5h10" stroke="#8dbcff" strokeWidth="2" strokeLinecap="round" />
+        <rect x="132" y="193" width="117" height="32" rx="8" fill="#253e73"/>
+        <rect x="132" y="234" width="117" height="32" rx="8" fill="#263a6a"/>
+        <path d="m143 208 4 4 8-9m-12 46 4 4 8-9" stroke="#8fe8dc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M163 209h66m-66 41h45" stroke="#a7c2ec" strokeOpacity=".58" strokeWidth="4" strokeLinecap="round" />
+      </g>
+      <g transform="rotate(9 298 127)">
+        <rect x="255" y="99" width="84" height="56" rx="13" fill="#243570" stroke="#9d9cff" />
+        <path d="M276 118h42v16h-15l-9 7v-7h-18Z" stroke="#d1dbff" strokeWidth="2" strokeLinejoin="round"/>
+        <path d="M284 126h24" stroke="#acb6fb" strokeWidth="2" strokeDasharray="2 4" strokeLinecap="round" />
+      </g>
+      <g transform="rotate(-9 80 217)">
+        <rect x="45" y="191" width="70" height="52" rx="13" fill="#193d68" stroke="#73cef1" />
+        <path d="M68 223v-16h22v16zM68 212h22m-16-9v7m10-7v7" stroke="#b0edff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      </g>
+      <circle cx="324" cy="177" r="4" fill="#a7e6ff"/><circle cx="73" cy="111" r="3" fill="#a8a8fa"/>
+      <path d="M281 244v17m-8-8h16M57 154v10m-5-5h10" stroke="#c1daff" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -147,27 +163,58 @@ export function OverviewDashboard({
 
   return (
     <div id="overview-dashboard-container" className="studio-dashboard">
-      <section id="dashboard-hero-banner" className="studio-hero" aria-labelledby="studio-hero-title">
-        <div className="studio-hero-copy">
-          <p className="studio-eyebrow"><Sparkles size={16} aria-hidden="true" />{c.brand}</p>
-          <h1 id="studio-hero-title">{c.hero}</h1>
-          <p className="studio-hero-description">{c.desc}</p>
-          {enabled('assistant') && (
-            <form className="studio-prompt" onSubmit={handleQuickSubmit}>
-              <Sparkles size={19} className="studio-prompt-icon" aria-hidden="true" />
-              <input type="text" id="hero-quick-ai-input" aria-label={c.prompt} placeholder={c.prompt}
-                value={quickInput} onChange={e => setQuickInput(e.target.value)} />
-              <button type="submit" id="hero-quick-ai-submit-btn" disabled={!quickInput.trim()}>{c.ask}</button>
-            </form>
-          )}
-          {onOpenMorningBriefing && (
-            <button type="button" className="studio-briefing" onClick={onOpenMorningBriefing}>
-              <SunMedium size={17} aria-hidden="true" />{t.morningBriefing}
-            </button>
-          )}
-        </div>
-        <WorkspaceIllustration />
-      </section>
+      <div className="studio-lead">
+        <section id="dashboard-hero-banner" className="studio-hero" aria-labelledby="studio-hero-title">
+          <div className="studio-hero-copy">
+            <p className="studio-eyebrow"><Sparkles size={16} aria-hidden="true" />{c.brand}</p>
+            <h1 id="studio-hero-title">{c.hero}</h1>
+            <p className="studio-hero-description">{c.desc}</p>
+            {enabled('assistant') && (
+              <form className="studio-prompt" onSubmit={handleQuickSubmit}>
+                <Sparkles size={19} className="studio-prompt-icon" aria-hidden="true" />
+                <input type="text" id="hero-quick-ai-input" aria-label={c.prompt} placeholder={c.prompt}
+                  value={quickInput} onChange={e => setQuickInput(e.target.value)} />
+                <button type="submit" id="hero-quick-ai-submit-btn" disabled={!quickInput.trim()}>{c.ask}</button>
+              </form>
+            )}
+            {onOpenMorningBriefing && (
+              <button type="button" className="studio-briefing" onClick={onOpenMorningBriefing}>
+                <SunMedium size={17} aria-hidden="true" />{t.morningBriefing}
+              </button>
+            )}
+          </div>
+          <WorkspaceIllustration />
+        </section>
+        <section className="studio-brief-panel" aria-labelledby="studio-today">
+          <div className="studio-section-head"><h2 id="studio-today">{c.today}</h2></div>
+          <div className="studio-overview-grid">
+            <div id="metrics-overview-grid" className="studio-panel studio-stats">
+              <div className="studio-stat"><span>{c.pending}</span><strong>{tasks.filter(task => !task.completed).length}</strong></div>
+              <div className="studio-stat"><span>{c.notes}</span><strong>{notes.length}</strong></div>
+              <div className="studio-stat"><span>{c.roadmap}</span><strong dir="ltr">{percent}%</strong>
+                <progress value={percent} max={100} aria-label={c.roadmap} /></div>
+            </div>
+            <section className="studio-panel studio-list-panel" aria-labelledby="studio-tasks">
+              <header><h3 id="studio-tasks">{t.todayTasksTitle}</h3>
+                {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.manageAll}</button>}</header>
+              {recentTasks.length ? (
+                <ul>{recentTasks.map(task => <li key={task.id} className={task.completed ? 'studio-task-done' : ''}>
+                  <span className="studio-task-mark">{task.completed && <Check size={12} aria-hidden="true" />}</span>
+                  <span dir="auto">{task.title}</span>
+                </li>)}</ul>
+              ) : <p className="studio-empty">{c.emptyTasks}</p>}
+            </section>
+            <section className="studio-panel studio-list-panel" aria-labelledby="studio-notes">
+              <header><h3 id="studio-notes">{t.smartNotesTitle}</h3>
+                {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.openNotepad}</button>}</header>
+              {recentNotes.length ? <ul>{recentNotes.map(note => <li key={note.id}>
+                <NotebookPen size={17} className="studio-note-icon" aria-hidden="true" />
+                <span dir="auto">{note.title}</span>
+              </li>)}</ul> : <p className="studio-empty">{c.emptyNotes}</p>}
+            </section>
+          </div>
+        </section>
+      </div>
 
       <section aria-labelledby="studio-shortcuts">
         <div className="studio-section-head"><h2 id="studio-shortcuts">{c.shortcuts}</h2></div>
@@ -180,36 +227,6 @@ export function OverviewDashboard({
           ))}
         </div>
         {!featured.some(item => enabled(item.id)) && <p className="studio-empty">{c.noItems}</p>}
-      </section>
-
-      <section aria-labelledby="studio-today">
-        <div className="studio-section-head"><h2 id="studio-today">{c.today}</h2></div>
-        <div className="studio-overview-grid">
-          <div id="metrics-overview-grid" className="studio-panel studio-stats">
-            <div className="studio-stat"><span>{c.pending}</span><strong>{tasks.filter(task => !task.completed).length}</strong></div>
-            <div className="studio-stat"><span>{c.notes}</span><strong>{notes.length}</strong></div>
-            <div className="studio-stat"><span>{c.roadmap}</span><strong dir="ltr">{percent}%</strong>
-              <progress value={percent} max={100} aria-label={c.roadmap} /></div>
-          </div>
-          <section className="studio-panel studio-list-panel" aria-labelledby="studio-tasks">
-            <header><h3 id="studio-tasks">{t.todayTasksTitle}</h3>
-              {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.manageAll}</button>}</header>
-            {recentTasks.length ? (
-              <ul>{recentTasks.map(task => <li key={task.id} className={task.completed ? 'studio-task-done' : ''}>
-                <span className="studio-task-mark">{task.completed && <Check size={12} aria-hidden="true" />}</span>
-                <span dir="auto">{task.title}</span>
-              </li>)}</ul>
-            ) : <p className="studio-empty">{c.emptyTasks}</p>}
-          </section>
-          <section className="studio-panel studio-list-panel" aria-labelledby="studio-notes">
-            <header><h3 id="studio-notes">{t.smartNotesTitle}</h3>
-              {enabled('productivity') && <button type="button" onClick={() => setActiveTab('productivity')}>{t.openNotepad}</button>}</header>
-            {recentNotes.length ? <ul>{recentNotes.map(note => <li key={note.id}>
-              <NotebookPen size={17} className="studio-note-icon" aria-hidden="true" />
-              <span dir="auto">{note.title}</span>
-            </li>)}</ul> : <p className="studio-empty">{c.emptyNotes}</p>}
-          </section>
-        </div>
       </section>
 
       <section aria-labelledby="studio-tools">
