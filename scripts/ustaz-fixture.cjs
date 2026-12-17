@@ -29,6 +29,10 @@ for(let i=0;i<8;i++){
  assert.ok(chapter.children[1].children.length>=4);
  assert.equal(chapter.children.at(-1).tag,'details');
  assert.notEqual(chapter.children.at(-1).open,true);
+ const [,,,takeaway,recall,recallAnswer]=vm.runInContext('chapters['+i+']',b.ctx);
+ assert.equal(chapter.children[2].textContent,'ئەستە تۇتۇڭ: '+takeaway);
+ assert.equal(chapter.children[4].textContent,recall);
+ assert.equal(chapter.children[5].children[1].textContent,recallAnswer);
  const help=b.parts().form.children.filter(el=>el.tag==='details');
  assert.equal(help.length,3);
  assert.equal(help.at(-1).children[1].tag,[3,4].includes(i)?'pre':'p');
