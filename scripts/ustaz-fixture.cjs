@@ -25,7 +25,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot(),s=b.nodes;
-assert.equal(s.nav.children.length,8);
+assert.equal(s.nav.children.length,16);
 assert.equal(s.nav.children[1].disabled,true);
 s.nav.children[1].onclick();
 assert.equal(s.nav.children[0].attributes['aria-current'],'step');
@@ -51,7 +51,7 @@ assert.equal(s.progress.value,1);
 assert.equal(first.next.hidden,false);
 assert.equal(boot(b.storage).nodes.nav.children[1].disabled,false);
 first.next.onclick();assert.equal(s.nav.children[1].attributes['aria-current'],'step');
-for(let i=1;i<8;i++){
+for(let i=1;i<16;i++){
  const chapter=s.lesson.children.find(el=>el.children[0]?.textContent==='قەدەممۇ قەدەم ئۆگىنىڭ');
  assert.ok(chapter&&chapter.children[1].children.length>=4,'expanded chapter '+(i+1));
  const [,,,takeaway,recall,recallAnswer]=vm.runInContext('chapters['+i+']',b.ctx);
@@ -63,10 +63,10 @@ for(let i=1;i<8;i++){
  const answer=vm.runInContext('lessons['+i+'].questions.map(q=>q.answer)',b.ctx);
  result.choices.forEach((c,j)=>c[answer[j]].onclick());
  assert.equal(result.finish.disabled,false);result.finish.onclick();
- assert.equal(result.next.hidden,i===7);
- if(i<7)result.next.onclick();
+ assert.equal(result.next.hidden,i===15);
+ if(i<15)result.next.onclick();
 }
-assert.equal(s.progress.value,8);
+assert.equal(s.progress.value,16);
 const prior=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:6,done:[0,1,6],drafts:{0:'kept'}})});
 assert.equal(prior.nodes.nav.children[2].attributes['aria-current'],'step');
 assert.equal(prior.nodes.nav.children[6].disabled,true);
@@ -84,4 +84,4 @@ for(const tail of ['learn','manifest.webmanifest','sw.js','icon-192.png','icon-5
  assert.ok(rules.indexOf(r)<rules.findIndex(x=>x.source==='/(.*)'));
 }
 assert.doesNotMatch(fs.readFileSync('ustaz-android/AndroidManifest.xml','utf8'),/uses-permission/);
-console.log('PASS: eight lessons, 98-point gate, failure and retry, persisted score and draft, legacy progress, Android permissions and PWA route assets.');
+console.log('PASS: sixteen lessons, 98-point gate, failure and retry, persisted score and draft, legacy progress, Android permissions and PWA route assets.');
