@@ -16,20 +16,22 @@ run shell cmd connectivity airplane-mode enable
 run shell svc wifi disable
 run shell svc data disable
 test "$(run shell settings get global airplane_mode_on | tr -d '\r')" = 1
-run install --no-incremental -r "$apk"
-run install --no-incremental -r "$smoke"
-run shell pm clear "$pkg" | grep -q Success
-run shell input keyevent 82
-run shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/.MainActivity" | grep 'Status: ok'
 smoke_result(){
   local result
-  result=$(run shell am instrument -w "$@")
+  result=$(run shell am instrument -w -r "$@")
   printf '%s\n' "$result"
   grep -q 'PASS:' <<<"$result"
   ! grep -q 'FAIL:' <<<"$result"
   grep -q 'INSTRUMENTATION_CODE: -1' <<<"$result"
 }
-smoke_result "$runner"
+if [[ "${USTAZ_VERIFY_EXISTING:-no}" != yes ]]; then
+  run install --no-incremental -r "$apk"
+  run install --no-incremental -r "$smoke"
+  run shell pm clear "$pkg" | grep -q Success
+  run shell input keyevent 82
+  run shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$pkg/.MainActivity" | grep 'Status: ok'
+  smoke_result "$runner"
+fi
 run shell am force-stop "$pkg"
 smoke_result -e mode verify-restart "$runner"
 test "$(run shell settings get global airplane_mode_on | tr -d '\r')" = 1

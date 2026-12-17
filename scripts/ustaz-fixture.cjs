@@ -4,7 +4,7 @@ const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 assert.match(html, /id="home-link" href="\/#\/home" hidden/);
 assert.match(html,/<html lang="ug" dir="rtl">/);
 assert.doesNotMatch(html.split('<script>')[0],/\b(?:src|href)=["']https?:/);
-function boot(storage={},denied=false,location={protocol:'file:'}) {
+function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress=null) {
  class El {
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attributes={};this.textContent='';}
   append(...c){this.children.push(...c);}
@@ -16,7 +16,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
  }
  const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
- const ctx=vm.createContext({location,navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
+ const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
  if(location.hostname==='appassets.androidplatform.net') vm.runInContext('Object.hasOwn=undefined',ctx);
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
@@ -155,6 +155,17 @@ assert.match(eout.children[0].textContent,/p95: 320 ms/);
 assert.match(eout.children[1].textContent,/سىناق چېكىدىن ئۆتتى/);
 const input=panel.children.find(e=>e.id==='deployment-times');input.value=input.value.replace('320','950');
 engControls.children[1].onclick();assert.match(eout.children[1].textContent,/توختىتىڭ/);
+const androidHost={protocol:'https:',hostname:'appassets.androidplatform.net'};
+let deviceRecord=null;
+const device={read:()=>deviceRecord,write:value=>{deviceRecord=value;return true;}};
+const oldRecord={'ai-ustaz-pilot-v1':JSON.stringify({active:1,done:[0],drafts:{1:'kept on upgrade'}})};
+const migrated=boot(oldRecord,false,androidHost,device);
+assert.equal(migrated.parts().form.children[1].value,'kept on upgrade');
+migrated.parts().form.children[1].value='saved on device';
+migrated.parts().form.children[1].oninput();
+assert.equal(boot({},true,androidHost,device).parts().form.children[1].value,'saved on device');
+assert.match(oldRecord['ai-ustaz-pilot-v1'],/kept on upgrade/);
+assert.match(deviceRecord,/saved on device/);
 const manifest=JSON.parse(fs.readFileSync('public/assets/ustaz/manifest.webmanifest','utf8'));
 assert.equal(manifest.start_url,'./learn');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
 const rules=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;

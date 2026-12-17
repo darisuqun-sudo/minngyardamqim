@@ -1,10 +1,12 @@
 package com.minngyardamqim.ustaz.pilot;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -19,6 +21,18 @@ import java.io.ByteArrayOutputStream;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/ustaz/learn";
+    // The WebView loads only the bundled lesson file and cannot load network content.
+    // Persist just the fixed course-state record before reporting success to JavaScript.
+    private static final class ProgressStore {
+        private static final String KEY = "course_state";
+        private final SharedPreferences prefs;
+        ProgressStore(SharedPreferences prefs) { this.prefs = prefs; }
+        @JavascriptInterface public String read() { return prefs.getString(KEY, null); }
+        @JavascriptInterface public boolean write(String value) {
+            return value != null && value.length() <= 600000
+                && prefs.edit().putString(KEY, value).commit();
+        }
+    }
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         FrameLayout frame = new FrameLayout(this);
@@ -40,7 +54,12 @@ public final class MainActivity extends Activity {
         settings.setBlockNetworkLoads(true);
         settings.setSupportZoom(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.addJavascriptInterface(new ProgressStore(getSharedPreferences("ustaz_progress", MODE_PRIVATE)), "UstazOfflineProgress");
         web.setWebViewClient(new WebViewClient() {
+            @SuppressWarnings("deprecation")
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !START.equals(url);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 return !START.equals(req.getUrl().toString());
             }

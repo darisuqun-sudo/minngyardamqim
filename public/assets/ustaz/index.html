@@ -2382,12 +2382,20 @@ const norm=x=>{
  return {active,done,drafts,best,project};
 };
 const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
-function load(){try{return norm(JSON.parse(localStorage.getItem(key)))}catch{return norm(null)}}
+const nativeProgress=location.hostname==='appassets.androidplatform.net' && typeof window!=='undefined' && window.UstazOfflineProgress;
+function load(){try{
+ const saved=nativeProgress?nativeProgress.read():null;
+ return norm(JSON.parse(saved===null?localStorage.getItem(key):saved))
+}catch{return norm(null)}}
 let state=load();
 const by=id=>document.getElementById(id);
 // Keep the packaged lessons compatible with older Android WebViews.
 const clearChildren=element=>{element.textContent=''};
-function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
+function save(){try{
+ const data=JSON.stringify(state);
+ if(nativeProgress){if(!nativeProgress.write(data))throw Error('Native storage write failed')}
+ else localStorage.setItem(key,data)
+}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.'}}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
 function updateNav(){
  let nav=by('nav');clearChildren(nav);
