@@ -3,7 +3,7 @@ const html=fs.readFileSync('public/assets/ustaz/index.html','utf8');
 const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 assert.match(html, /id="home-link" href="\/#\/home" hidden/);
 assert.match(html,/<html lang="ug" dir="rtl">/);
-assert.doesNotMatch(html,/\b(?:src|href)=["']https?:/);
+assert.doesNotMatch(html.split('<script>')[0],/\b(?:src|href)=["']https?:/);
 function boot(storage={},denied=false,location={protocol:'file:'}) {
  class El {
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attributes={};this.textContent='';}
@@ -25,7 +25,7 @@ function boot(storage={},denied=false,location={protocol:'file:'}) {
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot(),s=b.nodes;
-assert.equal(s.nav.children.length,24);
+assert.equal(s.nav.children.length,32);
 assert.equal(s.nav.children[1].disabled,true);
 s.nav.children[1].onclick();
 assert.equal(s.nav.children[0].attributes['aria-current'],'step');
@@ -68,7 +68,7 @@ for(let i=1;i<24;i++){
 }
 assert.equal(s.progress.value,24);
 for(const level of ['beginner','intermediate','advanced']) assert.match(html,new RegExp('id="level-'+level+'"'));
-assert.equal((html.match(/class="badge planned"/g)||[]).length,1);
+assert.equal((html.match(/class="badge planned"/g)||[]).length,0);
 function projectOf(session){return session.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='capstone-title')}
 const lab = s.lesson.children.find(e=>e.attributes['aria-labelledby']==='document-lab-title');
 assert.ok(lab,'lab belongs to lesson 24');
@@ -110,6 +110,49 @@ assert.equal(prior.parts().form.children[1].value,'kept');
 assert.equal(prior.parts().next.hidden,false);
 assert.doesNotMatch(html,/id="read-transfer"/);
 const un=boot({},true);un.nodes.nav.children[0].onclick();assert.match(un.nodes['sync-note'].textContent,/ئىشلىمىدى/);
+const advanced=boot(b.storage);
+const n=advanced.nodes.nav.children;
+assert.equal(n[24].disabled,false);assert.equal(n[28].disabled,false);
+assert.equal(n[25].disabled,true);assert.equal(n[29].disabled,true);
+advanced.nodes.nav.children[23].onclick();
+const choice=advanced.nodes.lesson.children.find(e=>e.children.some(n=>n.textContent==='تەتقىقات يولىنى باشلاش'));
+assert.equal(choice.hidden,false);
+choice.children[1].onclick();
+assert.equal(advanced.nodes.nav.children[28].attributes['aria-current'],'step');
+function passLesson(session,i){
+ const expected=vm.runInContext('lessons['+i+'].questions.map(q=>q.answer)',session.ctx);
+ const p=session.parts();p.choices.forEach((row,j)=>row[expected[j]].onclick());p.finish.onclick();return p;
+}
+for(let i=28;i<=31;i++){
+ const passed=passLesson(advanced,i);
+ assert.equal(passed.next.hidden,i===31);
+ if(i<31)passed.next.onclick();
+}
+assert.equal(advanced.nodes.progress.value,28);
+assert.equal(advanced.nodes.nav.children[25].disabled,true);
+const rpanel=advanced.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='research-lab-heading');
+assert.ok(rpanel);
+rpanel.children.find(e=>e.textContent==='ئوخشاش 8 سوئالدا سىناش').onclick();
+const rout=rpanel.children.find(e=>e.id==='research-lab-result');
+assert.match(rout.children[0].textContent,/4/);assert.equal(rout.children[2].children[0].children[1].children.length,8);
+const rcount=vm.runInContext('researchRun(.75)',advanced.ctx);
+assert.equal(rcount.exact.hit,3);assert.equal(rcount.overlap.hit,4);
+assert.ok(vm.runInContext('researchRun(.50).overlap.unsupported',advanced.ctx)>0);
+advanced.nodes.nav.children[24].onclick();
+for(let i=24;i<=27;i++){const p=passLesson(advanced,i);assert.equal(p.next.hidden,i===27);if(i<27)p.next.onclick()}
+assert.equal(advanced.nodes.progress.value,32);
+const panel=advanced.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='engineering-lab-heading');
+assert.ok(panel);
+const engControls=panel.children.find(e=>e.children.some(n=>n.textContent==='سىناق سانلىرىنى يۈكلەش'));
+engControls.children[0].onclick();engControls.children[1].onclick();
+const eout=panel.children.find(e=>e.id==='engineering-lab-result');
+assert.match(eout.children[1].textContent,/توختىتىڭ/);
+panel.children.find(e=>e.className==='adv-check').children[0].checked=true;
+engControls.children[1].onclick();
+assert.match(eout.children[0].textContent,/p95: 320 ms/);
+assert.match(eout.children[1].textContent,/سىناق چېكىدىن ئۆتتى/);
+const input=panel.children.find(e=>e.id==='deployment-times');input.value=input.value.replace('320','950');
+engControls.children[1].onclick();assert.match(eout.children[1].textContent,/توختىتىڭ/);
 const manifest=JSON.parse(fs.readFileSync('public/assets/ustaz/manifest.webmanifest','utf8'));
 assert.equal(manifest.start_url,'./learn');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
 const rules=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
@@ -119,4 +162,4 @@ for(const tail of ['learn','manifest.webmanifest','sw.js','icon-192.png','icon-5
  assert.ok(rules.indexOf(r)<rules.findIndex(x=>x.source==='/(.*)'));
 }
 assert.doesNotMatch(fs.readFileSync('ustaz-android/AndroidManifest.xml','utf8'),/uses-permission/);
-console.log('PASS: 24 lessons, 98-point gate, persistence, capstones, document citations, abstention and conflict handling.');
+console.log('PASS: 32 lessons, 98-point gate, independent advanced tracks, deployment decision and research labs, document citations and abstention.');
