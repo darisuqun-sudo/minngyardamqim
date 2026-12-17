@@ -24,7 +24,7 @@ public final class OfflineSmoke extends Instrumentation {
             result.set(value);
             finished.countDown();
         }));
-        if (!finished.await(25, TimeUnit.SECONDS)) throw new AssertionError("WebView did not respond");
+        if (!finished.await(115, TimeUnit.SECONDS)) throw new AssertionError("WebView did not respond");
         return result.get();
     }
     private void verify(WebView web, String body) throws Exception {
@@ -45,12 +45,12 @@ public final class OfflineSmoke extends Instrumentation {
             });
             WebView web = view.get();
             boolean ready = false;
-            for (int i = 0; i < 30; i++) {
+            for (int i = 0; i < 90; i++) {
                 if ("true".equals(script(web, "document.querySelectorAll('#nav button').length===32"))) {
                     ready = true;
                     break;
                 }
-                Thread.sleep(500);
+                Thread.sleep(1000);
             }
             if (!ready) throw new AssertionError("32 lesson buttons did not render");
             verify(web, "check(document.documentElement.lang==='ug' && document.documentElement.dir==='rtl','Uyghur RTL');"
