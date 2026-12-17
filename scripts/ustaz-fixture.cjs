@@ -1,9 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/assets/ustaz/index.html','utf8');
 const source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+assert.match(html, /id="home-link" href="\/#\/home" hidden/);
 assert.match(html,/<html lang="ug" dir="rtl">/);
 assert.doesNotMatch(html,/\b(?:src|href)=["']https?:/);
-function boot(storage={},denied=false) {
+function boot(storage={},denied=false,location={protocol:'file:'}) {
  class El {
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attributes={};this.textContent='';}
   append(...c){this.children.push(...c);}
@@ -12,14 +13,17 @@ function boot(storage={},denied=false) {
   focus(){this.focused=true;}
   select(){}
  }
- const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','transfer','make-transfer','read-transfer','transfer-note'].map(id=>[id,new El(id)]));
- const ctx=vm.createContext({location:{protocol:'file:'},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
+ const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','transfer','make-transfer','read-transfer','transfer-note','home-link'].map(id=>[id,new El(id)]));
+ nodes['home-link'].hidden=true;
+ const ctx=vm.createContext({location,navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
   return {choices:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[1].children),
    feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.at(-2),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
  return {storage,nodes,ctx,parts};
 }
+assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
+assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot(),s=b.nodes;
 assert.equal(s.nav.children.length,8);
 for(let i=0;i<8;i++){
