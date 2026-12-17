@@ -1,0 +1,47 @@
+name: Android 11 offline smoke
+on:
+  push:
+    branches: [test/ustaz-android-051-offline]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - name: Checkout exact public test branch
+        shell: bash
+        run: |
+          git init .
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD^)" = "afc03f04e32a7e8829b5184ee0196a49b258f879"
+      - name: Build and run signed pilot in a disposable Android 11 emulator
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" ANDROID_SERIAL=emulator-5554 USTAZ_DISPOSABLE_EMULATOR=yes
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n ustaz -k "system-images;android-30;default;x86_64"
+          emulator -avd ustaz -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
+          trap 'if [[ $? != 0 ]]; then tail -80 "$RUNNER_TEMP/emulator.log"; fi; adb emu kill || kill "$emu" || true' EXIT
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          export ECJ_JAR="$RUNNER_TEMP/ecj.jar"
+          curl --fail --silent --show-error --retry 3 https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-3.39.0.jar -o "$ECJ_JAR"
+          export USTAZ_TEST_KEYSTORE="$RUNNER_TEMP/test.p12"
+          export USTAZ_TEST_KEY_PASSWORD="$(openssl rand -hex 16)"
+          keytool -genkeypair -alias ustaz-test -keystore "$USTAZ_TEST_KEYSTORE" -storetype PKCS12 -storepass:env USTAZ_TEST_KEY_PASSWORD -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Disposable Android CI"
+          bash ustaz-android/build-apk.sh "$RUNNER_TEMP/app.apk"
+          bash ustaz-android/test/build-smoke-apk.sh "$RUNNER_TEMP/smoke.apk"
+          timeout 300 adb wait-for-device
+          for n in $(seq 1 120); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            kill -0 "$emu"
+            sleep 3
+          done
+          adb shell getprop ro.build.version.release
+          bash ustaz-android/test/run-offline-smoke.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/smoke.apk"
