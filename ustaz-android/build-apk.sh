@@ -12,7 +12,7 @@ out=${1:?Specify an APK output path}
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp"/{res/drawable,assets,flat,classes,dex}
-cp "$assets"/{index.html,manifest.webmanifest,icon-192.png,icon-512.png} "$tmp/assets/"
+cp "$assets"/{index.html,progress-transfer.js,manifest.webmanifest,icon-192.png,icon-512.png} "$tmp/assets/"
 cp "$assets/icon-192.png" "$tmp/res/drawable/ustaz_icon.png"
 "$BUILD_TOOLS/aapt2" compile --dir "$tmp/res" -o "$tmp/flat"
 "$BUILD_TOOLS/aapt2" link --manifest "$here/AndroidManifest.xml" -I "$ANDROID_JAR" -A "$tmp/assets" -o "$tmp/unsigned.apk" "$tmp"/flat/*.flat

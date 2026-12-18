@@ -19,6 +19,7 @@ const panels = [
   { id: 'catalog', title: 'دەرس ۋە مەنبەلەر', Icon: BookOpen },
 ] as const;
 type Panel = typeof panels[number]['id'];
+type Editorial = { revision: number; enabled: boolean; approved: boolean; draft: NewsDraft | null; lastPublished: string | null };
 type Library = ReturnType<typeof readPublishedResources>;
 const emptyDraft: NewsDraft = { id: '', title: '', summary: '', why: '', source: 'openai', href: '', sourceDate: '' };
 const emptyNotice = { error: false, text: '' };
@@ -56,6 +57,8 @@ export function SupabaseAdminView() {
   const [catalogError, setCatalogError] = useState(false);
   const [newsError, setNewsError] = useState(false);
   const [preview, setPreview] = useState<NewsDraft>();
+  const [editorial, setEditorial] = useState<Editorial>();
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const signedIn = Boolean(overview);
   const storedDraft = overview?.config.editorialDraft;
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
@@ -66,7 +69,7 @@ export function SupabaseAdminView() {
   }
   function forgetSession() {
     setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft });
-    setPreview(undefined); setPassword(''); setPanel('overview');
+    setEditorial(undefined); setConfirmPublish(false); setPreview(undefined); setPassword(''); setPanel('overview');
   }
   function fail(error: unknown, action: 'login' | 'other') {
     const code = error instanceof AdminError ? error.status : 0;
@@ -74,6 +77,7 @@ export function SupabaseAdminView() {
     setNotice({ error: true, text:
       code === 429 ? 'كىرىش سىنىقى بەك كۆپ بولدى. بىر ئازدىن كېيىن قايتا سىناڭ.'
       : code === 401 ? (action === 'login' ? 'پارول ماس كەلمىدى.' : 'كىرىش ۋاقتى توشتى. قايتا كىرىڭ.')
+      : code === 409 ? 'لايىھە ئۆزگەردى ياكى ئارخىپتا تەكرار بار. بەتنى يېڭىلاپ قايتا تەكشۈرۈڭ.'
       : code === 400 ? 'مەزمۇننى تەكشۈرۈڭ: كەم ياكى تەكرار مەلۇمات بار.'
       : 'مەشغۇلات تاماملانمىدى. مۇلازىمەتنى تەكشۈرۈپ قايتا سىناڭ.' });
   }
@@ -99,6 +103,7 @@ export function SupabaseAdminView() {
     const timer = window.setTimeout(() => req.abort(), 10000);
     let active = true;
     void Promise.allSettled([
+      adminRequest<Editorial>('editorial').then(value => { if (active) setEditorial(value); }),
       fetchManifest(AI_NEWS_MANIFEST, req.signal).then(readPublishedNews)
         .then(value => { if (active) setArchive(value); }).catch(() => { if (active) setNewsError(true); }),
       fetchManifest(EDITORIAL_RESOURCE_MANIFEST, req.signal).then(readPublishedResources)
@@ -126,8 +131,37 @@ export function SupabaseAdminView() {
       const config = await adminRequest<SiteConfig>('config', 'PUT', { ...current.config, ...patch });
       setOverview({ ...current, config });
       setSettings(previous => previous ? { ...previous, editorialDraft: config.editorialDraft, ...('announcement' in patch ? { announcement: config.announcement, modules: config.modules } : {}) } : config);
-      if ('editorialDraft' in patch) setDraft(config.editorialDraft ?? { ...emptyDraft });
+      if ('editorialDraft' in patch) {
+        setDraft(config.editorialDraft ?? { ...emptyDraft });
+        setEditorial(await adminRequest<Editorial>('editorial'));
+        setConfirmPublish(false);
+      }
       setNotice({ error: false, text: message });
+    });
+  }
+  async function editorialAction(action: 'approve' | 'publish') {
+    if (!editorial?.enabled || !storedDraft || draftChanged || JSON.stringify(editorial.draft) !== JSON.stringify(storedDraft)) return;
+    if (action === 'publish' && (!editorial.approved || !confirmPublish)) return;
+    await run(async () => {
+      setConfirmPublish(false);
+      const result = await adminRequest<Editorial>('editorial/' + action, 'POST',
+        { revision: editorial.revision, ...(action === 'publish' ? { destination: 'website' } : {}) });
+      setEditorial(result);
+      if (action === 'publish') {
+        setDraft({ ...emptyDraft }); setPreview(undefined);
+        setOverview(previous => previous ? { ...previous, config: { ...previous.config, editorialDraft: undefined } } : previous);
+        setSettings(previous => previous ? { ...previous, editorialDraft: undefined } : previous);
+        const response = await fetch(AI_NEWS_MANIFEST, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(10000) });
+        const fresh = response.ok ? readPublishedNews(await response.json()) : [];
+        if (!fresh.some(item => item.id === result.lastPublished && item.href.replace(/\/+$/, '') === storedDraft.href.replace(/\/+$/, ''))) {
+          setNotice({ error: true, text: 'ئېلان قىلىش قوبۇل قىلىندى، ئەمما تور ئارخىپىدا تېخى دەلىللەنمىدى. بەتنى يېڭىلاپ تەكشۈرۈڭ.' });
+          return;
+        }
+        setArchive(fresh);
+      }
+      setNotice({ error: false, text: action === 'approve'
+        ? 'مۇشۇ نۇسخا تەستىقلاندى. تېخى ئېلان قىلىنمىدى.'
+        : 'خەۋەر تور بېكەتكە ئېلان قىلىندى.' });
     });
   }
   function checkDraft(): NewsDraft | undefined {
@@ -155,7 +189,7 @@ export function SupabaseAdminView() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function updateDraft<K extends keyof NewsDraft>(key: K, value: NewsDraft[K]) {
-    setDraft(previous => ({ ...previous, [key]: value })); setPreview(undefined);
+    setDraft(previous => ({ ...previous, [key]: value })); setPreview(undefined); setConfirmPublish(false);
   }
   const note = notice.text && <p className={'admin-notice' + (notice.error ? ' admin-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>;
 
@@ -230,7 +264,7 @@ export function SupabaseAdminView() {
           <label>قىسقىچە مەزمۇن<textarea required rows={4} maxLength={maxFields.summary} value={draft.summary} onChange={e => updateDraft('summary', e.target.value)} /></label>
           <label>نېمىشقا مۇھىم؟<textarea required rows={3} maxLength={maxFields.why} value={draft.why} onChange={e => updateDraft('why', e.target.value)} /></label>
           <div className="admin-actions">
-            <button type="submit" className="admin-primary" disabled={busy || !archive || !draftChanged}>لايىھىنى ساقلاش</button>
+            <button type="submit" className="admin-primary" disabled={busy || !archive || !draftChanged || editorial?.enabled === false}>لايىھىنى ساقلاش</button>
             <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
           </div>
         </form>
@@ -238,6 +272,25 @@ export function SupabaseAdminView() {
           <p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى مەنبە</a> · <bdi>{preview.sourceDate}</bdi></p>
           <button type="button" className="admin-secondary" onClick={downloadDraft}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
         </article>}
+        {storedDraft && editorial?.enabled && JSON.stringify(editorial.draft) === JSON.stringify(storedDraft) && <section className="admin-preview">
+          <h3>تورغا چىقىرىش تەستىقى</h3>
+          <p><strong>{storedDraft.title}</strong> · {editorial.approved ? 'تەستىقلانغان' : 'تەستىق كۈتۈۋاتىدۇ'}</p>
+          <p>{draftChanged ? 'ئالدى بىلەن ئۆزگەرتىشلەرنى ساقلاڭ؛ ئۆزگەرتىلگەن لايىھە قايتا تەستىقلىنىشى كېرەك.' : 'بۇ تەستىق پەقەت ساقلانغان نۇسخىغا ماس كېلىدۇ. تېلېگرامغا يوللانمايدۇ.'}</p>
+          <div className="admin-actions">
+            {!editorial.approved && <button type="button" className="admin-secondary" disabled={busy || draftChanged || !preview}
+              onClick={() => void editorialAction('approve')}>ساقلانغان نۇسخىنى تەستىقلاش</button>}
+            {editorial.approved && !confirmPublish && <button type="button" className="admin-primary" disabled={busy || draftChanged || !preview}
+              onClick={() => setConfirmPublish(true)}>تورغا ئېلان قىلىش</button>}
+          </div>
+          {confirmPublish && <div role="group" aria-label="ئېلان قىلىشنى جەزملەش">
+            <p>«{storedDraft.title}» خەۋىرى پەقەت بۇ تور بېكەتنىڭ ئاممىۋى ئارخىپىغا قوشۇلىدۇ. جەزملەمسىز؟</p>
+            <div className="admin-actions">
+              <button type="button" className="admin-primary" disabled={busy || draftChanged} onClick={() => void editorialAction('publish')}>جەزملەش ۋە ئېلان قىلىش</button>
+              <button type="button" className="admin-secondary" disabled={busy} onClick={() => setConfirmPublish(false)}>ۋاز كېچىش</button>
+            </div>
+          </div>}
+        </section>}
+        {editorial?.enabled === false && <p role="status">سىناق تور بېتىدە تەستىقلاش ۋە ئېلان قىلىش توختىتىلغان.</p>}
         <details><summary>ئېلان قىلىنغان خەۋەرلەر ({archive?.length ?? '—'})</summary>
           <ul>{archive?.map(item => <li key={item.id}><a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul>
         </details>

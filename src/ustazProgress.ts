@@ -1,6 +1,9 @@
 export const courseProgressKey = 'ai-ustaz-pilot-v1';
 export const courseLessonCount = 32;
 export const coursePassingScore = 98;
+export const spacedReviewDays = [1, 3, 7] as const;
+const dayMs = 86400000;
+type ScheduledReview = { lesson: number, dueAt: number, step: number };
 const index = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < courseLessonCount;
 
 export function canOpenCourseLesson(lesson: number, done: Set<number>): boolean {
@@ -11,10 +14,10 @@ export function canOpenCourseLesson(lesson: number, done: Set<number>): boolean 
   return true;
 }
 
-export function readCourseProgress(raw: unknown) {
+export function readCourseProgress(raw: unknown, now = Date.now()) {
   if (!raw || typeof raw !== 'object') return undefined;
-  const { active, done, best, review } = raw as {
-    active?: unknown, done?: unknown, best?: Record<number, unknown>, review?: unknown,
+  const { active, done, best, review, spacing } = raw as {
+    active?: unknown, done?: unknown, best?: Record<number, unknown>, review?: unknown, spacing?: unknown,
   };
   const candidates = new Set(Array.isArray(done) ? done.filter(index) : []);
   const passed = new Set<number>();
@@ -29,8 +32,23 @@ export function readCourseProgress(raw: unknown) {
   const needsReview = Array.isArray(review)
     ? review.find(i => index(i) && canOpenCourseLesson(i, passed))
     : undefined;
+  const scheduledReviews: ScheduledReview[] = [];
+  if (spacing && typeof spacing === 'object' && !Array.isArray(spacing)) {
+    for (let lesson = 0; lesson < courseLessonCount; lesson++) {
+      const record = (spacing as Record<number, { startedAt?: number, dueAt?: number, step?: number } | null>)[lesson];
+      if (!canOpenCourseLesson(lesson, passed) || !record) continue;
+      const { startedAt, dueAt, step } = record;
+      if (typeof startedAt !== 'number' || !Number.isSafeInteger(startedAt) || startedAt < 1 ||
+          typeof dueAt !== 'number' || !Number.isSafeInteger(dueAt) || dueAt < startedAt + dayMs || dueAt > 4102444800000 ||
+          typeof step !== 'number' || !Number.isInteger(step) || step < 0 || step >= spacedReviewDays.length) continue;
+      scheduledReviews.push({ lesson, dueAt, step });
+    }
+  }
+  scheduledReviews.sort((left,right) => left.dueAt-right.dueAt || left.lesson-right.lesson);
+  const dueCount = scheduledReviews.filter(item => item.dueAt <= now).length;
+  const nextReview = scheduledReviews[0];
   const score = best && typeof best === 'object' ? best[current] : undefined;
-  return { current, resume, needsReview, completed: passed.size,
+  return { current, resume, needsReview, completed: passed.size, dueCount, nextReview,
     score: typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= 100 ? score : undefined };
 }
 

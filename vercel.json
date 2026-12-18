@@ -1,8 +1,12 @@
 {
-  "buildCommand": "npm run build:vercel && npm run lint && npm run test:release",
+  "buildCommand": "npm run build:vercel && npm run lint && npm run test:release && node scripts/vercel-news-route.mjs",
   "outputDirectory": "dist",
   "trailingSlash": false,
   "rewrites": [
+    {
+      "source": "/assets/ai-news/published.json",
+      "destination": "/api?__route=public-news"
+    },
     {
       "source": "/api/(.*)",
       "destination": "/api?__route=$1"
@@ -26,6 +30,10 @@
     {
       "source": "/ustaz/icon-192.png",
       "destination": "/assets/ustaz/icon-192.png"
+    },
+    {
+      "source": "/ustaz/progress-transfer.js",
+      "destination": "/assets/ustaz/progress-transfer.js"
     },
     {
       "source": "/ustaz/icon-512.png",

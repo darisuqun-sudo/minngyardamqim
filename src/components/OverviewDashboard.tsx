@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, Bot, Code2, Globe, Sparkles, type LucideIcon } from 'lucide-react';
 import type { AppLanguage, NavTab } from '../types';
-import { courseLessonCount, courseLink, courseProgressKey, courseTopics, readCourseProgress } from '../ustazProgress';
+import { courseLessonCount, courseLink, courseProgressKey, courseTopics, readCourseProgress, spacedReviewDays } from '../ustazProgress';
 import { AiResources } from './AiResources';
 import { TRANSLATIONS } from '../data/translations';
 import { isSiteTabEnabled, type PublicSiteConfig } from '../siteConfig';
@@ -27,18 +27,32 @@ const resumeCopy = {
   ar: { title:'تابع التعلّم', intro:'ابدأ بالدرس الأول. يبقى تقدّمك في هذا المتصفّح.', recent:'آخر درس', next:'التمرين التالي', review:'درس للمراجعة', start:'ابدأ الدرس الأول', resume:'تابع من حيث توقفت', all:'الدروس المكتملة', complete:'أكملت كل الدروس. راجع أي درس.', project:'دفتر المشاريع', lesson:'الدرس' },
 } satisfies Record<AppLanguage, Record<string, string>>;
 
+const spacingCopy = {
+  ug: { due:'قايتىلاش ۋاقتى كەلدى', upcoming:'كېيىنكى قايتىلاش', days:'كۈنلۈك قايتىلاش' },
+  en: { due:'Reviews due', upcoming:'Next review', days:'day review' },
+  tr: { due:'Tekrar zamanı gelenler', upcoming:'Sonraki tekrar', days:'günlük tekrar' },
+  ar: { due:'مراجعات حان وقتها', upcoming:'المراجعة التالية', days:'أيام للمراجعة' },
+} satisfies Record<AppLanguage, Record<string, string>>;
+const shortDate = (timestamp: number) => {
+  const day = new Date(timestamp);
+  return [day.getFullYear(), String(day.getMonth()+1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
+};
+
 function browserCourseProgress() {
   try { return readCourseProgress(JSON.parse(window.localStorage.getItem(courseProgressKey) || 'null')); } catch { return undefined; }
 }
 
 function CourseContinue({ lang }: { lang: AppLanguage }) {
   const c = resumeCopy[lang];
+  const spacing = spacingCopy[lang];
   const [progress, setProgress] = useState(browserCourseProgress);
   useEffect(() => {
     const refresh = () => setProgress(browserCourseProgress());
     window.addEventListener('storage', refresh);
     window.addEventListener('pageshow', refresh);
-    return () => { window.removeEventListener('storage', refresh); window.removeEventListener('pageshow', refresh); };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => { window.removeEventListener('storage', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', refresh); window.clearInterval(timer); };
   }, []);
   const lessonLabel = (index: number) => <>{c.lesson} {index + 1} · <bdi lang="ug" dir="rtl">{courseTopics[index]}</bdi></>;
   return <section className="studio-continue" aria-labelledby="studio-continue-title">
@@ -51,6 +65,11 @@ function CourseContinue({ lang }: { lang: AppLanguage }) {
       <li><a href={courseLink(progress.current)}>{c.recent}: {lessonLabel(progress.current)}</a></li>
       {progress.resume !== undefined && <li><a href={courseLink(progress.resume, 'practice')}>{c.next}: {lessonLabel(progress.resume)}</a></li>}
       {progress.needsReview !== undefined && <li><a href={courseLink(progress.needsReview, 'review')}>{c.review}: {lessonLabel(progress.needsReview)}</a></li>}
+      {progress.nextReview && <li><a data-ustaz-spaced-review href={courseLink(progress.nextReview.lesson, 'spaced')}>
+        {progress.dueCount ? spacing.due + ': ' + progress.dueCount : spacing.upcoming + ': ' + shortDate(progress.nextReview.dueAt)}
+        {' · '}{spacedReviewDays[progress.nextReview.step]} {spacing.days}{' · '}{lessonLabel(progress.nextReview.lesson)}
+      </a></li>}
+
     </ul>}
     <a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a>
   </section>;

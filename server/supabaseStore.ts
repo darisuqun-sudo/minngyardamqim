@@ -49,11 +49,19 @@ export function createSupabaseStore(expectedProjectRef?: string) {
     return rows[0]?.config;
   };
 
-  const saveConfig = (config: SiteConfig) => request<void>('minng_site_settings?on_conflict=id', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ id: true, config }),
-  });
+  async function compareSettings(revision: number | null | undefined, config: unknown) {
+    const rows = revision === undefined
+      ? await request<unknown[]>('minng_site_settings?on_conflict=id', {
+        method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+        body: JSON.stringify({ id: true, config }),
+      })
+      : await request<unknown[]>('minng_site_settings?id=eq.true&' + new URLSearchParams({
+        'config->>rowRevision': revision === null ? 'is.null' : 'eq.' + revision,
+      }), {
+        method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ config }),
+      });
+    return Array.isArray(rows) && rows.length === 1;
+  }
 
   const rpc = <T>(name: string, input: unknown) => request<T>(`rpc/${name}`, {
     method: 'POST',
@@ -63,7 +71,7 @@ export function createSupabaseStore(expectedProjectRef?: string) {
   return {
     configured,
     readConfig,
-    saveConfig,
+    compareSettings,
     authenticateSession: (token: string) => rpc<boolean>('minng_check_session', { p_token: token }),
     saveSession: (token: string, previous: string | null) => rpc<boolean>('minng_save_session', { p_token: token, p_previous: previous }),
     deleteSession: (token: string) => request<void>(`minng_admin_sessions?token_digest=eq.${encodeURIComponent(token)}`, { method: 'DELETE' }),
