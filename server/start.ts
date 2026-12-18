@@ -5,6 +5,18 @@ import express from 'express';
 async function start() {
   if (path.basename(process.argv[1] || '') === 'server.cjs') process.env.NODE_ENV = 'production';
   const { app } = await import('../server');
+  const production = process.env.NODE_ENV === 'production';
+  const course = path.join(process.cwd(), production ? 'dist' : 'public', 'assets', 'ustaz');
+  app.get(/^\/ustaz(?:\/learn)?\/$|^\/ustaz$/, (req, res) => {
+    const queryAt = req.originalUrl.indexOf('?');
+    res.redirect(308, '/ustaz/learn' + (queryAt < 0 ? '' : req.originalUrl.slice(queryAt)));
+  });
+  app.get(/^\/ustaz\/learn$/, (_req, res) => res.sendFile(path.join(course, 'index.html')));
+  app.get(/^\/ustaz\/(manifest\.webmanifest|sw\.js|icon-192\.png|icon-512\.png)$/, (req, res) => {
+    const name = path.basename(req.path);
+    if (name === 'sw.js') res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(course, name));
+  });
   if (process.env.NODE_ENV !== 'production') {
     const { createServer } = await import('vite');
     const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });

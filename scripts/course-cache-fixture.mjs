@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+const course = 'https://fixture.invalid/ustaz/learn';
+const valid = '<meta name="ustaz-app" content="course"><h1>Course</h1>';
+const wrong = '<h1>Wrong assistant shell</h1>';
+const response = (text, cache = 'public') => new Response(text, { headers: { 'content-type': 'text/html', 'cache-control': cache } });
+const worker = await readFile('dist/assets/ustaz/sw.js', 'utf8');
+const config = JSON.parse(await readFile('vercel.json', 'utf8'));
+assert.equal(config.trailingSlash, false);
+assert.ok(config.rewrites.some(x => x.source === '/ustaz/learn' && x.destination === '/assets/ustaz/index.html'));
+const html = await readFile('dist/assets/ustaz/index.html','utf8');
+assert.ok(html.includes('<meta name="ustaz-app" content="course">'));
+
+function fixture(path = '/ustaz/') {
+  const events = new Map();
+  const stored = new Map();
+  const deletes = [];
+  let mode = 'course', unregistered = false;
+  const registration = {
+    scope: 'https://fixture.invalid' + path,
+    async unregister() { unregistered = true; },
+  };
+  vm.runInNewContext(worker, {
+    URL, Response,
+    self: { registration, skipWaiting: async () => {}, clients: { claim: async () => {} }, addEventListener: (event, cb) => events.set(event, cb) },
+    caches: {
+      keys: async () => ['ustaz-learning-v11', 'ustaz-learning-v12', 'other'],
+      delete: async key => { deletes.push(key); },
+      open: async () => ({
+        match: async req => stored.get(typeof req === 'string' ? req : req.url)?.clone(),
+        put: async (url, data) => { stored.set(url, data.clone()); },
+        addAll: async urls => urls.forEach(url => stored.set(url, new Response('asset'))),
+      }),
+    },
+    fetch: async () => {
+      if (mode === 'offline') throw new Error('offline');
+      if (mode === 'private') return response(valid + 'Private', 'no-store');
+      if (mode === 'wrong') return response(wrong);
+      return response(valid);
+    },
+  });
+  function dispatch(name, pathname = '/ustaz/learn', options = {}) {
+    let answer;
+    events.get(name)({
+      request: { url: new URL(pathname, course).href, method: 'GET', mode: 'navigate', headers: new Headers(), ...options },
+      respondWith(p) { answer = p; },
+      waitUntil(p) { answer = p; },
+    });
+    return answer;
+  }
+  return { dispatch, stored, deletes, setMode: value => { mode = value; }, unregistered: () => unregistered };
+}
+
+const f = fixture();
+await f.dispatch('install');
+await f.dispatch('activate');
+assert.deepEqual(f.deletes, ['ustaz-learning-v11']);
+assert.ok(f.stored.has(course));
+assert.equal(f.dispatch('fetch', '/ustaz/learn/'), undefined);
+assert.equal(f.dispatch('fetch', '/ustaz/unknown'), undefined);
+assert.equal(f.dispatch('fetch', '/ustaz/learn?test=1'), undefined);
+assert.equal(f.dispatch('fetch', '/ustaz/learn', { headers: new Headers({ authorization: 'test-only' }) }), undefined);
+f.setMode('wrong');
+assert.equal(await (await f.dispatch('fetch')).text(), valid);
+f.setMode('private');
+assert.equal(await (await f.dispatch('fetch')).text(), valid);
+f.setMode('offline');
+assert.equal(await (await f.dispatch('fetch')).text(), valid);
+const bad = fixture();
+bad.setMode('wrong');
+await assert.rejects(bad.dispatch('install'));
+assert.equal(bad.stored.size, 0);
+const legacy = fixture('/assets/ustaz/');
+await legacy.dispatch('install');
+await legacy.dispatch('activate');
+assert.ok(legacy.unregistered());
+assert.deepEqual(legacy.deletes, []);
+console.log('PASS canonical course route, offline-course recovery, wrong-shell rejection, and legacy worker cleanup');

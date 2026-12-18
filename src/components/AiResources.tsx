@@ -6,6 +6,7 @@ import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } fr
 
 const copy = {
  ug: {
+   editorialError: 'قوشۇمچە دەرس يېتەكچىلىرى ۋە تەرجىمىلەر ھازىر يۈكلەنمىدى. ئاساسىي تىزىملىكتىكى مەنبەلەرنى ئاچالايسىز.',
    archive: "تەستىقلانغان خەۋەرلەر", empty: "تەستىقلانغان خەۋەر تېخى يوق.", loadError: "خەۋەر تىزىملىكىنى ھازىر يۈكلىيەلمىدۇق. ئەسلى مەنبەلەرنى ئاچالايسىز.", loading: "يۈكلىنىۋاتىدۇ…", why: "نېمىشقا مۇھىم؟", sourceDate: "ئەسلى ئېلان ۋاقتى", publishedDate: "بۇ تور بەتتە ئېلان قىلىنغان ۋاقىت", bookNotice: "كىتابلارنىڭ ئۆزى ئەسلى تىلىدا؛ تۆۋەندىكىسى ئۇيغۇرچە ئوقۇش پىلانى، تولۇق تەرجىمە ئەمەس.",
    title: 'AI ئۆگىنىش مەنبەلىرى', intro: 'دەرسلىكنىڭ سىرتىدىكى تاللانغان مەنبەلەر. خالىغان بۆلەكنى ئايرىم ئىشلىتەلەيسىز.',
    news: 'كۈندىلىك AI خەۋەرلىرى', newsStatus: 'ئەسلى مەنبەلەر', note: 'خەۋەر لايىھەسى تەستىقلانغاندىن كېيىنلا بۇ يەردە ئېلان قىلىنىدۇ.',
@@ -15,6 +16,7 @@ const copy = {
    thirdParty: 'قويغۇچنى ئاچسىڭىز YouTube غا ئۇلىنىدۇ. سىنلار ئەسلى تىلىدا؛ يېتەكچى ئۇيغۇرچە.'
  },
  en: {
+   editorialError: 'Additional guides and translations could not load. The original sources below are still available.',
    archive: "Approved stories", empty: "No approved stories yet.", loadError: "The news archive could not load. The original sources are still available.", loading: "Loading…", why: "Why it matters", sourceDate: "Source date", publishedDate: "Published here", bookNotice: "The books are in their original languages. The Uyghur notes are reading guides, not full translations.",
    title: 'AI learning resources', intro: 'Curated resources outside the course, available independently.',
    news: 'Daily AI news', newsStatus: 'Original news sources', note: 'Uyghur stories appear here only after editorial approval.',
@@ -24,6 +26,7 @@ const copy = {
    thirdParty: 'The player connects to YouTube when opened. Videos use their original language; notes are in Uyghur.'
  },
  tr: {
+   editorialError: 'Ek rehberler ve çeviriler yüklenemedi. Aşağıdaki özgün kaynaklara erişebilirsiniz.',
    archive: "Onaylanan haberler", empty: "Henüz onaylanan haber yok.", loadError: "Haber arşivi yüklenemedi. Asıl kaynakları açabilirsiniz.", loading: "Yükleniyor…", why: "Neden önemli?", sourceDate: "Kaynak tarihi", publishedDate: "Burada yayımlandı", bookNotice: "Kitaplar özgün dilindedir. Uygurca notlar okuma rehberidir, tam çeviri değildir.",
    title: 'Yapay zekâ öğrenme kaynakları', intro: 'Ders programından bağımsız, seçilmiş kaynaklar.',
    news: 'Günlük yapay zekâ haberleri', newsStatus: 'Özgün haber kaynakları', note: 'Uygurca haberler burada yalnızca editör onayından sonra yayımlanır.',
@@ -33,6 +36,7 @@ const copy = {
    thirdParty: 'Oynatıcı açıldığında YouTube’a bağlanır. Videolar özgün dilindedir; notlar Uygurcadır.'
  },
  ar: {
+   editorialError: 'تعذّر تحميل الأدلة والترجمات الإضافية. لا تزال المصادر الأصلية أدناه متاحة.',
    archive: "الأخبار المعتمدة", empty: "لا توجد أخبار معتمدة بعد.", loadError: "تعذّر تحميل الأرشيف. يمكنك فتح المصادر الأصلية.", loading: "جارٍ التحميل…", why: "لماذا يهمّ؟", sourceDate: "تاريخ المصدر", publishedDate: "تاريخ النشر هنا", bookNotice: "الكتب بلغتها الأصلية. الملاحظات الأويغورية دليل قراءة وليست ترجمة كاملة.",
    title: 'مصادر تعلّم الذكاء الاصطناعي', intro: 'مصادر مختارة يمكنك استخدامها بصورة مستقلة عن الدروس.',
    news: 'أخبار الذكاء الاصطناعي اليومية', newsStatus: 'مصادر الأخبار الأصلية', note: 'لا تُنشر الأخبار بالأويغورية إلا بعد موافقة التحرير.',
@@ -70,15 +74,17 @@ function SourceLink({ href, label, name }: {href:string;label:string;name:string
 export function AiResources({lang}: {lang:AppLanguage}) {
  const c=copy[lang];
  const [editorial,setEditorial]=useState(EMPTY_EDITORIAL_RESOURCES);
+ const [editorialError,setEditorialError]=useState(false);
  useEffect(()=>{
    const req=new AbortController();
    const timer=window.setTimeout(()=>req.abort(),8000);
+   let active=true;
    fetch(EDITORIAL_RESOURCE_MANIFEST,{cache:'no-store',credentials:'omit',signal:req.signal})
      .then(r=>{if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw Error('Resources unavailable');return r.json()})
-     .then(value=>{const approved=readPublishedResources(value);if(!req.signal.aborted)setEditorial(approved)})
-     .catch(()=>{ /* Keep the original catalog when supplemental material is unavailable. */ })
+     .then(value=>{const approved=readPublishedResources(value);if(active&&!req.signal.aborted)setEditorial(approved)})
+     .catch(()=>{if(active)setEditorialError(true)})
      .finally(()=>window.clearTimeout(timer));
-   return()=>{window.clearTimeout(timer);req.abort()};
+   return()=>{active=false;window.clearTimeout(timer);req.abort()};
  },[]);
  const catalog=[...editorial.videos.filter(v=>!videos.some(base=>base.id===v.id)),...videos];
  const [player,setPlayer]=useState<string|null>(null);
@@ -97,16 +103,18 @@ export function AiResources({lang}: {lang:AppLanguage}) {
  const sourceName:Record<NewsSource,string>={google:'Google AI',openai:'OpenAI News',huggingface:'Hugging Face Blog'};
  return <section className="ai-resource-hub" aria-labelledby="ai-resource-title">
    <div className="studio-section-head ai-resource-heading"><div><h2 id="ai-resource-title">{c.title}</h2><p>{c.intro}</p></div></div>
+   {editorialError&&<p className="ai-resource-note" role="status">{c.editorialError}</p>}
    <div className="ai-resource-grid">
      <section id="ai-news" className="studio-panel ai-resource-panel" aria-labelledby="ai-news-title">
        <header><span className="studio-icon"><Newspaper size={20} aria-hidden="true"/></span><h3 id="ai-news-title">{c.news}</h3></header>
        <p className="ai-resource-note">{c.note}</p>
        <h4>{c.archive}</h4>
-       {news.articles.length>0?<ul>{news.articles.map(article=><li key={article.id} lang="ug" dir="rtl">
+       {news.articles.length>0?<ul>{news.articles.map(article=><li key={article.id}>
          <details open={article===news.articles[0]}>
-           <summary>{article.title}</summary>
-           <p>{article.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {article.why}</p>
-           <p className="ai-resource-note">ئەسلى ئېلان ۋاقتى: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time> · بۇ بەتتە: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></p>
+           <summary lang="ug" dir="rtl">{article.title}</summary>
+           <p lang="ug" dir="rtl">{article.summary}</p>
+           <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
+           <p className="ai-resource-note">{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time> · {c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></p>
            <SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
          </details>
        </li>)}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}

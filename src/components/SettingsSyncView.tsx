@@ -24,7 +24,7 @@ interface SettingsSyncViewProps {
   themeMode: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
   onExportAllData: () => void;
-  onImportAllData: (jsonData: any) => void;
+  onImportAllData: (jsonData: unknown) => boolean;
   onResetDefaults: () => void;
 }
 
@@ -51,21 +51,20 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target?.result as string);
-        if (!parsed || typeof parsed !== 'object') {
-          throw new Error('Invalid JSON structure');
-        }
-        onImportAllData(parsed);
+        if (!onImportAllData(parsed)) throw new Error('Invalid JSON backup');
         setImportError(null);
         setImportSuccess(true);
         setTimeout(() => setImportSuccess(false), 3000);
-      } catch (err) {
-        console.error('Invalid JSON backup file:', err);
-        setImportError(
-          lang === 'ug'
-            ? 'ئىناۋەتسىز JSON زاپاس ھۆججىتى. توغرا فورماتتىكى ھۆججەتنى تاللاڭ.'
-            : 'Invalid JSON backup file. Please select a valid backup export.'
-        );
-        setTimeout(() => setImportError(null), 4000);
+      } catch {
+        setImportSuccess(false);
+        setImportError({
+          ug: 'زاپاس ھۆججىتى ماس كەلمىدى. ھېچقانداق سانلىق مەلۇمات ئۆزگەرمىدى.',
+          en: 'This backup could not be imported. No data was changed.',
+          tr: 'Bu yedek içe aktarılamadı. Hiçbir veri değiştirilmedi.',
+          ar: 'تعذّر استيراد هذه النسخة الاحتياطية. لم تتغيّر أي بيانات.',
+        }[lang]);
+      } finally {
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
     };
     reader.readAsText(file);
