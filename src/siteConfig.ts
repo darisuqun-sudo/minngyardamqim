@@ -1,3 +1,4 @@
+import type { NewsDraft } from './aiNews';
 import { GEMINI_MODELS } from './data/geminiModels';
 
 export const githubExportEnabled = false;
@@ -17,9 +18,10 @@ export interface SiteConfig {
   modules: Record<ManagedModule, boolean>;
   defaultModel: string;
   chatInstruction: string;
+  editorialDraft?: NewsDraft;
 }
 
-export type PublicSiteConfig = Omit<SiteConfig, 'chatInstruction'>;
+export type PublicSiteConfig = Omit<SiteConfig, 'chatInstruction' | 'editorialDraft'>;
 
 export const defaultSiteConfig: SiteConfig = {
   announcement: '',

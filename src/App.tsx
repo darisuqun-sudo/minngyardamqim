@@ -73,7 +73,7 @@ import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
 import { VisitorAccountControl } from "./components/VisitorAccountControl";
-import { SupabaseAdminView } from "./components/SupabaseAdminView";
+
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
 const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((module) => ({ default: module.AnalyticsView })));
@@ -86,6 +86,7 @@ const FlashcardsView = lazy(() => import('./components/FlashcardsView').then((mo
 const MindMapView = lazy(() => import('./components/MindMapView').then((module) => ({ default: module.MindMapView })));
 const LanguageTutorView = lazy(() => import('./components/LanguageTutorView').then((module) => ({ default: module.LanguageTutorView })));
 const ContractBuilderView = lazy(() => import('./components/ContractBuilderView').then((module) => ({ default: module.ContractBuilderView })));
+const SupabaseAdminView = lazy(() => import('./components/SupabaseAdminView').then(module => ({ default: module.SupabaseAdminView })));
 const CloudSyncView = lazy(() => import('./components/CloudSyncView').then((module) => ({ default: module.CloudSyncView })));
 
 const appStorage = {
@@ -98,7 +99,7 @@ const appStorage = {
 };
 
 export default function App() {
-  return /^\/admin\/?$/.test(window.location.pathname) ? <SupabaseAdminView /> : <WorkspaceApp />;
+  return /^\/admin\/?$/.test(window.location.pathname) ? <Suspense fallback={<p dir="rtl" lang="ug" role="status">باشقۇرۇش بېتى يۈكلىنىۋاتىدۇ…</p>}><SupabaseAdminView /></Suspense> : <WorkspaceApp />;
 }
 
 function WorkspaceApp() {

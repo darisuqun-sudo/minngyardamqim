@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Router, json, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import publishedNews from '../public/assets/ai-news/published.json';
+import { readNewsDraft } from '../src/aiNews';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -23,9 +25,20 @@ function validConfig(input: unknown): input is SiteConfig {
     && !!modules && typeof modules === 'object' && managedModules.every((key) => typeof modules[key] === 'boolean');
 }
 
-function normalizeConfig(input: SiteConfig): SiteConfig {
+function normalizeConfig(input: SiteConfig, checkDraft = false, existing?: SiteConfig['editorialDraft']): SiteConfig {
+  let editorialDraft: SiteConfig['editorialDraft'];
+  if (input.editorialDraft !== undefined) {
+    try {
+      editorialDraft = readNewsDraft(input.editorialDraft, { version: 1, articles: [] });
+      if (checkDraft && JSON.stringify(editorialDraft) !== JSON.stringify(existing)) {
+        editorialDraft = readNewsDraft(editorialDraft, publishedNews);
+      }
+    }
+    catch (error) { if (checkDraft) throw error; }
+  }
   return {
     announcement: input.announcement.trim(),
+    ...(editorialDraft ? { editorialDraft } : {}),
     defaultModel: input.defaultModel,
     chatInstruction: input.chatInstruction.trim(),
     modules: {
@@ -208,7 +221,10 @@ export function createSiteAdmin(options: {
 
   router.put('/config', storageRoute(async (req, res) => {
     if (!validConfig(req.body)) return res.status(400).json({ error: 'Invalid site settings' });
-    const nextConfig = normalizeConfig(req.body);
+    let nextConfig: SiteConfig;
+    const previousDraft = req.body.editorialDraft === undefined ? undefined : (await getConfig()).editorialDraft;
+    try { nextConfig = normalizeConfig(req.body, true, previousDraft); }
+    catch { return res.status(400).json({ error: 'Invalid or duplicate news draft' }); }
     if (storage) await storage.saveConfig(nextConfig);
     else {
       writeJsonAtomically(dataFile, nextConfig);

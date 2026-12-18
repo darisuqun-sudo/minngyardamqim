@@ -88,6 +88,20 @@ try {
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 200);
   assert.equal((await req('admin/config', 'PUT', { ...config, announcement: 'fixture-updated' }, admin)).status, 200);
   assert.equal((await (await req('site-config')).json()).announcement, 'fixture-updated');
+  const editorialDraft = { id: 'news-private-fixture', source: 'openai',
+    sourceDate: '2026-01-01', href: 'https://openai.com/index/private-fixture',
+    title: 'شەخسىي سىناق', summary: 'پەقەت سىناق ئۈچۈن', why: 'بۇ ئاممىۋى خەۋەر ئەمەس' };
+  assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft }, admin)).status, 200);
+  assert.deepEqual((await (await req('admin/overview', 'GET', undefined, admin)).json()).config.editorialDraft, editorialDraft);
+  assert.equal('editorialDraft' in await (await req('site-config')).json(), false);
+  assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft })).status, 401);
+  assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: { ...editorialDraft, publishedAt: '2026-02-02T00:00:00Z' } }, admin)).status, 400);
+  assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: { ...editorialDraft, href: 'https://example.com/foreign' } }, admin)).status, 400);
+  const seeded = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../public/assets/ai-news/published.json', import.meta.url), 'utf8')).articles[0];
+  const { publishedAt: ignored, ...duplicateDraft } = seeded;
+  assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: duplicateDraft }, admin)).status, 400);
+  assert.equal(config.editorialDraft.id, editorialDraft.id);
+
   assert.equal((await req('admin/config', 'PUT', config)).status, 401);
   const disabled = { ...config, modules: { ...config.modules, codingStudio: false, languageTutor: false, imageStudio: false, contractBuilder: false } };
   assert.equal((await req('admin/config', 'PUT', disabled, admin)).status, 200);
