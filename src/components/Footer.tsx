@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Shield, Cpu, RefreshCw } from 'lucide-react';
+import { Shield, Cpu, RefreshCw } from 'lucide-react';
 import { AppLanguage, NavTab } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
@@ -35,7 +35,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Left: Brand info */}
         <div className="flex items-center gap-3">
           <div className="workspace-brand-mark">
-            <Sparkles className="w-4 h-4" />
+            <img className="workspace-brand-image" src="/assets/assistant-brand-book-03.webp" alt="" width={40} height={28} />
           </div>
           <div>
             <p className="font-bold text-slate-900 dark:text-white">
