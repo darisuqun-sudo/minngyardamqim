@@ -74,3 +74,28 @@ Legacy Git releases remain compatible while the existing scheduled editorial
 workflow is handed over. Do not approve the same article twice through two
 routes. The live projection deduplicates any overlap in Git seed versus hosted
 items by article ID or normalized source URL.
+
+## Publication history and withdrawal
+
+The authenticated history shows the original publication time for every active
+story, including Git seed entries, and the original time plus withdrawal
+time for articles removed through the dashboard. It never returns private
+drafts. Because there is a single shared admin role, this history does not
+identify a person.
+
+Withdraw only after reviewing the exact current website article and separately
+confirming the action. The service compares the submitted version with the
+canonical published version and commits changes with the same storage revision
+as other editorial operations. Repeating the same withdrawal does not add a
+second history entry. Withdrawing hides the item from the website and published
+JSON, retaining private history. It does not delete a Git seed, contact a
+source, or retract messages from Telegram or other channels. Reintroducing
+the same identifier or source URL requires a separate future restore workflow;
+the ordinary draft flow cannot publish it again. Do not roll back to an
+application version that ignores withdrawal records once a real withdrawal is
+recorded.
+
+The admin's private editorial queue holds up to eight drafts, including the
+current editor. Parking or switching drafts preserves revision-bound approval;
+editing the exact text invalidates it. The dashboard never substitutes the
+queue, settings history, or a previously withdrawn item for the public archive.

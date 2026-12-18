@@ -1,10 +1,13 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Router, json, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import publishedNews from '../public/assets/ai-news/published.json';
-import { readNewsDraft, readPublishedNews, type Article } from '../src/aiNews';
+import { readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../src/aiNews';
+import { historyEntries, isWithdrawn, readWithdrawals, WITHDRAWAL_LIMIT, type NewsWithdrawal } from './newsHistory';
+import { readSettingsHistory, recordSettingsChange, settingsSnapshot, findRestoreSnapshot } from './settingsHistory';
+import { validateAdminResourceDraft } from '../src/adminResourceDraft';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -99,9 +102,16 @@ export function createSiteAdmin(options: {
   let serverErrors = 0;
   let fallbackReplies = 0;
 
+  const QUEUE_LIMIT = 8;
+  type QueuedDraft = { draft: NewsDraft; revision: number; approved: boolean };
   type StoredConfig = SiteConfig & {
     rowRevision?: number; draftRevision?: number; approvalRevision?: number;
     hostedNews?: Article[]; lastPublished?: { revision: number; id: string };
+    newsWithdrawals?: NewsWithdrawal[];
+    queuedNews?: QueuedDraft[];
+    courseDrafts?: unknown;
+    resourceDrafts?: unknown;
+    settingsHistory?: unknown;
   };
 
   async function readStored() {
@@ -122,7 +132,8 @@ export function createSiteAdmin(options: {
   }
 
   function archive(value?: StoredConfig) {
-    const checkedSeed = readPublishedNews(publishedNews);
+    const withdrawals = readWithdrawals(value?.newsWithdrawals);
+    const checkedSeed = readPublishedNews(publishedNews).filter(article => !isWithdrawn(article, withdrawals));
     const hosted = readPublishedNews({version: 1, articles: value?.hostedNews ?? []});
     const sourceKey = (href: string) => href.replace(/\/+$/, '');
     const usedIds = new Set(checkedSeed.map(item => item.id));
@@ -130,7 +141,7 @@ export function createSiteAdmin(options: {
     const merged = [...checkedSeed];
     for (const article of hosted) {
       const key = sourceKey(article.href);
-      if (usedIds.has(article.id) || usedUrls.has(key)) continue;
+      if (usedIds.has(article.id) || usedUrls.has(key) || isWithdrawn(article, withdrawals)) continue;
       usedIds.add(article.id); usedUrls.add(key); merged.push(article);
     }
     return { version: 1 as const, articles: merged.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 31) };
@@ -138,6 +149,16 @@ export function createSiteAdmin(options: {
 
   const publicNews = async () => archive(storage ? (await readStored()).value : undefined);
 
+  function queuedNews(value: StoredConfig): QueuedDraft[] {
+    if (value.queuedNews === undefined) return [];
+    if (!Array.isArray(value.queuedNews) || value.queuedNews.length > QUEUE_LIMIT) throw Error('Invalid private queue');
+    const entries = value.queuedNews.map(item => {
+      if (!item || !Number.isSafeInteger(item.revision) || item.revision < 1 || typeof item.approved !== 'boolean') throw Error('Invalid private queue item');
+      return { draft: readNewsDraft(item.draft, { version: 1, articles: [] }), revision:item.revision, approved:item.approved };
+    });
+    if (new Set(entries.map(item => item.draft.id)).size !== entries.length) throw Error('Duplicate private queue');
+    return entries;
+  }
   function editorialState(value: StoredConfig) {
     const draft = normalizeConfig(value).editorialDraft;
     const revision = draft ? value.draftRevision ?? 1 : 0;
@@ -147,6 +168,8 @@ export function createSiteAdmin(options: {
       approved: !!draft && revision === value.approvalRevision,
       draft: draft ?? null,
       lastPublished: value.lastPublished?.id ?? null,
+      queue: queuedNews(value),
+      queueLimit: QUEUE_LIMIT,
     };
   }
 
@@ -274,27 +297,50 @@ export function createSiteAdmin(options: {
     if (!validConfig(req.body)) return res.status(400).json({ error: 'Invalid site settings' });
     const durable = storage ? await readStored() : { value: config as StoredConfig, row: undefined };
     const previous = normalizeConfig(durable.value);
+    const current = editorialState(durable.value);
+    const { settingsExpectedRevision, editorialExpectedRevision } = req.body as SiteConfig & {settingsExpectedRevision?:unknown;editorialExpectedRevision?:unknown};
+    if (settingsExpectedRevision !== undefined && settingsExpectedRevision !== (durable.row ?? 0)) {
+      return res.status(409).json({error:'Settings changed; refresh before saving'});
+    }
+    if (editorialExpectedRevision !== undefined && editorialExpectedRevision !== current.revision) {
+      return res.status(409).json({ error: 'Draft was replaced; refresh before saving' });
+    }
     if (req.body.editorialDraft !== undefined && hostedFunction && process.env.VERCEL_ENV === 'preview'
       && JSON.stringify(req.body.editorialDraft) !== JSON.stringify(previous.editorialDraft)) {
       return res.status(403).json({ error: 'Preview editorial writes are disabled' });
     }
     let nextConfig: SiteConfig;
     try {
-      nextConfig = normalizeConfig({ ...req.body, editorialDraft: req.body.editorialDraft ?? previous.editorialDraft });
+      nextConfig = normalizeConfig({ ...req.body, ...(editorialExpectedRevision !== undefined ? previous : {}), editorialDraft: req.body.editorialDraft ?? previous.editorialDraft });
       if (req.body.editorialDraft !== undefined) {
         nextConfig.editorialDraft = readNewsDraft(req.body.editorialDraft, { version: 1, articles: [] });
       }
       if (nextConfig.editorialDraft && JSON.stringify(nextConfig.editorialDraft) !== JSON.stringify(previous.editorialDraft)) {
-        readNewsDraft(nextConfig.editorialDraft, archive(durable.value));
+        readNewsDraft(nextConfig.editorialDraft, { version: 1,
+          articles: archive(durable.value).articles });
+        const draft = nextConfig.editorialDraft;
+        const key = (href: string) => href.replace(/\/+$/, '');
+        if (current.queue.some(entry => entry.draft.id === draft.id || key(entry.draft.href) === key(draft.href))
+          || (!current.draft && current.queue.length >= QUEUE_LIMIT)) throw Error('Draft queue conflict');
+        if (isWithdrawn(nextConfig.editorialDraft, readWithdrawals(durable.value.newsWithdrawals))) {
+          throw Error('Draft has already been withdrawn');
+        }
       }
     } catch { return res.status(400).json({ error: 'Invalid or duplicate news draft' }); }
     const changed = JSON.stringify(previous.editorialDraft) !== JSON.stringify(nextConfig.editorialDraft);
     if (storage) {
       const progress = changed ? {
-        draftRevision: Math.max(durable.value.draftRevision ?? 0, editorialState(durable.value).revision) + 1,
+        draftRevision: Math.max(durable.row ?? 0, durable.value.draftRevision ?? 0, current.revision, ...current.queue.map(x=>x.revision)) + 1,
         approvalRevision: undefined,
       } : {};
-      const saved = await writeStored(durable.row, { ...durable.value, ...nextConfig, ...progress });
+      const previousSettings = settingsSnapshot(durable.value);
+      const nextSettings = settingsSnapshot(nextConfig);
+      if (hostedFunction && process.env.VERCEL_ENV === 'preview' && JSON.stringify(previousSettings) !== JSON.stringify(nextSettings)) {
+        return res.status(403).json({error:'Preview settings writes are disabled'});
+      }
+      const history = recordSettingsChange(readSettingsHistory(durable.value.settingsHistory), previousSettings, nextSettings,
+        {id:randomUUID(),at:new Date().toISOString(),kind:'save'});
+      const saved = await writeStored(durable.row, { ...durable.value, ...nextConfig, ...progress, settingsHistory:history });
       if (!saved) return res.status(409).json({ error: 'Settings changed; refresh and try again' });
     } else {
       writeJsonAtomically(dataFile, nextConfig);
@@ -306,6 +352,136 @@ export function createSiteAdmin(options: {
   router.get('/editorial', storageRoute(async (_req, res) => {
     if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
     res.json(editorialState((await readStored()).value));
+  }));
+
+  router.get('/settings/history', storageRoute(async (_req,res)=>{
+    if (!storage) return res.status(503).json({error:'Hosted settings storage required'});
+    const { value, row } = await readStored();
+    res.json({revision:row??0, entries:readSettingsHistory(value.settingsHistory)});
+  }));
+  router.post('/settings/restore', storageRoute(async (req,res)=>{
+    if (!storage) return res.status(503).json({error:'Hosted settings storage required'});
+    if (hostedFunction && process.env.VERCEL_ENV === 'preview') return res.status(403).json({ error: 'Preview settings writes are disabled' });
+    const { id, revision } = req.body ?? {};
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(id) || !Number.isSafeInteger(revision) || revision<0)
+      return res.status(400).json({error:'Invalid settings restore'});
+    const { value,row } = await readStored();
+    const history = readSettingsHistory(value.settingsHistory);
+    if (revision!==(row??0)) return res.status(409).json({error:'Settings changed; refresh before restoring'});
+    const target = findRestoreSnapshot(history,id);
+    if (!target) return res.status(409).json({error:'Settings history entry unavailable'});
+    const before = settingsSnapshot(value);
+    if (JSON.stringify(before)===JSON.stringify(target)) return res.json({revision,entries:history,config:normalizeConfig(value)});
+    const entries = recordSettingsChange(history,before,target,{id:randomUUID(),at:new Date().toISOString(),kind:'restore',restoredFrom:id});
+    const next = {...value,...target,settingsHistory:entries};
+    if (!await writeStored(row,next)) return res.status(409).json({error:'Settings changed; refresh before restoring'});
+    res.json({revision:revision+1,entries,config:normalizeConfig(next)});
+  }));
+
+  function adminWorkspace(value: StoredConfig) {
+    const courses = Array.isArray(value.courseDrafts) ? value.courseDrafts : [];
+    const resources = Array.isArray(value.resourceDrafts) ? value.resourceDrafts : [];
+    return { courses, resources };
+  }
+  const cleanText = (raw: unknown, limit: number): raw is string =>
+    typeof raw === 'string' && raw === raw.trim() && raw.length > 0 && raw.length <= limit && !/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw);
+  const validLesson = (number: unknown): number is number => typeof number === 'number' && Number.isInteger(number) && number >= 1 && number <= 32;
+  router.get('/workspace', storageRoute(async (_req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    const { value } = await readStored();
+    res.json(adminWorkspace(value));
+  }));
+  router.put('/workspace', storageRoute(async (req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    if (hostedFunction && process.env.VERCEL_ENV === 'preview') return res.status(403).json({ error: 'Preview editorial writes are disabled' });
+    const { kind, draft } = req.body ?? {};
+    if (!draft || typeof draft !== 'object' || Array.isArray(draft) || !validLesson(draft.lesson)
+      || !cleanText(draft.title, 180)) return res.status(400).json({ error: 'Invalid private draft' });
+    const { row, value } = await readStored();
+    const data = adminWorkspace(value);
+    const updatedAt = new Date().toISOString();
+    let next = { ...value };
+    if (kind === 'course' && cleanText(draft.example, 4000)) {
+      next = { ...next, courseDrafts: [
+        ...data.courses.filter(x=>x.lesson!==draft.lesson),
+        { lesson:draft.lesson, title:draft.title, example:draft.example, updatedAt },
+      ].sort((a,b)=>a.lesson-b.lesson) };
+    } else if (kind === 'resource') {
+      const clean = validateAdminResourceDraft(draft);
+      if (!clean) return res.status(400).json({error:'Invalid original source or private resource'});
+      const others = data.resources.filter(item=>item.id!==clean.id);
+      if (others.length >= 16 || data.resources.some(item=>item.id===clean.id&&item.kind!==clean.kind))
+        return res.status(409).json({error:'Private resource catalog is full or ID belongs to another type'});
+      next = {...next,resourceDrafts:[...others,{...clean,updatedAt}]};
+    } else return res.status(400).json({ error: 'Invalid private draft' });
+    if (!await writeStored(row,next)) return res.status(409).json({ error: 'Private workspace changed; refresh and try again' });
+    res.json(adminWorkspace(next));
+  }));
+
+  router.post('/editorial/queue', storageRoute(async (req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    if (hostedFunction && process.env.VERCEL_ENV === 'preview') return res.status(403).json({ error: 'Preview editorial writes are disabled' });
+    const { action, id, revision } = req.body ?? {};
+    if (!['new','select'].includes(action) || !Number.isSafeInteger(revision) || revision < 0
+      || (action === 'select' && (typeof id !== 'string' || !/^news-[a-z0-9-]{1,65}$/.test(id)))) {
+      return res.status(400).json({ error: 'Invalid queue action' });
+    }
+    const { row, value } = await readStored();
+    const state = editorialState(value);
+    if (state.revision !== revision) return res.status(409).json({ error: 'Draft changed; refresh and review again' });
+    const queue = [...state.queue];
+    const selected = action === 'select' ? queue.findIndex(item => item.draft.id === id) : -1;
+    if (action === 'select' && selected < 0) return res.status(409).json({ error: 'Draft is no longer in the queue' });
+    if (action === 'new' && !state.draft) return res.json(state);
+    if (action === 'new' && queue.length + Number(Boolean(state.draft)) >= QUEUE_LIMIT)
+      return res.status(409).json({ error: 'Private draft queue is full' });
+    const next = { ...value };
+    const item = selected >= 0 ? queue.splice(selected, 1)[0] : undefined;
+    if (state.draft) queue.push({draft:state.draft,revision:state.revision,approved:state.approved});
+    next.queuedNews = queue;
+    if (item) {
+      next.editorialDraft = item.draft;
+      next.draftRevision = item.revision;
+      next.approvalRevision = item.approved ? item.revision : undefined;
+    } else {
+      delete next.editorialDraft;
+      delete next.approvalRevision;
+    }
+    if (!await writeStored(row, next)) return res.status(409).json({ error: 'Draft changed; refresh and review again' });
+    res.json(editorialState(next));
+  }));
+
+  router.get('/editorial/history', storageRoute(async (_req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    const { value } = await readStored();
+    res.json({ entries: historyEntries(archive(value).articles, readWithdrawals(value.newsWithdrawals)) });
+  }));
+
+  router.post('/editorial/withdraw', storageRoute(async (req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    if (hostedFunction && process.env.VERCEL_ENV === 'preview') return res.status(403).json({ error: 'Preview editorial writes are disabled' });
+    if (req.body?.destination !== 'website') return res.status(400).json({ error: 'Invalid editorial destination' });
+    let expected: Article;
+    try { [expected] = readPublishedNews({ version: 1, articles: [req.body.article] }); }
+    catch { return res.status(400).json({ error: 'Invalid expected article' }); }
+    const { row, value } = await readStored();
+    const withdrawn = readWithdrawals(value.newsWithdrawals);
+    const existing = withdrawn.find(item => item.article.id === expected.id);
+    const equal = (article: Article) => JSON.stringify(article) === JSON.stringify(expected);
+    if (existing && equal(existing.article)) return res.json(historyEntries([], [existing])[0]);
+    const target = archive(value).articles.find(item => item.id === expected.id);
+    if (!target || !equal(target)) return res.status(409).json({ error: 'Publication changed; refresh and review again' });
+    if (withdrawn.length >= WITHDRAWAL_LIMIT) return res.status(409).json({ error: 'Withdrawal history capacity reached' });
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    if (timestamp < target.publishedAt) return res.status(409).json({ error: 'Invalid withdrawal time' });
+    const record = { article: target, withdrawnAt: timestamp };
+    const next = {
+      ...value,
+      hostedNews: (value.hostedNews ?? []).filter(item => !isWithdrawn(item, [record])),
+      newsWithdrawals: [...withdrawn, record],
+    };
+    if (!await writeStored(row, next)) return res.status(409).json({ error: 'Publication changed; refresh and review again' });
+    res.json(historyEntries([], [record])[0]);
   }));
 
   router.post('/editorial/:action', storageRoute(async (req, res) => {
@@ -320,6 +496,9 @@ export function createSiteAdmin(options: {
     const { row, value } = await readStored();
     const current = editorialState(value);
     if (action === 'publish' && !current.draft && value.lastPublished?.revision === revision) {
+      if (!archive(value).articles.some(item => item.id === value.lastPublished?.id)) {
+        return res.status(409).json({ error: 'Publication is no longer live' });
+      }
       return res.json(current);
     }
     if (!current.draft || current.revision !== revision || (action === 'publish' && !current.approved)) {
@@ -329,6 +508,9 @@ export function createSiteAdmin(options: {
     const published = archive(value);
     try { candidate = readNewsDraft(current.draft, published); }
     catch { return res.status(409).json({ error: 'Draft conflicts with an existing publication' }); }
+    if (isWithdrawn(candidate, readWithdrawals(value.newsWithdrawals))) {
+      return res.status(409).json({ error: 'Draft conflicts with a withdrawn publication' });
+    }
     const next = { ...value };
     if (action === 'approve') {
       if (current.approved) return res.json(current);
