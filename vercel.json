@@ -1,6 +1,7 @@
 {
   "buildCommand": "npm run build:vercel && npm run lint && npm run test:release",
   "outputDirectory": "dist",
+  "trailingSlash": false,
   "rewrites": [
     {
       "source": "/api/(.*)",

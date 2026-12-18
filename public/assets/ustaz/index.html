@@ -5,6 +5,7 @@
 <meta name="color-scheme" content="light">
 <title>AI ئۇستاز | ئۇيغۇرچە ئۆگىنىش يولى</title>
 <link rel="manifest" href="manifest.webmanifest">
+<meta name="ustaz-app" content="course">
 <link rel="icon" href="icon-192.png" type="image/png">
 <meta name="theme-color" content="#101f41">
 <style>
@@ -2838,7 +2839,7 @@ by('resume').onclick=()=>{
 };
 render(false);
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')by('home-link').hidden=false;
-if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+if((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/learn'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
 
 </script>
 </html>

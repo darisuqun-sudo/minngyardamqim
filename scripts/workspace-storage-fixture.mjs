@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { workspaceLanguage, workspaceTheme, recoverChatSessions, isWorkspaceBackup } from '../src/workspaceStorage.ts';
+const msg = {id:'message',role:'user',content:'Kept',timestamp:'12:00'};
+const session = {id:'session',title:'Existing',createdAt:'now',updatedAt:'now',messages:[msg]};
+assert.equal(workspaceLanguage('unknown'), 'ug');
+assert.equal(workspaceLanguage('tr'), 'tr');
+assert.equal(workspaceTheme('unavailable'), 'light');
+assert.equal(workspaceTheme('sepia'), 'sepia');
+assert.deepEqual(recoverChatSessions([null, {...session,messages:[msg,null]}, {}]),[session]);
+assert.ok(isWorkspaceBackup({chatSessions:[session],tasks:[]}));
+assert.ok(isWorkspaceBackup({tasks:[]}));
+assert.ok(!isWorkspaceBackup([]));
+assert.ok(!isWorkspaceBackup({unrelated:[]}));
+assert.ok(!isWorkspaceBackup({chatSessions:[session],tasks:[null]}));
+assert.ok(!isWorkspaceBackup({chatSessions:[null]}));
+assert.ok(!isWorkspaceBackup({notes:[{id:'n',title:'Note',content:'Text',tags:null}]}));
+console.log('PASS saved preferences, chat recovery, and malformed backup rejection');

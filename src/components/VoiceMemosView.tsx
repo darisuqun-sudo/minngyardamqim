@@ -456,23 +456,24 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
             <div className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 mb-1.5 flex items-center justify-between">
               <span>{language === 'ug' ? '✍️ تېز تېكىست كىرگۈزۈپ AI دىن خۇلاسە ئېلىش' : '✍️ Quick Text Dictation to AI'}</span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <input
                 type="text"
                 value={manualNoteInput}
                 onChange={(e) => setManualNoteInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && manualNoteInput.trim()) {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && !isProcessing && manualNoteInput.trim()) {
                     stopAndProcessRecording();
                   }
                 }}
                 placeholder={language === 'ug' ? 'پىكىر ياكى ئاۋاز تېكىستىنى كىرگۈزۈڭ...' : 'Type quick note...'}
-                className="flex-1 text-xs bg-neutral-100 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                aria-label={{ ug: 'تېز خاتىرە', en: 'Quick note', tr: 'Hızlı not', ar: 'ملاحظة سريعة' }[language]}
+                className="min-w-0 flex-1 text-xs bg-neutral-100 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
               <button
                 onClick={stopAndProcessRecording}
                 disabled={!manualNoteInput.trim() || isProcessing}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium rounded-lg cursor-pointer"
+                className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium rounded-lg cursor-pointer"
               >
                 {language === 'ug' ? 'ئايلاندۇرۇش' : 'Process'}
               </button>

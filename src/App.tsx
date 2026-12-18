@@ -51,6 +51,7 @@ import {
 import { Navbar } from './components/Navbar';
 import { SplitWorkspace, ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
+import { isChatMessage, isWorkspaceBackup, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
@@ -118,13 +119,13 @@ function WorkspaceApp() {
   // App Language State
   const [lang, setLang] = useState<AppLanguage>(() => {
     const saved = appStorage.getItem('app_lang');
-    return (saved as AppLanguage) || 'ug';
+    return workspaceLanguage(saved);
   });
 
   // App Theme Mode State (light, dark, midnight, oled, sepia)
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = appStorage.getItem('app_theme_mode');
-    return (saved as ThemeMode) || 'light';
+    return workspaceTheme(saved);
   });
 
   const [requestedTab, setRequestedTab] = useState<NavTab>(() => tabFromHash(window.location.hash) ?? 'dashboard');
@@ -132,8 +133,8 @@ function WorkspaceApp() {
   const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'tools';
   useEffect(() => {
     const syncRoute = () => {
-      const tab = tabFromHash(window.location.hash);
-      if (tab) { setRequestedTab(tab); setModuleUnavailable(false); }
+      setRequestedTab(tabFromHash(window.location.hash) ?? 'dashboard');
+      setModuleUnavailable(false);
     };
     window.addEventListener('hashchange', syncRoute);
     window.addEventListener('popstate', syncRoute);
@@ -176,15 +177,16 @@ function WorkspaceApp() {
     const savedSessions = appStorage.getItem('app_chat_sessions');
     if (savedSessions) {
       try {
-        const parsed = JSON.parse(savedSessions);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        const parsed = recoverChatSessions(JSON.parse(savedSessions));
+        if (parsed.length > 0) return parsed;
       } catch (e) {}
     }
     // Backward compatibility with previous single chat messages
     const oldSavedMsgs = appStorage.getItem('app_chat_messages');
     if (oldSavedMsgs) {
       try {
-        const parsedMsgs = JSON.parse(oldSavedMsgs);
+        const value = JSON.parse(oldSavedMsgs);
+        const parsedMsgs = Array.isArray(value) ? value.filter(isChatMessage) : [];
         if (Array.isArray(parsedMsgs) && parsedMsgs.length > 0) {
           return [
             {
@@ -1306,7 +1308,7 @@ function WorkspaceApp() {
   };
 
   const handleImportAllData = (backup: any) => {
-    if (!backup || typeof backup !== 'object') return;
+    if (!isWorkspaceBackup(backup)) return false;
     if (Array.isArray(backup.tasks)) setTasks(backup.tasks);
     if (Array.isArray(backup.notes)) setNotes(backup.notes);
     if (Array.isArray(backup.events)) setEvents(backup.events);
@@ -1327,6 +1329,7 @@ function WorkspaceApp() {
       setChatSessions(backup.chatSessions);
       setActiveSessionId(backup.chatSessions[0].id);
     }
+    return true;
   };
 
   const handleResetDefaults = () => {
@@ -1376,7 +1379,7 @@ function WorkspaceApp() {
               ? <a key={index} href={part} className="underline"><bdi dir="ltr">{part}</bdi></a>
               : part)}
           </p>}
-          {moduleUnavailable && <p className="mb-3" role="status">{
+          {(moduleUnavailable || requestedTab !== activeTab) && <p className="mb-3" role="status">{
             ({
               ug: 'بۇ بۆلەك ھازىرچە تاقاق.',
               en: 'This module is temporarily unavailable.',
