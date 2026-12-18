@@ -37,3 +37,19 @@ export function readPublishedNews(value: unknown): Article[] {
   if(new Set(articles.map(x=>x.id)).size!==articles.length||new Set(articles.map(x=>x.href.replace(/\/$/,''))).size!==articles.length)throw Error('Duplicate edition');
   return articles.sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));
 }
+
+export type NewsDraft = Omit<Article, 'publishedAt'>;
+
+export function readNewsDraft(value: unknown, archive: unknown, now = new Date()): NewsDraft {
+  const keys = exactKeys.filter(key => key !== 'publishedAt');
+  if (!isObj(value) || Object.keys(value).length !== keys.length || !keys.every(key => Object.hasOwn(value, key))) {
+    throw Error('Unexpected draft fields');
+  }
+  const stamp = now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const { publishedAt: _stamp, ...draft } = readArticle({ ...value, publishedAt: stamp });
+  const normalize = (href: string) => href.replace(/\/+$/, '');
+  if (readPublishedNews(archive).some(item => item.id === draft.id || normalize(item.href) === normalize(draft.href))) {
+    throw Error('Draft matches a published article');
+  }
+  return draft;
+}

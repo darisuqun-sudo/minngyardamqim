@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowUpLeft, BookOpen, CircleGauge, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
+import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
+import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
+import './admin-center.css';
 
 const moduleLabels = {
   codingStudio: 'كود يېزىش قورالى',
@@ -8,107 +12,245 @@ const moduleLabels = {
   contractBuilder: 'توختام ۋە ھۆججەت',
 };
 
+const panels = [
+  { id: 'overview', title: 'ئومۇمىي ئەھۋال', Icon: CircleGauge },
+  { id: 'settings', title: 'تور بېكەت تەڭشىكى', Icon: Settings2 },
+  { id: 'news', title: 'خەۋەر لايىھىسى', Icon: Newspaper },
+  { id: 'catalog', title: 'دەرس ۋە مەنبەلەر', Icon: BookOpen },
+] as const;
+type Panel = typeof panels[number]['id'];
+type Library = ReturnType<typeof readPublishedResources>;
+const emptyDraft: NewsDraft = { id: '', title: '', summary: '', why: '', source: 'openai', href: '', sourceDate: '' };
+const emptyNotice = { error: false, text: '' };
+const maxFields = { id: 70, title: 170, href: 600, summary: 1100, why: 550 };
+
+class AdminError extends Error {
+  constructor(public status: number) { super('Admin request failed'); }
+}
 async function adminRequest<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   const response = await fetch('/api/admin/' + path, {
-    method, cache: 'no-store',
-    ...(data === undefined ? {} : {
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
-    }),
+    method, cache: 'no-store', credentials: 'same-origin',
+    ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   });
-  if (!response.ok) throw new Error('Admin request failed');
+  if (!response.ok) throw new AdminError(response.status);
   return response.status === 204 ? undefined as T : response.json();
+}
+async function fetchManifest(path: string, signal: AbortSignal) {
+  const response = await fetch(path, { cache: 'no-store', credentials: 'omit', signal });
+  if (!response.ok || !response.headers.get('content-type')?.includes('json')) throw Error('Archive unavailable');
+  return response.json();
 }
 
 export function SupabaseAdminView() {
   const [password, setPassword] = useState('');
-  const [config, setConfig] = useState<SiteConfig>();
-  const [status, setStatus] = useState('');
+  const [overview, setOverview] = useState<AdminOverview>();
+  const [settings, setSettings] = useState<SiteConfig>();
+  const [draft, setDraft] = useState<NewsDraft>({ ...emptyDraft });
+  const [panel, setPanel] = useState<Panel>('overview');
+  const [notice, setNotice] = useState(emptyNotice);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(true);
+  const [archive, setArchive] = useState<Article[]>();
+  const [catalog, setCatalog] = useState<Library>();
+  const [catalogError, setCatalogError] = useState(false);
+  const [newsError, setNewsError] = useState(false);
+  const [preview, setPreview] = useState<NewsDraft>();
+  const signedIn = Boolean(overview);
+  const storedDraft = overview?.config.editorialDraft;
+  const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
+  const settingsChanged = JSON.stringify(settings) !== JSON.stringify(overview?.config);
 
-  async function refresh() {
-    const session = await adminRequest<{ authenticated: boolean }>('session');
-    if (session.authenticated) {
-      setConfig((await adminRequest<AdminOverview>('overview')).config);
-    }
+  function hydrate(data: AdminOverview) {
+    setOverview(data); setSettings(data.config); setDraft(data.config.editorialDraft ?? { ...emptyDraft });
   }
-
+  function forgetSession() {
+    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft });
+    setPreview(undefined); setPassword(''); setPanel('overview');
+  }
+  function fail(error: unknown, action: 'login' | 'other') {
+    const code = error instanceof AdminError ? error.status : 0;
+    if (code === 401 && action !== 'login') forgetSession();
+    setNotice({ error: true, text:
+      code === 429 ? 'كىرىش سىنىقى بەك كۆپ بولدى. بىر ئازدىن كېيىن قايتا سىناڭ.'
+      : code === 401 ? (action === 'login' ? 'پارول ماس كەلمىدى.' : 'كىرىش ۋاقتى توشتى. قايتا كىرىڭ.')
+      : code === 400 ? 'مەزمۇننى تەكشۈرۈڭ: كەم ياكى تەكرار مەلۇمات بار.'
+      : 'مەشغۇلات تاماملانمىدى. مۇلازىمەتنى تەكشۈرۈپ قايتا سىناڭ.' });
+  }
   useEffect(() => {
-    void refresh().catch(() => setStatus('باشقۇرۇش مۇلازىمىتىگە ئۇلانغىلى بولمىدى.'));
+    let active = true;
+    void (async () => {
+      try {
+        const session = await adminRequest<{ configured: boolean; authenticated: boolean }>('session');
+        if (!active) return;
+        setReady(session.configured);
+        if (session.authenticated) {
+          const data = await adminRequest<AdminOverview>('overview');
+          if (active) hydrate(data);
+        }
+      } catch (error) { if (active) fail(error, 'other'); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!signedIn) return;
+    const req = new AbortController();
+    const timer = window.setTimeout(() => req.abort(), 10000);
+    let active = true;
+    void Promise.allSettled([
+      fetchManifest(AI_NEWS_MANIFEST, req.signal).then(readPublishedNews)
+        .then(value => { if (active) setArchive(value); }).catch(() => { if (active) setNewsError(true); }),
+      fetchManifest(EDITORIAL_RESOURCE_MANIFEST, req.signal).then(readPublishedResources)
+        .then(value => { if (active) setCatalog(value); }).catch(() => { if (active) setCatalogError(true); }),
+    ]).finally(() => window.clearTimeout(timer));
+    return () => { active = false; req.abort(); window.clearTimeout(timer); };
+  }, [signedIn]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function run(fn: () => Promise<void>, action: 'login' | 'other' = 'other') {
+    setBusy(true); setNotice(emptyNotice);
+    try { await fn(); } catch (error) { fail(error, action); } finally { setBusy(false); }
+  }
+  async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
-    setStatus('');
+    await run(async () => {
+      await adminRequest('login', 'POST', { password });
+      setPassword('');
+      hydrate(await adminRequest<AdminOverview>('overview'));
+    }, 'login');
+  }
+  async function persist(patch: Partial<SiteConfig>, message: string) {
+    await run(async () => {
+      // Read current saved fields before merging so the other panel's settings are not overwritten.
+      const current = await adminRequest<AdminOverview>('overview');
+      const config = await adminRequest<SiteConfig>('config', 'PUT', { ...current.config, ...patch });
+      setOverview({ ...current, config });
+      setSettings(previous => previous ? { ...previous, editorialDraft: config.editorialDraft, ...('announcement' in patch ? { announcement: config.announcement, modules: config.modules } : {}) } : config);
+      if ('editorialDraft' in patch) setDraft(config.editorialDraft ?? { ...emptyDraft });
+      setNotice({ error: false, text: message });
+    });
+  }
+  function checkDraft(): NewsDraft | undefined {
+    if (!archive) {
+      setNotice({ error: true, text: 'ئېلان قىلىنغان خەۋەرلەرنى ئوقۇغىلى بولمىدى. تەكرار خەۋەرنى تەكشۈرۈش ئۈچۈن بەتنى يېڭىلاڭ.' });
+      return;
+    }
     try {
-      if (config) {
-        setConfig(await adminRequest<SiteConfig>('config', 'PUT', config));
-        setStatus('تەڭشەك ساقلاندى.');
-      } else {
-        await adminRequest('login', 'POST', { password });
-        setPassword('');
-        await refresh();
-      }
+      const clean = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()]));
+      return readNewsDraft(clean, { version: 1, articles: archive });
     } catch {
-      setStatus('مەشغۇلات تاماملانمىدى. قايتا سىناڭ.');
-    } finally {
-      setBusy(false);
+      setNotice({ error: true, text: 'مەزمۇن، چېسلا ۋە مەنبە ئۇلانمىسىنى تەكشۈرۈڭ. بۇ نومۇر ياكى ئۇلانما بۇرۇن ئېلان قىلىنغان بولۇشىمۇ مۇمكىن.' });
     }
   }
-
-  async function logout() {
-    setBusy(true);
-    setStatus('');
-    try {
-      await adminRequest('logout', 'POST');
-      setConfig(undefined);
-    } catch {
-      setStatus('چىقىش تاماملانمىدى. قايتا سىناڭ.');
-    } finally {
-      setBusy(false);
-    }
+  function formatDraft() {
+    const valid = checkDraft();
+    if (!valid) return;
+    setNotice(emptyNotice); setPreview(valid);
   }
+  function downloadDraft() {
+    if (!preview) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(preview, null, 2) + '\n'], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = preview.id + '.json'; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function updateDraft<K extends keyof NewsDraft>(key: K, value: NewsDraft[K]) {
+    setDraft(previous => ({ ...previous, [key]: value })); setPreview(undefined);
+  }
+  const note = notice.text && <p className={'admin-notice' + (notice.error ? ' admin-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>;
 
-  return (
-    <main dir="rtl" lang="ug" className="mx-auto max-w-2xl space-y-5 p-5 text-slate-950 sm:p-8">
-      <a href="/">باش بەت</a>
-      <h1 className="text-2xl font-bold">تور بېكەت باشقۇرۇش</h1>
-      <form onSubmit={submit} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        {config ? (
-          <fieldset className="grid gap-4" disabled={busy}>
-            <label className="grid gap-2">
-              باش بەت ئېلانى
-              <textarea className="min-h-24 rounded-lg border border-slate-300 p-3" value={config.announcement}
-                maxLength={500} aria-describedby="announcement-hint"
-                onChange={(event) => setConfig({ ...config, announcement: event.target.value })} />
-            </label>
-            <p id="announcement-hint" className="text-sm text-slate-600">
-              ساقلانغاندىن كېيىن باش بەتتە كۆرۈنىدۇ. ئېلاننى چىقىرىۋېتىش ئۈچۈن خانىنى بوش قالدۇرۇڭ.
-            </p>
-            <fieldset className="grid gap-2 rounded-lg border border-slate-200 p-3">
-              <legend className="px-2 font-semibold">ئەپ بۆلەكلىرى</legend>
-              {managedModules.map((module) => (
-                <label key={module} className="flex items-center gap-3 rounded-md p-2 hover:bg-slate-50">
-                  <input type="checkbox" className="h-5 w-5 accent-indigo-700" checked={config.modules[module]}
-                    onChange={(event) => setConfig({
-                      ...config, modules: { ...config.modules, [module]: event.target.checked },
-                    })} />
-                  {moduleLabels[module]}
-                </label>
-              ))}
-            </fieldset>
-          </fieldset>
-        ) : (
-          <label className="grid gap-2">
-            پارول
-            <input className="rounded border p-2" type="password" autoComplete="current-password" required
-              value={password} onChange={(event) => setPassword(event.target.value)} />
-          </label>
-        )}
-        <button type="submit" disabled={busy} className="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{config ? 'ساقلاش' : 'كىرىش'}</button>
+  return <main className="admin-center" dir="rtl" lang="ug">
+    <header className="admin-top">
+      <div>
+        <a className="admin-home" href="/">«مىڭ ياردەمچىم» <ArrowUpLeft size={16} aria-hidden="true" /></a>
+        <h1>تور بېكەت باشقۇرۇش مەركىزى</h1>
+      </div>
+      {signedIn && <button className="admin-secondary" disabled={busy} onClick={() => void run(async () => {
+        await adminRequest('logout', 'POST'); forgetSession();
+      })}><LogOut size={17} aria-hidden="true" /> چىقىش</button>}
+    </header>
+    {loading ? <p role="status">يۈكلىنىۋاتىدۇ…</p> : !overview ? <section className="admin-card admin-login">
+      <ShieldCheck size={32} aria-hidden="true" /><h2>باشقۇرغۇچى بولۇپ كىرىڭ</h2>
+      <p>بۇ يەردىكى تەڭشەك ۋە لايىھەلەر ئاممىغا كۆرۈنمەيدۇ.</p>
+      {note}
+      {!ready && <p role="alert">باشقۇرۇش مۇلازىمىتى تېخى تەڭشەلمىگەن.</p>}
+      <form onSubmit={login}>
+        <label>باشقۇرۇش پارولى<input type="password" autoComplete="current-password" required maxLength={256}
+          disabled={busy || !ready} value={password} onChange={event => setPassword(event.target.value)} /></label>
+        <button className="admin-primary" disabled={busy || !ready}>كىرىش</button>
       </form>
-      {config && <button type="button" disabled={busy} onClick={() => void logout()}>چىقىش</button>}
-      <p role="status">{status}</p>
-    </main>
-  );
+    </section> : <>
+      <nav className="admin-nav" aria-label="باشقۇرۇش بۆلەكلىرى">{panels.map(({ id, title, Icon }) =>
+        <button key={id} type="button" aria-current={panel === id ? 'page' : undefined}
+          onClick={() => { setPanel(id); setNotice(emptyNotice); }}><Icon size={18} aria-hidden="true" />{title}</button>
+      )}</nav>
+      {note}
+      {panel === 'overview' && <section className="admin-card">
+        <h2>ئومۇمىي ئەھۋال</h2>
+        <div className="admin-metrics">
+          <div><strong>{Object.values(overview.config.modules).filter(Boolean).length} / {managedModules.length}</strong><span>ئوچۇق قورال</span></div>
+          <div><strong>{archive?.length ?? '—'}</strong><span>ئېلان قىلىنغان خەۋەر</span></div>
+          <div><strong>{storedDraft ? '1' : '0'}</strong><span>ساقلانغان شەخسىي لايىھە</span></div>
+        </div>
+        <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey ? 'تەڭشەلگەن' : 'تەڭشەلمىگەن'}</strong>. بۇ ھالەت مودېل سىنىقى ئەمەس؛ ئاچقۇچنىڭ قىممىتى كۆرسىتىلمەيدۇ.</p>
+        <p>تور بېكەتنىڭ تەڭشىكىنى بۇ يەردە ئۆزگەرتەلەيسىز. دەرس، سىن ۋە كىتاب مەزمۇنى كۆرۈش ئۈچۈنلا كۆرسىتىلىدۇ.</p>
+      </section>}
+      {panel === 'settings' && settings && <form className="admin-card" onSubmit={event => {
+        event.preventDefault();
+        void persist({ announcement: settings.announcement, modules: settings.modules }, 'تور بېكەت تەڭشىكى ساقلاندى.');
+      }}>
+        <h2>تور بېكەت تەڭشىكى</h2>
+        <label>باش بەت ئېلانى<textarea rows={4} maxLength={500} value={settings.announcement}
+          onChange={event => setSettings({ ...settings, announcement: event.target.value })} /></label>
+        <p>ساقلىغاندىن كېيىن باش بەتتە كۆرۈنىدۇ. ئېلاننى ئۆچۈرۈش ئۈچۈن خانىنى بوش قالدۇرۇڭ.</p>
+        <fieldset><legend>قوزغىتىلىدىغان قوراللار</legend><div className="admin-switches">
+          {managedModules.map(key => <label key={key}><input type="checkbox" checked={settings.modules[key]}
+            onChange={event => setSettings({ ...settings, modules: { ...settings.modules, [key]: event.target.checked } })} />{moduleLabels[key]}</label>)}
+        </div></fieldset>
+        <button className="admin-primary" disabled={busy || !settingsChanged}>تەڭشەكنى ساقلاش</button>
+      </form>}
+      {panel === 'news' && <section className="admin-card">
+        <h2>شەخسىي خەۋەر لايىھىسى</h2>
+        <p>بىر لايىھىنى تەكشۈرۈپ ساقلىيالايسىز. يېڭى لايىھە بۇرۇنقىسىنىڭ ئورنىنى ئالىدۇ. ساقلاش ياكى JSON چۈشۈرۈش خەۋەرنى ئېلان قىلمايدۇ.</p>
+        {newsError && <p role="alert">ئېلان قىلىنغان خەۋەرلەرنى ئوقۇغىلى بولمىدى.</p>}
+        <form onSubmit={event => {
+          event.preventDefault();
+          const valid = checkDraft();
+          if (valid) { setPreview(valid); void persist({ editorialDraft: valid }, 'شەخسىي لايىھە ساقلاندى. ئېلان قىلىنمىدى.'); }
+        }}>
+          <div className="admin-fields">
+            <label>خەۋەر نومۇرى<input dir="ltr" required placeholder="news-..." maxLength={maxFields.id} value={draft.id} onChange={e => updateDraft('id', e.target.value)} /></label>
+            <label>مەنبە<select value={draft.source} onChange={e => updateDraft('source', e.target.value as NewsDraft['source'])}>
+              <option value="openai">OpenAI News</option><option value="google">Google AI</option><option value="huggingface">Hugging Face</option>
+            </select></label>
+            <label>مەنبە ئۇلانمىسى<input dir="ltr" type="url" required maxLength={maxFields.href} value={draft.href} onChange={e => updateDraft('href', e.target.value)} /></label>
+            <label>ئەسلى ئېلان چېسلاسى<input dir="ltr" type="date" required value={draft.sourceDate} onChange={e => updateDraft('sourceDate', e.target.value)} /></label>
+          </div>
+          <label>ماۋزۇ<input required maxLength={maxFields.title} value={draft.title} onChange={e => updateDraft('title', e.target.value)} /></label>
+          <label>قىسقىچە مەزمۇن<textarea required rows={4} maxLength={maxFields.summary} value={draft.summary} onChange={e => updateDraft('summary', e.target.value)} /></label>
+          <label>نېمىشقا مۇھىم؟<textarea required rows={3} maxLength={maxFields.why} value={draft.why} onChange={e => updateDraft('why', e.target.value)} /></label>
+          <div className="admin-actions">
+            <button type="submit" className="admin-primary" disabled={busy || !archive || !draftChanged}>لايىھىنى ساقلاش</button>
+            <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
+          </div>
+        </form>
+        {preview && <article className="admin-preview"><p>ئالدىن كۆرۈش · ئېلان قىلىنمىدى</p><h3>{preview.title}</h3><p>{preview.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {preview.why}</p>
+          <p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى مەنبە</a> · <bdi>{preview.sourceDate}</bdi></p>
+          <button type="button" className="admin-secondary" onClick={downloadDraft}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
+        </article>}
+        <details><summary>ئېلان قىلىنغان خەۋەرلەر ({archive?.length ?? '—'})</summary>
+          <ul>{archive?.map(item => <li key={item.id}><a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul>
+        </details>
+      </section>}
+      {panel === 'catalog' && <section className="admin-card">
+        <h2>دەرس ۋە مەنبەلەر</h2>
+        <p>بۇ بۆلەك ھازىرچە كۆرۈش ئۈچۈنلا. دەرسلەردىكى 98 نومۇرلۇق شەرت ئۆزگەرمىدى.</p>
+        <a className="admin-secondary" href="/ustaz/learn" target="_blank" rel="noopener noreferrer">AI ئۇستازنىڭ دەرسلىرىنى ئېچىش</a>
+        {catalogError ? <p role="alert">مەنبەلەر تىزىملىكىنى ئوقۇغىلى بولمىدى.</p> : !catalog ? <p role="status">مەنبەلەر يۈكلىنىۋاتىدۇ…</p> : <>
+          <h3>قوشۇمچە سىن دەرسلىرى</h3><ul>{catalog.videos.map(item => <li key={item.id}><bdi>{item.title}</bdi> · {item.lesson}-دەرس</li>)}</ul>
+          <h3>كىتاب تەرجىمە پارچىلىرى</h3><ul>{catalog.translations.map(item => <li key={item.id}><a href={item.source} target="_blank" rel="noopener noreferrer">{item.title}</a> · {item.lesson}-دەرس · <bdi>{item.license}</bdi></li>)}</ul>
+        </>}
+      </section>}
+    </>}
+  </main>;
 }
