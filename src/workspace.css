@@ -50,7 +50,13 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
   block-size: 2.55rem;
   border-radius: .78rem;
   color: #e0ffe8;
-  background: #225344;
+  background: #164438;
+}
+.workspace-shell .workspace-brand-image {
+  display: block;
+  inline-size: 93%;
+  block-size: 83%;
+  object-fit: contain;
 }
 .workspace-shell .workspace-brand-title {
   display: block;

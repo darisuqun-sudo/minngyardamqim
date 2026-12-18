@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, ChevronDown, Moon, Search, Sparkles, Sun } from 'lucide-react';
+import { Check, ChevronDown, Moon, Search, Sun } from 'lucide-react';
 import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
@@ -92,7 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="group flex min-w-0 items-center gap-2.5 text-start"
           >
             <div className="workspace-brand-mark">
-              <Sparkles className="w-5 h-5" aria-hidden="true" />
+              <img className="workspace-brand-image" src="/assets/assistant-brand-book-03.webp" alt="" width={40} height={28} />
             </div>
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
