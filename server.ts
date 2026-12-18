@@ -5,6 +5,7 @@ import { createSiteAdmin } from "./server/admin";
 import { createUstazTutor } from "./server/ustazTutor";
 import { createVisitorAccounts } from "./server/visitorAccounts";
 import { createSupabaseStore } from "./server/supabaseStore";
+import publicNewsSeed from "./public/assets/ai-news/published.json";
 import { latinOrPinyinToUyghurArabic } from "./src/utils/UyghurScriptConverter";
 
 dotenv.config();
@@ -76,6 +77,15 @@ if (useSupabase) {
     },
   });
   app.use(siteAdmin.withConfig);
+  app.get(["/api/public-news", "/assets/ai-news/published.json"], async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json(await siteAdmin.publicNews());
+    } catch {
+      res.status(503).json({ error: "The news archive is temporarily unavailable" });
+    }
+  });
+
   app.use(["/api/account", "/api/admin"], (_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
@@ -105,6 +115,14 @@ if (useSupabase) {
     } catch {
       res.status(503).json({ error: "Site settings are temporarily unavailable" });
     }
+  });
+} else {
+  app.get(["/api/public-news", "/assets/ai-news/published.json"], (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (process.env.VERCEL_ENV === "production") {
+      return res.status(503).json({ error: "The news archive is temporarily unavailable" });
+    }
+    res.json(publicNewsSeed);
   });
 }
 

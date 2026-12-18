@@ -29,7 +29,7 @@ function fixture(path = '/ustaz/') {
     URL, Response,
     self: { registration, skipWaiting: async () => {}, clients: { claim: async () => {} }, addEventListener: (event, cb) => events.set(event, cb) },
     caches: {
-      keys: async () => ['ustaz-learning-v11', 'ustaz-learning-v12', 'other'],
+      keys: async () => ['ustaz-learning-v11', 'ustaz-learning-v12', 'ustaz-learning-v13','other'],
       delete: async key => { deletes.push(key); },
       open: async () => ({
         match: async req => stored.get(typeof req === 'string' ? req : req.url)?.clone(),
@@ -59,9 +59,10 @@ function fixture(path = '/ustaz/') {
 const f = fixture();
 await f.dispatch('install');
 await f.dispatch('activate');
-assert.deepEqual(f.deletes, ['ustaz-learning-v11','ustaz-learning-v12']);
+assert.deepEqual(f.deletes, ['ustaz-learning-v11','ustaz-learning-v12','ustaz-learning-v13']);
 assert.ok(f.stored.has(course));
 assert.ok(f.stored.has(notebook));
+assert.ok(f.stored.has('https://fixture.invalid/ustaz/progress-transfer.js'));
 assert.equal(f.dispatch('fetch', '/ustaz/learn/'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/unknown'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/learn?test=1'), undefined);

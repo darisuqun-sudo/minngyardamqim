@@ -1,6 +1,9 @@
 # AI news approval and publishing
 
-The public homepage reads **only** `public/assets/ai-news/published.json`. Never
+The public homepage and the Telegram worker read **only**
+`/assets/ai-news/published.json`. In Vercel the exact URL is a non-cached server
+projection of the checked-in seed plus approved web-admin articles; the
+standalone static build still contains the checked-in archive. Never
 put reviewer identities, approval messages, unapproved drafts or credentials
 in this repository, preview deploys, or public API calls.
 
@@ -48,3 +51,26 @@ approved public manifest update; do not use a preview time as a release time.
 
 The release checks validate both news and learning-resource manifests included
 in the built site, even when the change did not directly edit the archive.
+
+## Admin workflow and release operation
+
+1. At `/admin`, save a draft and use the preview to compare the exact text with
+   its official source. Saving a change invalidates any prior approval.
+2. Approve the exact saved revision. Approval does **not** publish.
+3. Select **Publish to website** and confirm that exact title and destination.
+   Only the public article fields appear in the manifest. There is no Telegram,
+   Facebook, or YouTube delivery from these actions.
+4. Verify the canonical manifest URL returns HTTP 200 and the expected article
+   exactly once. An unavailable storage response is HTTP 503, not a stale fallback.
+
+No database migration is required. The existing private Supabase settings row
+stores the current review and published projections. Its per-row revision makes
+settings writes, approvals, and publication mutually consistent. Failed CAS
+requests are safe to refresh and retry. The published archive limit remains 31.
+Player permissions, the Telegram worker, and existing scheduler timing are
+unchanged. Browser preview deployments cannot approve or publish.
+
+Legacy Git releases remain compatible while the existing scheduled editorial
+workflow is handed over. Do not approve the same article twice through two
+routes. The live projection deduplicates any overlap in Git seed versus hosted
+items by article ID or normalized source URL.

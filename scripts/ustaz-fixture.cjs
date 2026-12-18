@@ -189,3 +189,18 @@ const linkedOpen=boot({'ai-ustaz-pilot-v1':JSON.stringify({done:[0],active:0})},
 assert.equal(linkedOpen.nodes.nav.children[1].attributes['aria-current'],'step');
 assert.equal(vm.runInContext('transferCases.length',linkedOpen.ctx),32);
 assert.equal(vm.runInContext('new Set(transferCases.map(x=>x[0])).size',linkedOpen.ctx),32);
+
+const spaced=boot();
+vm.runInContext(`
+ const stamp=1700000000000, record=startReview(stamp);
+ if(record.dueAt!==stamp+DAY_MS)throw Error('day 1');
+ if(completeReview(record,stamp)!==record)throw Error('must not complete early');
+ const day3=completeReview(record,stamp+DAY_MS);
+ if(day3.dueAt!==stamp+3*DAY_MS||day3.step!==1)throw Error('day 3');
+ const day7=completeReview(day3,stamp+3*DAY_MS);
+ if(day7.dueAt!==stamp+7*DAY_MS||day7.step!==2)throw Error('day 7');
+ if(completeReview(day7,stamp+7*DAY_MS)!==null)throw Error('must finish');
+ const late=completeReview(record,stamp+10*DAY_MS);
+ if(late.dueAt!==stamp+11*DAY_MS)throw Error('overdue does not collapse the steps');
+`,spaced.ctx);
+assert.equal(vm.runInContext('state.spacing[0].step',boot(b.storage).ctx),0);

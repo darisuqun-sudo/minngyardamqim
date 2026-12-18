@@ -31,9 +31,19 @@ globalThis.fetch = async (input, options) => {
   const detail = options.body && JSON.parse(options.body);
   switch (url.pathname) {
     case '/rest/v1/minng_site_settings':
-      if (method === 'POST') { config = detail.config; return new Response(null, { status: 204 }); }
+      if (method === 'POST') {
+        if (config !== undefined) return Response.json([]);
+        config = detail.config;
+        return Response.json([{id:true, config}]);
+      }
+      if (method === 'PATCH') {
+        const expected = config?.rowRevision === undefined ? 'is.null' : 'eq.' + config.rowRevision;
+        if (url.searchParams.get('config->>rowRevision') !== expected) return Response.json([]);
+        config = detail.config;
+        return Response.json([{id:true, config}]);
+      }
       reads.push(method);
-      return Response.json(storageAvailable ? [{ config }] : {}, { status: storageAvailable ? 200 : 503 });
+      return Response.json(storageAvailable ? (config === undefined ? [] : [{ config }]) : {}, { status: storageAvailable ? 200 : 503 });
     case '/rest/v1/rpc/minng_take_login_attempt': return Response.json(0);
     case '/rest/v1/minng_counters': return new Response(null, { status: 204 });
     case '/rest/v1/rpc/minng_save_session': adminActive = true; return Response.json(true);
@@ -78,6 +88,14 @@ try {
   assert.equal(publicConfig.announcement, 'fixture-public');
   assert.equal('chatInstruction' in publicConfig, false);
   assert.deepEqual(reads, ['GET']);
+  const knownConfig = config;
+  config = undefined;
+  const seedArchive = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../public/assets/ai-news/published.json', import.meta.url), 'utf8'));
+  const initialResponse = await req('public-news');
+  assert.equal(initialResponse.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await initialResponse.json(), seedArchive);
+  config = knownConfig;
+
   storageAvailable = false;
   assert.equal((await req('site-config')).status, 503);
   storageAvailable = true;
@@ -97,7 +115,7 @@ try {
   assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft })).status, 401);
   assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: { ...editorialDraft, publishedAt: '2026-02-02T00:00:00Z' } }, admin)).status, 400);
   assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: { ...editorialDraft, href: 'https://example.com/foreign' } }, admin)).status, 400);
-  const seeded = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../public/assets/ai-news/published.json', import.meta.url), 'utf8')).articles[0];
+  const seeded = seedArchive.articles[0];
   const { publishedAt: ignored, ...duplicateDraft } = seeded;
   assert.equal((await req('admin/config', 'PUT', { ...config, editorialDraft: duplicateDraft }, admin)).status, 400);
   assert.equal(config.editorialDraft.id, editorialDraft.id);
@@ -119,6 +137,43 @@ try {
   assert.equal((await req('admin/config', 'PUT', defaultSiteConfig, admin)).status, 200);
   assert.equal((await (await req('site-config')).json()).announcement, '');
   assert.notEqual((await req('language-tutor/generate-lesson', 'POST', {})).status, 503);
+  const initialArchive = await (await req('public-news')).json();
+  assert.equal(initialArchive.articles.some(item => item.id === editorialDraft.id), false);
+  assert.equal((await req('admin/editorial')).status, 401);
+  const editorial = await (await req('admin/editorial', 'GET', undefined, admin)).json();
+  assert.equal(editorial.approved, false);
+  assert.deepEqual(editorial.draft, editorialDraft);
+  const approve = (revision, cookie=admin) => req('admin/editorial/approve', 'POST', { revision }, cookie);
+  const publish = (revision, destination='website', cookie=admin) => req('admin/editorial/publish', 'POST', { revision, destination }, cookie);
+  const statusAfter = async () => (await (await req('admin/editorial', 'GET', undefined, admin)).json());
+  assert.equal((await approve(editorial.revision,'')).status,401);
+  assert.equal((await publish(editorial.revision)).status,409);
+  assert.equal((await approve(editorial.revision)).status,200);
+  assert.deepEqual(await (await req('public-news')).json(),initialArchive);
+  const newDraft={...editorialDraft, summary:'updated fixture only'};
+  assert.equal((await req('admin/config','PUT',{...config,editorialDraft:newDraft},admin)).status,200);
+  const edited=await statusAfter();
+  assert.equal(edited.approved,false);
+  assert(edited.revision>editorial.revision);
+  assert.equal((await publish(editorial.revision)).status,409);
+  assert.equal((await approve(edited.revision)).status,200);
+  assert.equal((await publish(edited.revision,'telegram')).status,400);
+  const concurrent=await Promise.all([publish(edited.revision),publish(edited.revision)]);
+  assert(concurrent.some(x=>x.status===200));
+  assert(concurrent.every(x=>x.status===200||x.status===409));
+  assert.equal((await publish(edited.revision)).status,200);
+  const published=await (await req('public-news')).json();
+  const live=published.articles.find(x=>x.id===editorialDraft.id);
+  assert.equal(published.articles.filter(x=>x.id===editorialDraft.id).length,1);
+  assert.deepEqual(Object.keys(live).sort(), [...Object.keys(newDraft),'publishedAt'].sort());
+  assert.equal(live.summary,newDraft.summary);
+  assert.deepEqual(initialArchive.articles,published.articles.filter(x=>x.id!==editorialDraft.id));
+  assert.equal((await statusAfter()).draft,null);
+  assert.equal((await req('admin/config','PUT',{...config,editorialDraft:{...newDraft,id:'news-other-id',href:newDraft.href+'/'}},admin)).status,400);
+  assert.equal('hostedNews' in (await (await req('site-config')).json()),false);
+  storageAvailable=false;
+  assert.equal((await req('public-news')).status,503);
+  storageAvailable=true;
   assert.equal((await req('admin/logout', 'POST', undefined, admin)).status, 204);
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 401);
   const account = { username: 'fixturevisitor', password: 'fixture-password-only' };
@@ -128,7 +183,7 @@ try {
   assert.equal((await (await req('account/session', 'GET', undefined, visitorSession)).json()).account.username, account.username);
   assert.equal((await req('account/login', 'POST', account)).status, 200);
   assert.equal((await req('account/logout', 'POST', undefined, visitorSession)).status, 204);
-  console.log('PASS: Vercel rewrite, announcement publish and clear, module access controls, public config redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
+  console.log('PASS: Vercel rewrite, empty-row archive seed, editorial approve/edit/publish/CAS and private projection, announcement publish and clear, module access controls, public config redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
 } finally {
   app.closeAllConnections();
   app.close();

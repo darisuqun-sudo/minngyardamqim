@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Router, json, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import publishedNews from '../public/assets/ai-news/published.json';
-import { readNewsDraft } from '../src/aiNews';
+import { readNewsDraft, readPublishedNews, type Article } from '../src/aiNews';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -98,6 +98,57 @@ export function createSiteAdmin(options: {
   let requests = 0;
   let serverErrors = 0;
   let fallbackReplies = 0;
+
+  type StoredConfig = SiteConfig & {
+    rowRevision?: number; draftRevision?: number; approvalRevision?: number;
+    hostedNews?: Article[]; lastPublished?: { revision: number; id: string };
+  };
+
+  async function readStored() {
+    const raw = await storage!.readConfig();
+    if (raw === undefined) return { value: defaultSiteConfig as StoredConfig, row: undefined };
+    if (!validConfig(raw)) throw Error('Invalid hosted settings');
+    const value = raw as StoredConfig;
+    const row = value.rowRevision ?? null;
+    const counter = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
+    if ((row !== null && !counter(row))
+      || (value.draftRevision !== undefined && !counter(value.draftRevision))
+      || (value.approvalRevision !== undefined && !counter(value.approvalRevision))) throw Error('Invalid editorial revision');
+    return { value, row };
+  }
+
+  async function writeStored(row: number | null | undefined, value: StoredConfig) {
+    return storage!.compareSettings(row, { ...value, rowRevision: (row ?? 0) + 1 });
+  }
+
+  function archive(value?: StoredConfig) {
+    const checkedSeed = readPublishedNews(publishedNews);
+    const hosted = readPublishedNews({version: 1, articles: value?.hostedNews ?? []});
+    const sourceKey = (href: string) => href.replace(/\/+$/, '');
+    const usedIds = new Set(checkedSeed.map(item => item.id));
+    const usedUrls = new Set(checkedSeed.map(item => sourceKey(item.href)));
+    const merged = [...checkedSeed];
+    for (const article of hosted) {
+      const key = sourceKey(article.href);
+      if (usedIds.has(article.id) || usedUrls.has(key)) continue;
+      usedIds.add(article.id); usedUrls.add(key); merged.push(article);
+    }
+    return { version: 1 as const, articles: merged.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 31) };
+  }
+
+  const publicNews = async () => archive(storage ? (await readStored()).value : undefined);
+
+  function editorialState(value: StoredConfig) {
+    const draft = normalizeConfig(value).editorialDraft;
+    const revision = draft ? value.draftRevision ?? 1 : 0;
+    return {
+      revision,
+      enabled: !hostedFunction || process.env.VERCEL_ENV !== 'preview',
+      approved: !!draft && revision === value.approvalRevision,
+      draft: draft ?? null,
+      lastPublished: value.lastPublished?.id ?? null,
+    };
+  }
 
   async function loadHostedConfig(): Promise<SiteConfig> {
     const value = await storage!.readConfig();
@@ -221,16 +272,81 @@ export function createSiteAdmin(options: {
 
   router.put('/config', storageRoute(async (req, res) => {
     if (!validConfig(req.body)) return res.status(400).json({ error: 'Invalid site settings' });
+    const durable = storage ? await readStored() : { value: config as StoredConfig, row: undefined };
+    const previous = normalizeConfig(durable.value);
+    if (req.body.editorialDraft !== undefined && hostedFunction && process.env.VERCEL_ENV === 'preview'
+      && JSON.stringify(req.body.editorialDraft) !== JSON.stringify(previous.editorialDraft)) {
+      return res.status(403).json({ error: 'Preview editorial writes are disabled' });
+    }
     let nextConfig: SiteConfig;
-    const previousDraft = req.body.editorialDraft === undefined ? undefined : (await getConfig()).editorialDraft;
-    try { nextConfig = normalizeConfig(req.body, true, previousDraft); }
-    catch { return res.status(400).json({ error: 'Invalid or duplicate news draft' }); }
-    if (storage) await storage.saveConfig(nextConfig);
-    else {
+    try {
+      nextConfig = normalizeConfig({ ...req.body, editorialDraft: req.body.editorialDraft ?? previous.editorialDraft });
+      if (req.body.editorialDraft !== undefined) {
+        nextConfig.editorialDraft = readNewsDraft(req.body.editorialDraft, { version: 1, articles: [] });
+      }
+      if (nextConfig.editorialDraft && JSON.stringify(nextConfig.editorialDraft) !== JSON.stringify(previous.editorialDraft)) {
+        readNewsDraft(nextConfig.editorialDraft, archive(durable.value));
+      }
+    } catch { return res.status(400).json({ error: 'Invalid or duplicate news draft' }); }
+    const changed = JSON.stringify(previous.editorialDraft) !== JSON.stringify(nextConfig.editorialDraft);
+    if (storage) {
+      const progress = changed ? {
+        draftRevision: Math.max(durable.value.draftRevision ?? 0, editorialState(durable.value).revision) + 1,
+        approvalRevision: undefined,
+      } : {};
+      const saved = await writeStored(durable.row, { ...durable.value, ...nextConfig, ...progress });
+      if (!saved) return res.status(409).json({ error: 'Settings changed; refresh and try again' });
+    } else {
       writeJsonAtomically(dataFile, nextConfig);
       config = nextConfig;
     }
     res.json(nextConfig);
+  }));
+
+  router.get('/editorial', storageRoute(async (_req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    res.json(editorialState((await readStored()).value));
+  }));
+
+  router.post('/editorial/:action', storageRoute(async (req, res) => {
+    if (!storage) return res.status(503).json({ error: 'Hosted editorial storage required' });
+    if (hostedFunction && process.env.VERCEL_ENV === 'preview') return res.status(403).json({ error: 'Preview editorial writes are disabled' });
+    const action = req.params.action;
+    const revision = req.body?.revision;
+    if (!Number.isSafeInteger(revision) || revision < 1 || !['approve', 'publish'].includes(action)
+      || (action === 'publish' && req.body?.destination !== 'website')) {
+      return res.status(400).json({ error: 'Invalid editorial action' });
+    }
+    const { row, value } = await readStored();
+    const current = editorialState(value);
+    if (action === 'publish' && !current.draft && value.lastPublished?.revision === revision) {
+      return res.json(current);
+    }
+    if (!current.draft || current.revision !== revision || (action === 'publish' && !current.approved)) {
+      return res.status(409).json({ error: 'Draft changed or lacks approval' });
+    }
+    let candidate;
+    const published = archive(value);
+    try { candidate = readNewsDraft(current.draft, published); }
+    catch { return res.status(409).json({ error: 'Draft conflicts with an existing publication' }); }
+    const next = { ...value };
+    if (action === 'approve') {
+      if (current.approved) return res.json(current);
+      next.draftRevision = revision;
+      next.approvalRevision = revision;
+    } else {
+      if (published.articles.length >= 31 || (value.hostedNews?.length ?? 0) >= 31) {
+        return res.status(409).json({ error: 'Public archive is full' });
+      }
+      const publishedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+      next.hostedNews = [...(value.hostedNews ?? []), { ...candidate, publishedAt }];
+      next.lastPublished = { revision, id: candidate.id };
+      next.draftRevision = revision;
+      delete next.editorialDraft;
+      delete next.approvalRevision;
+    }
+    if (!(await writeStored(row, next))) return res.status(409).json({ error: 'Draft changed; refresh and try again' });
+    res.json(editorialState(next));
   }));
 
   router.post('/test-model', async (req, res) => {
@@ -275,5 +391,5 @@ export function createSiteAdmin(options: {
     return !!match && !(await getConfig()).modules[match[1]];
   }
 
-  return { router, publicConfig, getConfig, isModuleDisabled, observe, withConfig };
+  return { router, publicConfig, publicNews, getConfig, isModuleDisabled, observe, withConfig };
 }

@@ -55,7 +55,9 @@ public final class OfflineSmoke extends Instrumentation {
             if (!ready) throw new AssertionError("32 lesson buttons did not render");
             verify(web, "check(document.documentElement.lang==='ug' && document.documentElement.dir==='rtl','Uyghur RTL');"
                 + "check(location.origin==='https://appassets.androidplatform.net','offline storage origin');"
-                + "check(!document.querySelector('.mentor-panel textarea'),'live mentor is unavailable offline');");
+                + "check(!document.querySelector('.mentor-panel textarea'),'live mentor is unavailable offline');"
+                + "check(typeof UstazProgressTransfer==='object'&&typeof UstazOfflineTransfer.importProgress==='function','offline transfer bridge');"
+                + "check(typeof window.UstazReceiveProgress==='function' && !!document.querySelector('#course-transfer button'),'offline transfer UI');");
             if ("verify-restart".equals(args.getString("mode"))) {
                 verify(web, "check(document.querySelector('#progress').value===32,'total persisted');"
                     + "check(document.querySelector('#nav [aria-current=step]')===document.querySelectorAll('#nav button')[31],'resume lesson 32');"
@@ -67,6 +69,10 @@ public final class OfflineSmoke extends Instrumentation {
                     + "const select=(i,wrong)=>lessons[i].questions.forEach((q,j)=>lesson().querySelectorAll('.choices')[j].children[wrong&&j===0?(q.answer+1)%q.options.length:q.answer].click());"
                     + "const grade=()=>[...lesson().querySelectorAll('button')].find(b=>b.textContent==='جاۋابلارنى تەكشۈرۈش').click();"
                     + "check(buttons()[1].disabled,'lesson 2 initially locked');"
+                    + "const transferButtons=document.querySelectorAll('#course-transfer button');"
+                    + "window.UstazReceiveProgress(JSON.stringify({format:'ustaz-progress',version:1,done:[],best:{0:75}}));"
+                    + "check(!transferButtons[2].hidden&&state.best[0]===undefined,'transfer preview writes nothing');"
+                    + "transferButtons[2].click();check(state.best[0]===75&&buttons()[1].disabled,'transfer preserves mastery gate');"
                     + "select(0,true);grade();check(lesson().querySelector('.feedback.try').textContent.length>0 && lesson().innerText.includes('75/100') && buttons()[1].disabled,'75/100 remains locked');"
                     + "select(0,false);grade();check(lesson().innerText.includes('100/100') && !buttons()[1].disabled,'100/100 unlocks');"
                     + "for(let i=1;i<32;i++){check(!buttons()[i].disabled,'lesson '+(i+1)+' unlocks');buttons()[i].click();select(i,false);grade();"
