@@ -12,6 +12,10 @@
       "destination": "/assets/ustaz/index.html"
     },
     {
+      "source": "/ustaz/projects",
+      "destination": "/assets/ustaz/projects.html"
+    },
+    {
       "source": "/ustaz/manifest.webmanifest",
       "destination": "/assets/ustaz/manifest.webmanifest"
     },

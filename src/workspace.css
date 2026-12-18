@@ -517,3 +517,12 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
 .ai-resource-panel h4{font-size:.97rem;font-weight:750;margin-block:.5rem .2rem}
 .ai-resource-panel .ai-study-steps{padding-inline-start:1.35rem;margin:.35rem 0}
 .ai-resource-panel .ai-study-steps li{padding:.32rem 0;border:0}
+
+.studio-continue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.7rem 1rem;padding:1rem 1.2rem;border:1px solid var(--workspace-border);border-radius:1rem;background:var(--workspace-surface)}
+.studio-continue h2{margin:0;color:var(--workspace-ink);font-size:clamp(1.12rem,2.3vw,1.48rem);font-weight:800}
+.studio-continue p{color:var(--workspace-muted);margin:.2rem 0 0;overflow-wrap:anywhere}
+.studio-continue-details{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
+.studio-continue-details a{display:block;min-height:44px;padding:.55rem .7rem;border:1px solid var(--workspace-border);border-radius:.65rem;overflow-wrap:anywhere}
+.studio-continue-notebook{grid-column:1 / -1;justify-self:start;text-decoration:underline;text-underline-offset:.22em}
+.studio-continue a:focus-visible{outline:3px solid #5485d1;outline-offset:3px}
+@media(max-width:560px){.studio-continue{grid-template-columns:1fr}.studio-continue .studio-learning-link{grid-column:1 / -1}}

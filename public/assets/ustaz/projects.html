@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ug" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="ustaz-app" content="projects">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI ئۇستاز | ئەمەلىي تۈر دەپتىرى</title>
+<style>
+:root{font-family:"UKIJ Ekran","Noto Sans Arabic",system-ui,sans-serif;color:#15312b;background:#edf5f1;color-scheme:light;line-height:1.7}
+*{box-sizing:border-box}body{margin:0}main{width:min(960px,100%);margin:auto;padding:clamp(.85rem,3.5vw,2.25rem);display:grid;gap:1rem}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.5rem,5vw,2.25rem)}h2{font-size:1.25rem}h3{font-size:1.05rem}summary{cursor:pointer;font-weight:700}
+header,section{display:grid;gap:.7rem;background:#fff;border:1px solid #c9dbd2;border-radius:1rem;padding:clamp(.85rem,2.5vw,1.35rem);min-width:0}
+header{background:#143f34;color:#fff;border:none}header a{color:#fff}a{text-underline-offset:.18em;color:#165a43;width:fit-content}
+small,.subtle{color:#385d4f}header p{color:#e1f5ea}.actions{display:flex;gap:.55rem;flex-wrap:wrap}
+button{font:inherit;font-weight:700;border-radius:.6rem;border:1px solid #277356;background:#175540;color:#fff;min-height:44px;padding:.32rem .75rem;cursor:pointer}button.secondary{background:#edf7f2;color:#174c3b}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #067e9a;outline-offset:3px}textarea{width:100%;min-width:0;display:block;border:1px solid #839e92;border-radius:.6rem;padding:.6rem;font:inherit;background:#fff;color:#182c22}
+textarea[dir=ltr]{font:normal .9rem/1.5 monospace}label{font-weight:700}select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;background:#fff;color:#183e31;border:1px solid #839e92;border-radius:.6rem;padding:.4rem .6rem;font:inherit}.status{background:#eef7f1;color:#194835;padding:.45rem .7rem;border-radius:.6rem;min-width:0;overflow-wrap:anywhere}.draft{padding:.7rem;border:1px dashed #4b8070;border-radius:.6rem;overflow-wrap:anywhere}
+ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:#1b694e}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a href="/ustaz/learn">← AI ئۇستاز دەرسلىرىگە قايتىش</a>
+<h1>ئەمەلىي تۈر دەپتىرى</h1>
+<p>16-دەرس تۈرى: خەۋەر مەنبەسىنى تەكشۈرۈش، تەكرارنى ئايرىش ۋە ئىنسان تەستىقىنى كۈتىدىغان Agent.</p>
+</header>
+<section aria-labelledby="project-state">
+<h2 id="project-state">تۈرنىڭ ئىلگىرىلىشى</h2>
+<progress id="progress" aria-label="تاماملانغان باسقۇچ" max="4" value="0"></progress>
+<p id="progress-note" role="status">0 / 4 باسقۇچ تاماملاندى.</p>
+<p class="subtle">بۇ يەرلىك سىناق. ھېچنېمە تورغا ياكى تېلېگرامغا ئەۋەتىلمەيدۇ. بۇ تۈر 98 نومۇرلۇق دەرس شەرتىنى ئۆزگەرتمەيدۇ.</p>
+</section>
+<section aria-labelledby="source-title">
+<h2 id="source-title">1. مەنبەنى ئوقۇش</h2>
+<p>تۆۋەندە ئۈچ مەشىق خەۋىرى بار. خەۋەرنىڭ ماۋزۇسى ۋە مەنبە ئۇلانمىسى بولۇشى كېرەك. بىر ماۋزۇنى ئۆچۈرۈپ سىناڭ: سىستېما نېمە دەيدۇ؟</p>
+<label for="source">مەشىق سانلىق مەلۇماتى (JSON)</label>
+<textarea id="source" dir="ltr" rows="7" maxlength="14000" spellcheck="false"></textarea>
+<div class="actions"><button id="source-run" type="button">مەنبەنى تەكشۈرۈش</button><button id="restore" type="button" class="secondary">مەشىق مىسالىنى قايتۇرۇش</button></div>
+<p id="source-result" class="status" role="status">تېخى سىنالمىدى.</p>
+</section>
+<section aria-labelledby="dedupe-title">
+<h2 id="dedupe-title">2. تەكرارنى ئايرىش</h2>
+<p>ئوخشاش ئۇلانمىنىڭ ئاخىرىغا ئىز قوغلاش پارامېتىرى قوشۇلسىمۇ، ئۇنى يېڭى خەۋەر دەپ ھېسابلىماسلىق كېرەك.</p>
+<div class="actions"><button id="dedupe" type="button" disabled>تەكرار خەۋەرنى ئايرىش</button></div>
+<p id="dedupe-result" class="status" role="status">ئاۋۋال مەنبەنى تەكشۈرۈڭ.</p>
+</section>
+<section aria-labelledby="draft-title">
+<h2 id="draft-title">3. لايىھە يېزىش</h2>
+<p>تەكرارسىز تىزىملىكتىن بىر مەنبەنى تاللاڭ. قېلىپتىكى چۈشەندۈرۈشنى ئۆزىڭىزنىڭ جۈملىسى بىلەن ئالماشتۇرۇڭ؛ مەنبە دەلىللىمىگەن پاكىتنى قوشماڭ.</p>
+<label>مەنبە <select id="draft-source" disabled aria-label="لايىھەنىڭ مەنبەسى"></select></label>
+<div class="actions"><button id="draft-make" type="button" disabled>لايىھە قېلىپىنى ئېچىش</button></div>
+<label for="draft">لايىھە تېكىستى</label><textarea id="draft" rows="5" maxlength="2500" disabled></textarea>
+<div class="actions"><button id="draft-review" type="button" disabled>تەكشۈرۈشكە يوللاش</button></div>
+<p id="draft-result" class="status" role="status">تېخى لايىھە يوق.</p>
+</section>
+<section aria-labelledby="review-title">
+<h2 id="review-title">4. ئىنسان تەستىقىنى سىناش</h2>
+<p>لايىھىنى مەنبە بىلەن سېلىشتۇرۇڭ. تېكىست ئۆزگەرسە، بۇرۇنقى تەستىق بىكار بولىدۇ.</p>
+<div id="review-preview" class="draft" hidden><p id="review-text" style="white-space:pre-wrap"></p><p id="review-source" dir="ltr"></p></div>
+<div class="actions"><button id="approve" type="button" disabled>سىناق تەستىقى بېرىش</button><button id="reject" type="button" class="secondary" disabled>تەھرىرلەشكە قايتۇرۇش</button></div>
+<p id="review-result" class="status" role="status">تەكشۈرۈشكە يوللانغان لايىھە يوق.</p>
+</section>
+<section aria-labelledby="notes-title">
+<h2 id="notes-title">تۈر خاتىرىسى</h2>
+<p>قايسى سىناق ئۆتتى؟ نېمە ئىشلىمىدى؟ كېيىن قانداق دەلىل بىلەن قايتا سىنايسىز؟</p>
+<label for="notes">مېنىڭ خاتىرىلىرىم</label><textarea id="notes" rows="5" maxlength="4000"></textarea>
+<p id="save-state" class="subtle" role="status">خاتىرە ۋە ئىلگىرىلەش بۇ توركۆرگۈچتىلا ساقلىنىدۇ.</p>
+</section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'ustaz-project-notebook-v1';
+const EXAMPLE = [
+  {title:'گۇرۇپپا كىتاب ئوقۇش كۈنى ئۆتكۈزدى',url:'https://example.org/news/reading-day'},
+  {title:'كىتاب ئوقۇش كۈنى: قايتا تارقىتىلغان نۇسخا',url:'https://example.org/news/reading-day?utm_source=class'},
+  {title:'كۇتۇپخانىدا Python مەشىقى ئۆتكۈزۈلدى',url:'https://example.org/news/python-practice'}
+];
+const EXAMPLE_TEXT = JSON.stringify(EXAMPLE,null,2);
+const EMPTY = {source:EXAMPLE_TEXT,notes:'',draft:'',selection:'',sourceOk:false,dedupeOk:false,submitted:null,approved:false};
+const LIMIT = {source:14000,notes:4000,draft:2500,selection:650};
+function urlKey(value) {
+  if (typeof value !== 'string' || value.length > 650) throw Error('url');
+  const u=new URL(value);
+  if(u.protocol!=='https:' || u.username || u.password) throw Error('url');
+  u.hash='';
+  for(const key of [...u.searchParams.keys()]) if (/^utm_|^(fbclid|gclid)$/i.test(key)) u.searchParams.delete(key);
+  u.searchParams.sort();
+  u.pathname=u.pathname.replace(/\/+$/,'') || '/';
+  return u.href;
+}
+function parseSource(raw) {
+  const rows=JSON.parse(raw);
+  if(!Array.isArray(rows) || !rows.length || rows.length>30) throw Error('rows');
+  return rows.map(row=>{
+    if(!row || typeof row.title!=='string' || !row.title.trim() || row.title.length>180) throw Error('title');
+    return {title:row.title.trim(),url:urlKey(row.url)};
+  });
+}
+function uniqueRows(rows) {
+  const found=new Set();
+  return rows.filter(row=>{if(found.has(row.url))return false;found.add(row.url);return true;});
+}
+function load() {
+  try {
+    const o=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(!o || typeof o!=='object') return {...EMPTY};
+    const next={...EMPTY};
+    for(const key of Object.keys(LIMIT)) if(typeof o[key]==='string' && o[key].length<=LIMIT[key]) next[key]=o[key];
+    if(o.sourceOk===true) {
+      const rows=parseSource(next.source);
+      next.sourceOk=true;next.dedupeOk=o.dedupeOk===true;
+      if(next.dedupeOk && next.draft.trim() && uniqueRows(rows).some(row=>row.url===next.selection)
+        && o.submitted && o.submitted.text===next.draft.trim() && o.submitted.url===next.selection) {
+        next.submitted={text:next.draft.trim(),url:next.selection};
+        next.approved=o.approved===true;
+      }
+    }
+    return next;
+  } catch { return {...EMPTY}; }
+}
+let state=load();
+let rows=state.sourceOk?parseSource(state.source):[];
+let selectedRows=state.dedupeOk?uniqueRows(rows):[];
+function save() {
+  try {localStorage.setItem(KEY,JSON.stringify(state));$('save-state').textContent='خاتىرە ۋە ئىلگىرىلەش بۇ توركۆرگۈچتىلا ساقلاندى.';}
+  catch {$('save-state').textContent='بۇ توركۆرگۈچ ساقلاشقا يول قويمىدى. بەتنى ياپسىڭىز، ئۆزگەرتىشلەر ساقلانماسلىقى مۇمكىن.';}
+}
+function resetReview() {state.submitted=null;state.approved=false;}
+function populateChoices() {
+  $('draft-source').replaceChildren();
+  for (const row of selectedRows) {
+    const option=document.createElement('option');option.value=row.url;option.textContent=row.title;$('draft-source').append(option);
+  }
+  if(selectedRows.length && !selectedRows.some(row=>row.url===state.selection)) state.selection=selectedRows[0].url;
+  $('draft-source').value=state.selection;
+}
+function render() {
+  const progress=(state.sourceOk?1:0)+(state.dedupeOk?1:0)+(state.submitted?1:0)+(state.approved?1:0);
+  $('progress').value=progress;$('progress-note').textContent=progress+' / 4 باسقۇچ تاماملاندى.';
+  $('source-result').textContent=state.sourceOk ? rows.length+' پارچە مەشىق خەۋىرى ئوقۇلدى.' : 'تېخى سىناقتىن ئۆتمىدى.';
+  $('dedupe').disabled=!state.sourceOk;
+  $('dedupe-result').textContent=state.dedupeOk ? selectedRows.length+' پارچە قالدى؛ '+(rows.length-selectedRows.length)+' تەكرار چىقىرىۋېتىلدى.' : (state.sourceOk?'تەكرارنى ئايرىشقا تەييار.':'ئاۋۋال مەنبەنى تەكشۈرۈڭ.');
+  $('draft-make').disabled=!state.dedupeOk;$('draft-source').disabled=!state.dedupeOk;$('draft').disabled=!state.dedupeOk;
+  $('draft-review').disabled=!state.dedupeOk || !state.selection || state.draft.trim().length<15;
+  $('draft-result').textContent=state.submitted?'لايىھە تەكشۈرۈشكە تەييار.':(state.draft?'تېكىست تەھرىرلەندى؛ قايتا تەكشۈرۈشكە يوللاڭ.':'تېخى لايىھە يوق.');
+  $('review-preview').hidden=!state.submitted;
+  $('review-text').textContent=state.submitted?.text??'';
+  $('review-source').textContent=state.submitted?.url??'';
+  $('approve').disabled=!state.submitted || state.approved;$('reject').disabled=!state.submitted;
+  $('review-result').textContent=state.approved?'سىناق تەستىقى بېرىلدى. ھېچنېمە ئېلان قىلىنمىدى.':(state.submitted?'ئىنسان تەستىقىنى كۈتۈۋاتىدۇ.':'تەكشۈرۈشكە يوللانغان لايىھە يوق.');
+}
+function changeSource() {
+  state.source=$('source').value;state.sourceOk=false;state.dedupeOk=false;state.selection='';rows=[];selectedRows=[];
+  resetReview();populateChoices();render();save();
+}
+$('source').value=state.source;$('notes').value=state.notes;$('draft').value=state.draft;
+$('source').addEventListener('input',changeSource);
+$('restore').addEventListener('click',()=>{$('source').value=EXAMPLE_TEXT;changeSource();});
+$('source-run').addEventListener('click',()=>{
+  try{rows=parseSource(state.source);state.sourceOk=true;render();save();}
+  catch{$('source-result').textContent='JSON شەكلى، ماۋزۇ ياكى HTTPS ئۇلانمىسى خاتا. مەشىق مىسالى بىلەن سېلىشتۇرۇڭ.';}
+});
+$('dedupe').addEventListener('click',()=>{selectedRows=uniqueRows(rows);state.dedupeOk=true;populateChoices();render();save();});
+$('draft-source').addEventListener('change',()=>{state.selection=$('draft-source').value;resetReview();render();save();});
+$('draft-make').addEventListener('click',()=>{
+  const row=selectedRows.find(item=>item.url===state.selection);if(!row)return;
+  if(state.draft.trim()) {
+    $('draft').focus();
+    $('draft-result').textContent='بۇرۇنقى تېكىست ساقلاپ قېلىندى. يېڭى لايىھە ئۈچۈن ئالدى بىلەن خەتنى ئۆزىڭىز تازىلاڭ.';
+    return;
+  }
+  state.draft=row.title+'\n\n[بۇ يەرگە مەنبە دەلىللىگەن قىسقىچە مەزمۇننى يېزىڭ.]';
+  $('draft').value=state.draft;resetReview();render();save();$('draft').focus();
+});
+$('draft').addEventListener('input',()=>{state.draft=$('draft').value;resetReview();render();save();});
+$('draft-review').addEventListener('click',()=>{
+  if(!state.selection || state.draft.trim().length<15 || !state.dedupeOk) return;
+  if(state.draft.includes('[بۇ يەرگە')){$('draft-result').textContent='قېلىپتىكى تىرناق ئىچىدىكى خەتنى ئۆز چۈشەندۈرۈشىڭىزگە ئالماشتۇرۇڭ.';return;}
+  state.submitted={text:state.draft.trim(),url:state.selection};state.approved=false;render();save();
+});
+$('approve').addEventListener('click',()=>{if(!state.submitted)return;state.approved=true;render();save();});
+$('reject').addEventListener('click',()=>{resetReview();render();save();$('draft').focus();});
+$('notes').addEventListener('input',()=>{state.notes=$('notes').value;save();});
+populateChoices();render();
+if ((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/projects'&&'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
+}
+</script>
+</body>
+</html>
