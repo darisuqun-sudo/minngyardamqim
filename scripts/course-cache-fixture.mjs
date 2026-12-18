@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 const course = 'https://fixture.invalid/ustaz/learn';
+const notebook = 'https://fixture.invalid/ustaz/projects';
+const notebookHtml = '<meta name="ustaz-app" content="projects"><h1>Notebook</h1>';
 const valid = '<meta name="ustaz-app" content="course"><h1>Course</h1>';
 const wrong = '<h1>Wrong assistant shell</h1>';
 const response = (text, cache = 'public') => new Response(text, { headers: { 'content-type': 'text/html', 'cache-control': cache } });
 const worker = await readFile('dist/assets/ustaz/sw.js', 'utf8');
 const config = JSON.parse(await readFile('vercel.json', 'utf8'));
 assert.equal(config.trailingSlash, false);
+assert.ok(config.rewrites.some(x => x.source === '/ustaz/projects' && x.destination === '/assets/ustaz/projects.html'));
+assert.match(await readFile('dist/assets/ustaz/projects.html','utf8'), /content="projects"/);
 assert.ok(config.rewrites.some(x => x.source === '/ustaz/learn' && x.destination === '/assets/ustaz/index.html'));
 const html = await readFile('dist/assets/ustaz/index.html','utf8');
 assert.ok(html.includes('<meta name="ustaz-app" content="course">'));
@@ -33,11 +37,11 @@ function fixture(path = '/ustaz/') {
         addAll: async urls => urls.forEach(url => stored.set(url, new Response('asset'))),
       }),
     },
-    fetch: async () => {
+    fetch: async request => {
       if (mode === 'offline') throw new Error('offline');
       if (mode === 'private') return response(valid + 'Private', 'no-store');
       if (mode === 'wrong') return response(wrong);
-      return response(valid);
+      return response((typeof request==='string'?request:request.url)===notebook?notebookHtml:valid);
     },
   });
   function dispatch(name, pathname = '/ustaz/learn', options = {}) {
@@ -55,8 +59,9 @@ function fixture(path = '/ustaz/') {
 const f = fixture();
 await f.dispatch('install');
 await f.dispatch('activate');
-assert.deepEqual(f.deletes, ['ustaz-learning-v11']);
+assert.deepEqual(f.deletes, ['ustaz-learning-v11','ustaz-learning-v12']);
 assert.ok(f.stored.has(course));
+assert.ok(f.stored.has(notebook));
 assert.equal(f.dispatch('fetch', '/ustaz/learn/'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/unknown'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/learn?test=1'), undefined);
@@ -67,6 +72,7 @@ f.setMode('private');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
 f.setMode('offline');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
+assert.equal(await (await f.dispatch('fetch', '/ustaz/projects')).text(), notebookHtml);
 const bad = fixture();
 bad.setMode('wrong');
 await assert.rejects(bad.dispatch('install'));

@@ -12,6 +12,7 @@ async function start() {
     res.redirect(308, '/ustaz/learn' + (queryAt < 0 ? '' : req.originalUrl.slice(queryAt)));
   });
   app.get(/^\/ustaz\/learn$/, (_req, res) => res.sendFile(path.join(course, 'index.html')));
+  app.get(/^\/ustaz\/projects$/, (_req, res) => res.sendFile(path.join(course, 'projects.html')));
   app.get(/^\/ustaz\/(manifest\.webmanifest|sw\.js|icon-192\.png|icon-512\.png)$/, (req, res) => {
     const name = path.basename(req.path);
     if (name === 'sw.js') res.set('Cache-Control', 'no-cache');

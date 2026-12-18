@@ -6,6 +6,7 @@ import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } fr
 
 const copy = {
  ug: {
+   lessonLink: 'مۇناسىۋەتلىك {n}-دەرسنى ئېچىش',
    editorialError: 'قوشۇمچە دەرس يېتەكچىلىرى ۋە تەرجىمىلەر ھازىر يۈكلەنمىدى. ئاساسىي تىزىملىكتىكى مەنبەلەرنى ئاچالايسىز.',
    archive: "تەستىقلانغان خەۋەرلەر", empty: "تەستىقلانغان خەۋەر تېخى يوق.", loadError: "خەۋەر تىزىملىكىنى ھازىر يۈكلىيەلمىدۇق. ئەسلى مەنبەلەرنى ئاچالايسىز.", loading: "يۈكلىنىۋاتىدۇ…", why: "نېمىشقا مۇھىم؟", sourceDate: "ئەسلى ئېلان ۋاقتى", publishedDate: "بۇ تور بەتتە ئېلان قىلىنغان ۋاقىت", bookNotice: "كىتابلارنىڭ ئۆزى ئەسلى تىلىدا؛ تۆۋەندىكىسى ئۇيغۇرچە ئوقۇش پىلانى، تولۇق تەرجىمە ئەمەس.",
    title: 'AI ئۆگىنىش مەنبەلىرى', intro: 'دەرسلىكنىڭ سىرتىدىكى تاللانغان مەنبەلەر. خالىغان بۆلەكنى ئايرىم ئىشلىتەلەيسىز.',
@@ -16,6 +17,7 @@ const copy = {
    thirdParty: 'قويغۇچنى ئاچسىڭىز YouTube غا ئۇلىنىدۇ. سىنلار ئەسلى تىلىدا؛ يېتەكچى ئۇيغۇرچە.'
  },
  en: {
+   lessonLink: 'Open related lesson {n}',
    editorialError: 'Additional guides and translations could not load. The original sources below are still available.',
    archive: "Approved stories", empty: "No approved stories yet.", loadError: "The news archive could not load. The original sources are still available.", loading: "Loading…", why: "Why it matters", sourceDate: "Source date", publishedDate: "Published here", bookNotice: "The books are in their original languages. The Uyghur notes are reading guides, not full translations.",
    title: 'AI learning resources', intro: 'Curated resources outside the course, available independently.',
@@ -26,6 +28,7 @@ const copy = {
    thirdParty: 'The player connects to YouTube when opened. Videos use their original language; notes are in Uyghur.'
  },
  tr: {
+   lessonLink: 'İlgili {n}. dersi aç',
    editorialError: 'Ek rehberler ve çeviriler yüklenemedi. Aşağıdaki özgün kaynaklara erişebilirsiniz.',
    archive: "Onaylanan haberler", empty: "Henüz onaylanan haber yok.", loadError: "Haber arşivi yüklenemedi. Asıl kaynakları açabilirsiniz.", loading: "Yükleniyor…", why: "Neden önemli?", sourceDate: "Kaynak tarihi", publishedDate: "Burada yayımlandı", bookNotice: "Kitaplar özgün dilindedir. Uygurca notlar okuma rehberidir, tam çeviri değildir.",
    title: 'Yapay zekâ öğrenme kaynakları', intro: 'Ders programından bağımsız, seçilmiş kaynaklar.',
@@ -36,6 +39,7 @@ const copy = {
    thirdParty: 'Oynatıcı açıldığında YouTube’a bağlanır. Videolar özgün dilindedir; notlar Uygurcadır.'
  },
  ar: {
+   lessonLink: 'افتح الدرس المرتبط رقم {n}',
    editorialError: 'تعذّر تحميل الأدلة والترجمات الإضافية. لا تزال المصادر الأصلية أدناه متاحة.',
    archive: "الأخبار المعتمدة", empty: "لا توجد أخبار معتمدة بعد.", loadError: "تعذّر تحميل الأرشيف. يمكنك فتح المصادر الأصلية.", loading: "جارٍ التحميل…", why: "لماذا يهمّ؟", sourceDate: "تاريخ المصدر", publishedDate: "تاريخ النشر هنا", bookNotice: "الكتب بلغتها الأصلية. الملاحظات الأويغورية دليل قراءة وليست ترجمة كاملة.",
    title: 'مصادر تعلّم الذكاء الاصطناعي', intro: 'مصادر مختارة يمكنك استخدامها بصورة مستقلة عن الدروس.',
@@ -60,11 +64,21 @@ const videos = [
 ];
 
 const books = [
- { title:'An Introduction to Statistical Learning', author:'James, Witten, Hastie, Tibshirani & Taylor (Python edition)', href:'https://www.statlearning.com/', guide:["Python نى سەل بىلىدىغان، مودېل سىنىقىنى باشلايدىغان ئۆگەنگۈچىگە ماس.", "2-بابتىن باشلاڭ: Statistical Learning. كېيىن Resampling Methods قا ئۆتۈڭ.", "ئوخشاش سانلىق مەلۇماتنى ئۆگىتىش ۋە سىناققا ئىشلەتسەك، نەتىجە نېمىشقا ئىشەنچسىز؟ ئايرىم سىناق توپى بار ۋە يوق ئىككى جەرياننى سىزىڭ."] },
- { title:'Dive into Deep Learning', author:'Aston Zhang et al.', href:'https://d2l.ai/', guide:["Python، تىزىملىك ۋە فۇنكسىيەگە راھەت بولغاندا باشلاڭ.", "Preliminaries، ئاندىن Linear Neural Networks for Regression نى ئوقۇڭ.", "بىر مەشىقتە ئۆگىنىش سۈرئىتىنىلا ئۆزگەرتىڭ. باشقا تەڭشەكلەرنى ئوخشاش قويۇپ، ھەر ئىككى نەتىجىنى خاتىرىلەڭ."] },
- { title:'Deep Learning', author:'Ian Goodfellow, Yoshua Bengio & Aaron Courville', href:'https://www.deeplearningbook.org/', guide:["نېرۋا تورى ۋە مودېل ئۆلچەش ئاساسى بار ئوقۇرمەنگە ماس.", "Machine Learning Basics نى ئوقۇپ، ئاندىن Regularization for Deep Learning نى كۆرۈڭ.", "ئۆگىتىشتىكى خاتالىق تۆۋەنلەپ، سىناقتىكى خاتالىق ئۆرلىسە نېمە كېلىپ چىقىشى مۇمكىن؟ پەرەز، دەلىل ۋە قايتا سىناقنى ئايرىم يېزىڭ."] },
+ { title:'An Introduction to Statistical Learning', author:'James, Witten, Hastie, Tibshirani & Taylor (Python edition)', href:'https://www.statlearning.com/', lesson:17, guide:["Python نى سەل بىلىدىغان، مودېل سىنىقىنى باشلايدىغان ئۆگەنگۈچىگە ماس.", "2-بابتىن باشلاڭ: Statistical Learning. كېيىن Resampling Methods قا ئۆتۈڭ.", "ئوخشاش سانلىق مەلۇماتنى ئۆگىتىش ۋە سىناققا ئىشلەتسەك، نەتىجە نېمىشقا ئىشەنچسىز؟ ئايرىم سىناق توپى بار ۋە يوق ئىككى جەرياننى سىزىڭ."] },
+ { title:'Dive into Deep Learning', author:'Aston Zhang et al.', href:'https://d2l.ai/', lesson:18, guide:["Python، تىزىملىك ۋە فۇنكسىيەگە راھەت بولغاندا باشلاڭ.", "Preliminaries، ئاندىن Linear Neural Networks for Regression نى ئوقۇڭ.", "بىر مەشىقتە ئۆگىنىش سۈرئىتىنىلا ئۆزگەرتىڭ. باشقا تەڭشەكلەرنى ئوخشاش قويۇپ، ھەر ئىككى نەتىجىنى خاتىرىلەڭ."] },
+ { title:'Deep Learning', author:'Ian Goodfellow, Yoshua Bengio & Aaron Courville', href:'https://www.deeplearningbook.org/', lesson:18, guide:["نېرۋا تورى ۋە مودېل ئۆلچەش ئاساسى بار ئوقۇرمەنگە ماس.", "Machine Learning Basics نى ئوقۇپ، ئاندىن Regularization for Deep Learning نى كۆرۈڭ.", "ئۆگىتىشتىكى خاتالىق تۆۋەنلەپ، سىناقتىكى خاتالىق ئۆرلىسە نېمە كېلىپ چىقىشى مۇمكىن؟ پەرەز، دەلىل ۋە قايتا سىناقنى ئايرىم يېزىڭ."] },
 ];
 
+// Link reviewed articles to course concepts, without changing the public archive.
+const newsLessons = new Map<string, number>([
+  ['news-20261218-huggingface', 26],
+  ['news-20261217-google', 23],
+]);
+function LessonLink({ lesson, lang }: { lesson: number; lang: AppLanguage }) {
+ return <a className="ai-source-link" href={'/ustaz/learn#lesson-'+lesson} lang={lang} dir={lang==='ar'||lang==='ug'?'rtl':'ltr'}>
+   <BookOpen size={14} aria-hidden="true"/>{copy[lang].lessonLink.replace('{n}',String(lesson))}
+ </a>;
+}
 function SourceLink({ href, label, name }: {href:string;label:string;name:string}) {
  return <a className="ai-source-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={label+': '+name}>
    <ExternalLink size={14} aria-hidden="true"/>{label}
@@ -109,15 +123,17 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        <header><span className="studio-icon"><Newspaper size={20} aria-hidden="true"/></span><h3 id="ai-news-title">{c.news}</h3></header>
        <p className="ai-resource-note">{c.note}</p>
        <h4>{c.archive}</h4>
-       {news.articles.length>0?<ul>{news.articles.map(article=><li key={article.id}>
+       {news.articles.length>0?<ul>{news.articles.map(article=>{const lesson=newsLessons.get(article.id);return <li key={article.id}>
          <details open={article===news.articles[0]}>
            <summary lang="ug" dir="rtl">{article.title}</summary>
            <p lang="ug" dir="rtl">{article.summary}</p>
            <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
            <p className="ai-resource-note">{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time> · {c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></p>
-           <SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
+           <div className="ai-resource-actions"><SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
+             {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
+           </div>
          </details>
-       </li>)}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}
+       </li>})}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}
        <p className="ai-resource-tag">{c.newsStatus}</p>
        <ul>{sources.map(s=><li key={s.href}><a className="ai-feed-link" href={s.href} target="_blank" rel="noopener noreferrer"><span dir="ltr" lang="en">{s.name}</span><ExternalLink size={14} aria-hidden="true"/></a></li>)}</ul>
      </section>
@@ -126,10 +142,11 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        <p className="ai-resource-note">{c.thirdParty}</p>
        <ul>{catalog.map(v=><li key={v.id}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{v.title}</strong><span>{v.author}</span></div>
-         <details><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol><p lang="ug" dir="rtl"><strong>{v.lesson}-دەرسكە ماس.</strong></p></details>
+         <details><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
          <div className="ai-resource-actions">
            <button type="button" aria-expanded={player===v.id} aria-controls={'ai-player-'+v.id} onClick={()=>setPlayer(player===v.id?null:v.id)}>{player===v.id?c.close:c.play}</button>
            <SourceLink href={'https://www.youtube.com/watch?v='+v.id} label={c.source} name={v.title}/>
+           <LessonLink lesson={v.lesson} lang={lang}/>
          </div>
          <div id={'ai-player-'+v.id} hidden={player!==v.id}>
            {player===v.id&&<iframe title={v.title} loading="lazy" src={'https://www.youtube-nocookie.com/embed/'+v.id}
@@ -143,14 +160,17 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        {editorial.translations.length>0&&<><h4>{c.translated}</h4><ul>{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
          <div className="ai-resource-name"><strong>{tr.title}</strong><span lang="en" dir="ltr">{tr.work} · {tr.author}</span></div>
          <p className="ai-resource-note">{tr.scope}</p>
-         <details><summary>{c.translation}</summary>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}<p><strong>{tr.lesson}-دەرسكە ماس.</strong></p></details>
+         <details><summary>{c.translation}</summary>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
          <div className="ai-resource-actions"><SourceLink href={tr.source} label={c.source} name={tr.work}/>
+           <LessonLink lesson={tr.lesson} lang={lang}/>
            <a className="ai-source-link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr">{tr.license}</a></div>
        </li>)}</ul></>}
        <ul>{books.map(book=><li key={book.href}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{book.title}</strong><span>{book.author}</span></div>
          <details><summary>{c.reading}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{book.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
-         <SourceLink href={book.href} label={c.source} name={book.title}/>
+         <div className="ai-resource-actions"><SourceLink href={book.href} label={c.source} name={book.title}/>
+           <LessonLink lesson={book.lesson} lang={lang}/>
+         </div>
        </li>)}</ul>
      </section>
    </div>

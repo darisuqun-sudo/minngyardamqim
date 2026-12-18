@@ -71,3 +71,9 @@ assert.match(css, /@container \(width < 28rem\)/);
 assert.match(css, /prefers-reduced-motion: reduce/);
 assert.match(css, /focus-visible/);
 console.log('PASS: AI home in four languages, focused shortcuts, separate resources, opt-in embeds, module visibility and responsive CSS gates.');
+
+const { canOpenCourseLesson, readCourseProgress, courseLink } = await import('../src/ustazProgress.ts');
+assert.equal(readCourseProgress(null),undefined);
+assert.equal(canOpenCourseLesson(5,new Set([0,1])),false);
+assert.deepEqual(readCourseProgress({active:3,done:[0,6],review:[6,1],best:{1:75}}),{current:1,resume:1,needsReview:1,completed:1,score:75});
+assert.equal(courseLink(1,'practice'),'/ustaz/learn#practice-2');

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, Bot, Code2, Globe, Sparkles, type LucideIcon } from 'lucide-react';
 import type { AppLanguage, NavTab } from '../types';
+import { courseLessonCount, courseLink, courseProgressKey, courseTopics, readCourseProgress } from '../ustazProgress';
 import { AiResources } from './AiResources';
 import { TRANSLATIONS } from '../data/translations';
 import { isSiteTabEnabled, type PublicSiteConfig } from '../siteConfig';
@@ -18,6 +19,42 @@ const learningCopy = {
   tr: { title: 'Yapay Zekâ Eğitmeni', description: 'Temellerden araştırmaya, üç seviyeli Uygurca öğrenme yolu.', action: 'Dersleri aç', levels: ['Başlangıç', 'Orta', 'İleri'], available: '16 ders hazır', intermediate: '8 ders hazır', advanced: '8 ders · iki yol' },
   ar: { title: 'معلّم الذكاء الاصطناعي', description: 'مسار تعلّم بالأويغورية من الأساسيات إلى البحث، في ثلاثة مستويات.', action: 'افتح الدروس', levels: ['مبتدئ', 'متوسط', 'متقدم'], available: '١٦ درسًا متاحًا', intermediate: '٨ دروس متاحة', advanced: '٨ دروس · مساران' },
 } satisfies Record<AppLanguage, { title: string; description: string; action: string; levels: [string, string, string]; available: string; intermediate: string; advanced: string }>;
+
+const resumeCopy = {
+  ug: { title:'دەرسنى داۋاملاشتۇرۇش', intro:'تۇنجى دەرستىن باشلاڭ. ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ.', recent:'ئاخىرقى كۆرگەن دەرس', next:'كېيىنكى مەشىق', review:'قايتىلاشقا تېگىشلىك دەرس', start:'1-دەرسنى باشلاش', resume:'قالغان يەردىن داۋاملاشتۇرۇش', all:'تاماملانغان دەرسلەر', complete:'بارلىق دەرس تاماملاندى. خالىغان دەرستىن قايتىلاڭ.', project:'ئەمەلىي تۈر دەپتىرى', lesson:'دەرس' },
+  en: { title:'Continue learning', intro:'Start with the first lesson. Progress stays in this browser.', recent:'Last lesson', next:'Next practice', review:'Lesson to review', start:'Start lesson 1', resume:'Pick up where you left off', all:'Lessons completed', complete:'You finished all lessons. Revisit any lesson.', project:'Project notebook', lesson:'Lesson' },
+  tr: { title:'Öğrenmeye devam et', intro:'İlk dersten başlayın. İlerlemeniz bu tarayıcıda kalır.', recent:'Son ders', next:'Sıradaki alıştırma', review:'Tekrar edilecek ders', start:'1. derse başla', resume:'Kaldığın yerden devam et', all:'Tamamlanan ders', complete:'Tüm dersler tamamlandı. İstediğiniz dersi tekrar edin.', project:'Proje defteri', lesson:'Ders' },
+  ar: { title:'تابع التعلّم', intro:'ابدأ بالدرس الأول. يبقى تقدّمك في هذا المتصفّح.', recent:'آخر درس', next:'التمرين التالي', review:'درس للمراجعة', start:'ابدأ الدرس الأول', resume:'تابع من حيث توقفت', all:'الدروس المكتملة', complete:'أكملت كل الدروس. راجع أي درس.', project:'دفتر المشاريع', lesson:'الدرس' },
+} satisfies Record<AppLanguage, Record<string, string>>;
+
+function browserCourseProgress() {
+  try { return readCourseProgress(JSON.parse(window.localStorage.getItem(courseProgressKey) || 'null')); } catch { return undefined; }
+}
+
+function CourseContinue({ lang }: { lang: AppLanguage }) {
+  const c = resumeCopy[lang];
+  const [progress, setProgress] = useState(browserCourseProgress);
+  useEffect(() => {
+    const refresh = () => setProgress(browserCourseProgress());
+    window.addEventListener('storage', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => { window.removeEventListener('storage', refresh); window.removeEventListener('pageshow', refresh); };
+  }, []);
+  const lessonLabel = (index: number) => <>{c.lesson} {index + 1} · <bdi lang="ug" dir="rtl">{courseTopics[index]}</bdi></>;
+  return <section className="studio-continue" aria-labelledby="studio-continue-title">
+    <div><h2 id="studio-continue-title">{c.title}</h2>
+      {progress ? <p>{c.all}: <bdi>{progress.completed} / {courseLessonCount}</bdi></p> : <p>{c.intro}</p>}
+      {progress?.completed === courseLessonCount && <p>{c.complete}</p>}
+    </div>
+    <a className="studio-learning-link" href={courseLink(progress?.resume ?? progress?.current ?? 0)}>{progress ? c.resume : c.start}</a>
+    {progress && <ul className="studio-continue-details">
+      <li><a href={courseLink(progress.current)}>{c.recent}: {lessonLabel(progress.current)}</a></li>
+      {progress.resume !== undefined && <li><a href={courseLink(progress.resume, 'practice')}>{c.next}: {lessonLabel(progress.resume)}</a></li>}
+      {progress.needsReview !== undefined && <li><a href={courseLink(progress.needsReview, 'review')}>{c.review}: {lessonLabel(progress.needsReview)}</a></li>}
+    </ul>}
+    <a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a>
+  </section>;
+}
 
 const learningAnchors = ['beginner','intermediate','advanced'] as const;
 
@@ -102,6 +139,8 @@ export function OverviewDashboard({
         </div>
         <WorkspaceIllustration />
       </section>
+
+      <CourseContinue lang={lang} />
 
       <section className="studio-shortcut studio-learning" aria-labelledby="studio-learning-title">
         <span className="studio-icon"><BookOpen size={22} aria-hidden="true" /></span>

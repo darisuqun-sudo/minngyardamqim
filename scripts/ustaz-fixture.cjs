@@ -14,7 +14,7 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
   focus(){this.focused=true;}
   select(){}
  }
- const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link'].map(id=>[id,new El(id)]));
+ const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link','lock-guide'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
  const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
  if(location.hostname==='appassets.androidplatform.net') vm.runInContext('Object.hasOwn=undefined',ctx);
@@ -39,6 +39,9 @@ first.choices.forEach((c,j)=>c[j===0?(answers0[j]+1)%c.length:answers0[j]].oncli
 first.finish.onclick();
 assert.match(first.score.textContent,/75\/100/);
 assert.match(first.feedback[0].textContent,/يىپ ئۇچى/);
+assert.match(first.feedback[0].textContent,/نېمە ئۈچۈن خاتا/);
+assert.deepEqual(Array.from(vm.runInContext('state.review',boot(b.storage).ctx)),[0]);
+assert.equal(s.lesson.children.find(el=>el.id==='transfer-review').open,true);
 assert.equal(first.next.hidden,true);
 assert.equal(s.nav.children[1].disabled,true);
 assert.equal(s.progress.value,0);
@@ -51,6 +54,7 @@ assert.match(first.score.textContent,/100\/100/);
 assert.equal(s.nav.children[1].disabled,false);
 assert.equal(s.progress.value,1);
 assert.equal(first.next.hidden,false);
+assert.equal(vm.runInContext('state.review.length',boot(b.storage).ctx),0);
 assert.equal(boot(b.storage).nodes.nav.children[1].disabled,false);
 first.next.onclick();assert.equal(s.nav.children[1].attributes['aria-current'],'step');
 for(let i=1;i<24;i++){
@@ -176,3 +180,12 @@ for(const tail of ['learn','manifest.webmanifest','sw.js','icon-192.png','icon-5
 }
 assert.doesNotMatch(fs.readFileSync('ustaz-android/AndroidManifest.xml','utf8'),/uses-permission/);
 console.log('PASS: 32 lessons, 98-point gate, independent advanced tracks, deployment decision and research labs, document citations and abstention.');
+
+const linkedLocked=boot({},false,{protocol:'https:',hostname:'fixture.invalid',hash:'#lesson-6'});
+assert.equal(linkedLocked.nodes.nav.children[0].attributes['aria-current'],'step');
+assert.equal(linkedLocked.nodes.nav.children[5].disabled,true);
+assert.match(linkedLocked.nodes['lock-guide'].textContent,/قۇلۇپلانغان/);
+const linkedOpen=boot({'ai-ustaz-pilot-v1':JSON.stringify({done:[0],active:0})},false,{protocol:'https:',hostname:'fixture.invalid',hash:'#lesson-2'});
+assert.equal(linkedOpen.nodes.nav.children[1].attributes['aria-current'],'step');
+assert.equal(vm.runInContext('transferCases.length',linkedOpen.ctx),32);
+assert.equal(vm.runInContext('new Set(transferCases.map(x=>x[0])).size',linkedOpen.ctx),32);
