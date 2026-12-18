@@ -73,6 +73,7 @@ assert.equal(await (await f.dispatch('fetch')).text(), valid);
 f.setMode('offline');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
 assert.equal(await (await f.dispatch('fetch', '/ustaz/projects')).text(), notebookHtml);
+assert.equal(await (await f.dispatch('fetch', '/ustaz/learn#lesson-2')).text(), valid);
 const bad = fixture();
 bad.setMode('wrong');
 await assert.rejects(bad.dispatch('install'));

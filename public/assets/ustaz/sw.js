@@ -40,6 +40,7 @@ self.addEventListener('fetch', event => {
     || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== scope.origin || url.search) return;
+  url.hash = ''; // Lesson links change location, not the cached document.
   const marker = pages.get(url.href);
   if (request.mode === 'navigate' && marker) {
     event.respondWith((async () => {
