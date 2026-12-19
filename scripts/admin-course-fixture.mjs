@@ -19,7 +19,7 @@ const html = renderToStaticMarkup(createElement(AdminCourseWorkspace, {
 assert.equal(saves, 0, 'mounting or previewing must not save data');
 assert.equal([...html.matchAll(/<option /g)].length, 32);
 assert.match(html, /<optgroup label="باشلانغۇچ"/);
-assert.match(html, /98 نومۇرلۇق شەرت/);
+assert.doesNotMatch(html, /98 نومۇرلۇق شەرت/);
 assert.match(html, /شەخسىي مىسال/);
 assert.match(html, /&lt;private-draft&gt;/);
 assert.match(html, /href="\/ustaz\/learn#lesson-1"/);

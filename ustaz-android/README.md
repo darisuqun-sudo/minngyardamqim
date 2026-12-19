@@ -16,7 +16,7 @@ ANDROID_SERIAL=emulator-5554 USTAZ_DISPOSABLE_EMULATOR=yes \
   bash ustaz-android/test/run-offline-smoke.sh /absolute/path/AI-Ustaz-Android-test.apk /absolute/path/ustaz-smoke.apk
 ```
 
-The script clears the pilot's data **on that test emulator**, enables airplane mode, launches the signed APK, and exercises the three levels, the 98-point gate, and the document, release-decision and retrieval labs in Android WebView. A second run verifies local progress and a practice draft after a cold process restart. Do not run this script on a learner's phone or an emulator containing progress you need.
+The script clears the pilot's data **on that test emulator**, enables airplane mode, launches the signed APK, and exercises the three levels, open lesson navigation, and the document, release-decision and retrieval labs in Android WebView. A second run verifies local progress and a practice draft after a cold process restart. Do not run this script on a learner's phone or an emulator containing progress you need.
 
 ### Manual web↔Android progress transfer (0.5.2 candidate)
 

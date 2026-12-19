@@ -72,16 +72,15 @@ assert.match(css, /prefers-reduced-motion: reduce/);
 assert.match(css, /focus-visible/);
 console.log('PASS: AI home in four languages, focused shortcuts, separate resources, opt-in embeds, module visibility and responsive CSS gates.');
 
-const { canOpenCourseLesson, readCourseProgress, courseLink } = await import('../src/ustazProgress.ts');
+const { readCourseProgress, courseLink } = await import('../src/ustazProgress.ts');
 assert.equal(readCourseProgress(null),undefined);
-assert.equal(canOpenCourseLesson(5,new Set([0,1])),false);
-assert.deepEqual(readCourseProgress({active:3,done:[0,6],review:[6,1],best:{1:75}}),{current:1,resume:1,needsReview:1,completed:1,dueCount:0,nextReview:undefined,score:75});
+assert.deepEqual(readCourseProgress({active:3,done:[0,6],review:[6,1],best:{1:75}}),{current:3,resume:3,needsReview:6,completed:2,dueCount:0,nextReview:undefined,score:undefined});
 assert.equal(courseLink(1,'practice'),'/ustaz/learn#practice-2');
 
 const dayMs = 86_400_000, start = 1_700_000_000_000;
 const scheduled = { active:0,done:[0],spacing:{ 0:{startedAt:start,dueAt:start+dayMs,step:0}, 1:{startedAt:start,dueAt:start+3*dayMs,step:1}, 8:{startedAt:start,dueAt:start+dayMs,step:0} } };
 assert.equal(readCourseProgress(scheduled,start).dueCount,0);
-assert.equal(readCourseProgress(scheduled,start+dayMs).dueCount,1);
-assert.equal(readCourseProgress(scheduled,start+4*dayMs).dueCount,2);
+assert.equal(readCourseProgress(scheduled,start+dayMs).dueCount,2);
+assert.equal(readCourseProgress(scheduled,start+4*dayMs).dueCount,3);
 assert.equal(readCourseProgress(scheduled,start).nextReview.lesson,0);
 assert.equal(courseLink(0,'spaced'),'/ustaz/learn#spaced-1');

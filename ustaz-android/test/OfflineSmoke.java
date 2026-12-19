@@ -68,22 +68,22 @@ public final class OfflineSmoke extends Instrumentation {
                     + "const lesson=()=>document.getElementById('lesson');"
                     + "const select=(i,wrong)=>lessons[i].questions.forEach((q,j)=>lesson().querySelectorAll('.choices')[j].children[wrong&&j===0?(q.answer+1)%q.options.length:q.answer].click());"
                     + "const grade=()=>[...lesson().querySelectorAll('button')].find(b=>b.textContent==='جاۋابلارنى تەكشۈرۈش').click();"
-                    + "check(buttons()[1].disabled,'lesson 2 initially locked');"
+                    + "check(buttons().every(b=>!b.disabled),'all lessons initially open');"
                     + "const transferButtons=document.querySelectorAll('#course-transfer button');"
                     + "window.UstazReceiveProgress(JSON.stringify({format:'ustaz-progress',version:1,done:[],best:{0:75}}));"
                     + "check(!transferButtons[2].hidden&&state.best[0]===undefined,'transfer preview writes nothing');"
-                    + "transferButtons[2].click();check(state.best[0]===75&&buttons()[1].disabled,'transfer preserves mastery gate');"
-                    + "select(0,true);grade();check(lesson().querySelector('.feedback.try').textContent.length>0 && lesson().innerText.includes('75/100') && buttons()[1].disabled,'75/100 remains locked');"
-                    + "select(0,false);grade();check(lesson().innerText.includes('100/100') && !buttons()[1].disabled,'100/100 unlocks');"
-                    + "for(let i=1;i<32;i++){check(!buttons()[i].disabled,'lesson '+(i+1)+' unlocks');buttons()[i].click();select(i,false);grade();"
-                    + "if(i===22)check(buttons()[24].disabled&&buttons()[28].disabled,'advanced locked before completing core');"
-                    + "if(i===23){check(!buttons()[24].disabled&&!buttons()[28].disabled,'advanced branches independently unlocked');"
+                    + "transferButtons[2].click();check(state.best[0]===75&&!buttons()[1].disabled,'transfer saves score without a gate');"
+                    + "select(0,true);grade();check(lesson().querySelector('.feedback.try').textContent.length>0 && lesson().innerText.includes('75/100') && !buttons()[1].disabled,'75/100 can continue');"
+                    + "select(0,false);grade();check(lesson().innerText.includes('100/100') && !buttons()[1].disabled,'100/100 can continue');"
+                    + "for(let i=1;i<32;i++){check(!buttons()[i].disabled,'lesson '+(i+1)+' stays open');buttons()[i].click();select(i,false);grade();"
+                    + "if(i===22)check(!buttons()[24].disabled&&!buttons()[28].disabled,'both advanced paths open before core completion');"
+                    + "if(i===23){check(!buttons()[24].disabled&&!buttons()[28].disabled,'advanced branches remain independently open');"
                     + "const panel=lesson().querySelector('[aria-labelledby=document-lab-title]');[...panel.querySelectorAll('button')][3].click();check(panel.innerText.includes('5 / 5'),'document lab five cases');}"
                     + "if(i===27){const panel=lesson().querySelector('[aria-labelledby=engineering-lab-heading]');const controls=[...panel.querySelectorAll('button')]; controls[0].click();controls[1].click();check(panel.innerText.includes('توختىتىڭ'),'engineering holds without evidence');panel.querySelector('input[type=checkbox]').click();controls[1].click();check(panel.innerText.includes('320 ms') && panel.innerText.includes('سىناق چېكىدىن ئۆتتى'),'engineering passes with evidence');}"
                     + "if(i===31){const panel=lesson().querySelector('[aria-labelledby=research-lab-heading]');panel.querySelector('button').click();check(panel.querySelectorAll('tbody tr').length===8,'research lab 8 examples');}}"
                     + "check(document.getElementById('progress').value===32,'32 completed');"
                     + "const draft=document.getElementById('practice');draft.value='offline smoke test';draft.dispatchEvent(new Event('input'));");
-                report.putString("stream", "\nPASS: 32 lessons rendered; 75/100 locked, 100/100 unlocked; both advanced tracks and three offline labs ran.\n");
+                report.putString("stream", "\nPASS: 32 lessons rendered; 75/100 and 100/100 both allow continuation; both advanced tracks and three offline labs ran.\n");
             }
             finish(Activity.RESULT_OK, report);
         } catch (Throwable t) {

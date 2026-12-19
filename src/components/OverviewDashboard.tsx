@@ -42,9 +42,7 @@ function browserCourseProgress() {
   try { return readCourseProgress(JSON.parse(window.localStorage.getItem(courseProgressKey) || 'null')); } catch { return undefined; }
 }
 
-function CourseContinue({ lang }: { lang: AppLanguage }) {
-  const c = resumeCopy[lang];
-  const spacing = spacingCopy[lang];
+function useCourseProgress() {
   const [progress, setProgress] = useState(browserCourseProgress);
   useEffect(() => {
     const refresh = () => setProgress(browserCourseProgress());
@@ -54,13 +52,34 @@ function CourseContinue({ lang }: { lang: AppLanguage }) {
     const timer = window.setInterval(refresh, 60_000);
     return () => { window.removeEventListener('storage', refresh); window.removeEventListener('pageshow', refresh); document.removeEventListener('visibilitychange', refresh); window.clearInterval(timer); };
   }, []);
+  return progress;
+}
+
+type CourseProgress = ReturnType<typeof useCourseProgress>;
+const journeyCopy = {
+  ug: { all: 'دەرس تىزىملىكى', review: 'دەرسلەرنى قايتىلاش', jump: 'ئۆگىنىش پىلانىڭىز' },
+  en: { all: 'Course outline', review: 'Review lessons', jump: 'Your learning plan' },
+  tr: { all: 'Ders planı', review: 'Dersleri tekrar et', jump: 'Öğrenme planınız' },
+  ar: { all: 'خطة الدروس', review: 'راجع الدروس', jump: 'خطّة تعلّمك' },
+} satisfies Record<AppLanguage, Record<string, string>>;
+
+function courseAction(lang: AppLanguage, progress: CourseProgress) {
+  const finished = progress?.completed === courseLessonCount;
+  return {
+    href: finished ? '/ustaz/learn#lesson-list' : courseLink(progress?.resume ?? progress?.current ?? 0),
+    label: finished ? journeyCopy[lang].review : progress ? resumeCopy[lang].resume : resumeCopy[lang].start,
+  };
+}
+
+function CourseContinue({ lang, progress }: { lang: AppLanguage; progress: CourseProgress }) {
+  const c = resumeCopy[lang], spacing = spacingCopy[lang], action = courseAction(lang, progress);
   const lessonLabel = (index: number) => <>{c.lesson} {index + 1} · <bdi lang="ug" dir="rtl">{courseTopics[index]}</bdi></>;
   return <section className="studio-continue" aria-labelledby="studio-continue-title">
-    <div><h2 id="studio-continue-title">{c.title}</h2>
+    <div><h2 id="studio-continue-title">{progress ? c.title : journeyCopy[lang].jump}</h2>
       {progress ? <p>{c.all}: <bdi>{progress.completed} / {courseLessonCount}</bdi></p> : <p>{c.intro}</p>}
       {progress?.completed === courseLessonCount && <p>{c.complete}</p>}
     </div>
-    <a className="studio-learning-link" href={courseLink(progress?.resume ?? progress?.current ?? 0)}>{progress ? c.resume : c.start}</a>
+    <a className="studio-learning-link" href={action.href}>{action.label}</a>
     {progress && <ul className="studio-continue-details">
       <li><a href={courseLink(progress.current)}>{c.recent}: {lessonLabel(progress.current)}</a></li>
       {progress.resume !== undefined && <li><a href={courseLink(progress.resume, 'practice')}>{c.next}: {lessonLabel(progress.resume)}</a></li>}
@@ -124,6 +143,8 @@ export function OverviewDashboard({
   const c = copy[lang];
   const learning = learningCopy[lang];
   const [quickInput, setQuickInput] = useState('');
+  const progress = useCourseProgress();
+  const action = courseAction(lang, progress);
   const enabled = (id: NavTab) => isSiteTabEnabled(id, modules);
   const tools: Shortcut[] = [
     { id:'assistant', title:c.assistant, icon:Bot },
@@ -147,6 +168,10 @@ export function OverviewDashboard({
           <p className="studio-eyebrow"><Sparkles size={16} aria-hidden="true" />{c.brand}</p>
           <h1 id="studio-hero-title">{c.hero}</h1>
           <p className="studio-hero-description">{c.desc}</p>
+          <div className="studio-hero-actions">
+            <a className="studio-hero-start" href={action.href} data-learning-start><BookOpen size={20} aria-hidden="true" />{action.label}</a>
+            <a className="studio-hero-outline" href="/ustaz/learn#levels-title">{journeyCopy[lang].all}</a>
+          </div>
           {enabled('assistant') && (
             <form className="studio-prompt" onSubmit={handleQuickSubmit}>
               <Sparkles size={19} className="studio-prompt-icon" aria-hidden="true" />
@@ -159,7 +184,7 @@ export function OverviewDashboard({
         <WorkspaceIllustration />
       </section>
 
-      <CourseContinue lang={lang} />
+      <CourseContinue lang={lang} progress={progress} />
 
       <section className="studio-shortcut studio-learning" aria-labelledby="studio-learning-title">
         <span className="studio-icon"><BookOpen size={22} aria-hidden="true" /></span>

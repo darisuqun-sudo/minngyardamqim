@@ -158,6 +158,12 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
   max-inline-size: 37rem;
   line-height: 1.85;
 }
+.studio-hero-actions { display:flex; flex-wrap:wrap; gap:.55rem .9rem; align-items:center; margin-block-start:1rem; }
+.studio-hero-actions a { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-block-size:44px; max-inline-size:100%; padding:.55rem .85rem; border-radius:.65rem; font-weight:750; text-align:center; }
+.studio-hero-start { background:#d9f9e5; color:#102f2a; }
+.studio-hero-start:hover { background:#f0fff4; }
+.studio-hero-outline { color:#e4f8eb; text-decoration:underline; text-underline-offset:.25em; }
+.studio-hero-actions a:focus-visible { outline:3px solid #d9f9e5; outline-offset:3px; }
 .studio-illustration { min-inline-size: 0; inline-size: 100%; max-inline-size: 27rem; justify-self: center; }
 .studio-prompt {
   margin-block-start: 1.45rem;

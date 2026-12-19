@@ -452,7 +452,7 @@ export function SupabaseAdminView() {
         : <p role={workspaceError?'alert':'status'}>{workspaceError?'شەخسىي لايىھىلەر يۈكلەنمىدى.':'يۈكلىنىۋاتىدۇ…'}</p>}</section>}
       {panel === 'catalog' && <section className="admin-card">
         <h2>دەرس ۋە مەنبەلەر</h2>
-        <p>ئاممىۋى دەرس بىلەن شەخسىي تەھرىر لايىھىسى ئايرىم. 98 نومۇرلۇق شەرت ۋە ئۆگەنگۈچىلەرنىڭ نەتىجىسى ئۆزگەرمەيدۇ.</p>
+        <p>ئاممىۋى دەرس بىلەن شەخسىي تەھرىر لايىھىسى ئايرىم. ئۆگەنگۈچىلەرنىڭ نەتىجىسى ئۆزگەرمەيدۇ.</p>
         {privateWorkspace ? <AdminCourseWorkspace drafts={privateWorkspace.courses} onSave={draft=>savePrivate('course',draft)} busy={busy||!editorial?.enabled}/>
          : <p role={workspaceError?'alert':'status'}>{workspaceError?'شەخسىي لايىھىلەر يۈكلەنمىدى.':'يۈكلىنىۋاتىدۇ…'}</p>}
         <a className="admin-secondary" href="/ustaz/learn" target="_blank" rel="noopener noreferrer">AI ئۇستازنىڭ دەرسلىرىنى ئېچىش</a>
