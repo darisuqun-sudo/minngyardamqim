@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, ChevronDown, Moon, Search, Sun } from 'lucide-react';
+import { Check, ChevronDown, Moon, Search, Settings, Sun } from 'lucide-react';
 import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
@@ -25,6 +25,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
 
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const mobileSettingsRef = useRef<HTMLDivElement>(null);
+  const mobileSettingsButton = useRef<HTMLButtonElement>(null);
+
   const langRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<HTMLDivElement>(null);
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
@@ -32,6 +36,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      if (mobileSettingsRef.current && !mobileSettingsRef.current.contains(event.target as Node)) {
+        setMobileSettingsOpen(false);
+      }
       if (langRef.current && !langRef.current.contains(event.target as Node)) {
         setLangDropdownOpen(false);
       }
@@ -41,7 +48,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (langDropdownOpen) {
+      if (mobileSettingsOpen) {
+        setMobileSettingsOpen(false);
+        mobileSettingsButton.current?.focus();
+      } else if (langDropdownOpen) {
         setLangDropdownOpen(false);
         document.getElementById('lang-selector-btn')?.focus();
       } else if (themeDropdownOpen) {
@@ -55,7 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [langDropdownOpen, themeDropdownOpen]);
+  }, [langDropdownOpen, themeDropdownOpen, mobileSettingsOpen]);
 
   const languages: { code: AppLanguage; label: string; nativeName: string; flag: string }[] = [
     { code: 'ug', label: 'ئۇيغۇرچە', nativeName: 'Uyghur', flag: '🌙' },
@@ -74,6 +84,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const brand = { ug: 'مىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang];
   const subtitle = { ug: 'خىزمەت بوشلۇقى', en: 'Workspace', tr: 'Çalışma alanı', ar: 'مساحة العمل' }[lang];
+  const settingsLabel = { ug: 'تەڭشەك', en: 'Settings', tr: 'Ayarlar', ar: 'الإعدادات' }[lang];
+  const searchLabel = { ug: 'ئىزدەش', en: 'Search', tr: 'Ara', ar: 'بحث' }[lang];
   const currentLangObj = languages.find((l) => l.code === lang) || languages[0];
 
   return (
@@ -82,14 +94,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       className="sticky top-0 z-50 w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"
     >
       <div className="w-full px-3 sm:px-6 lg:px-8">
-        <div className="flex h-16 min-w-0 items-center justify-between gap-2">
+        <div className="workspace-header-row flex h-16 min-w-0 items-center justify-between gap-2">
           {/* Brand Logo & Title */}
           <button
             type="button"
             onClick={() => {
               setActiveTab('dashboard');
             }}
-            className="group flex min-w-0 items-center gap-2.5 text-start"
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="workspace-header-brand group flex min-w-0 items-center gap-2.5 text-start"
           >
             <div className="workspace-brand-mark">
               <img className="workspace-brand-image" src="/assets/assistant-brand-book-03.webp" alt="" width={40} height={28} />
@@ -111,13 +124,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 id="command-palette-trigger-btn"
                 onClick={onOpenCommandPalette}
-                aria-label={{ ug: "ئىزدەش", en: "Search", tr: "Ara", ar: "بحث" }[lang]}
+                aria-label={searchLabel}
+                dir={isRTL ? 'rtl' : 'ltr'}
                 title="Ctrl+K"
                 className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shadow-xs cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span className="hidden md:inline text-[11px]">
-                  {{ ug: 'ئىزدەش', en: 'Search', tr: 'Ara', ar: 'بحث' }[lang]}
+                <span className="workspace-header-search-label hidden md:inline text-[11px]">
+                  {searchLabel}
                 </span>
                 <kbd className="hidden lg:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-slate-500 border border-slate-300 dark:border-slate-700">
                   Ctrl K
@@ -126,7 +140,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Language Dropdown */}
-            <div className="relative" ref={langRef}>
+            <div className="workspace-desktop-preference relative" ref={langRef}>
               <button
                 id="lang-selector-btn"
                 onClick={() => { setThemeDropdownOpen(false); setLangDropdownOpen(!langDropdownOpen); }}
@@ -174,7 +188,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Theme Mode Selector Dropdown */}
-            <div className="relative" ref={themeRef}>
+            <div className="workspace-desktop-preference relative" ref={themeRef}>
               <button
                 id="theme-toggle-btn"
                 onClick={() => { setLangDropdownOpen(false); setThemeDropdownOpen(!themeDropdownOpen); }}
@@ -218,6 +232,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
 
+            <div className="workspace-mobile-settings" ref={mobileSettingsRef} dir={isRTL ? 'rtl' : 'ltr'}>
+              <button type="button" ref={mobileSettingsButton} className="workspace-header-action"
+                aria-label={settingsLabel} aria-expanded={mobileSettingsOpen} aria-controls="workspace-mobile-preferences"
+                onClick={() => setMobileSettingsOpen(open => !open)}>
+                <Settings size={19} aria-hidden="true" />
+              </button>
+              <div id="workspace-mobile-preferences" className="workspace-mobile-preferences" hidden={!mobileSettingsOpen}>
+                <label>
+                  <span>{t.switchLang}</span>
+                  <select value={lang} onChange={event => setLang(event.target.value as AppLanguage)}>
+                    {languages.map(language => <option key={language.code} value={language.code}>{language.label}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>{t.themeToggle}</span>
+                  <select value={themeMode} onChange={event => setThemeMode(event.target.value as ThemeMode)}>
+                    {themeOptions.map(theme => <option key={theme.id} value={theme.id}>{theme.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
       </div>
