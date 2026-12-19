@@ -83,7 +83,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const brand = { ug: 'مىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang];
-  const subtitle = { ug: 'خىزمەت بوشلۇقى', en: 'Workspace', tr: 'Çalışma alanı', ar: 'مساحة العمل' }[lang];
   const settingsLabel = { ug: 'تەڭشەك', en: 'Settings', tr: 'Ayarlar', ar: 'الإعدادات' }[lang];
   const searchLabel = { ug: 'ئىزدەش', en: 'Search', tr: 'Ara', ar: 'بحث' }[lang];
   const currentLangObj = languages.find((l) => l.code === lang) || languages[0];
@@ -111,9 +110,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="workspace-brand-title">{brand}</span>
               </div>
-              <p className="workspace-brand-caption hidden truncate sm:block">
-                {subtitle}
-              </p>
             </div>
           </button>
 
