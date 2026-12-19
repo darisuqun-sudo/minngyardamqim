@@ -1,8 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpLeft, BookOpen, CircleGauge, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
+import { ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
 import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
+import { AdminSettingsHistory } from './AdminSettingsHistory';
+import { AdminCourseWorkspace } from './AdminCourseWorkspace';
+import { AdminResourceWorkspace } from './AdminResourceWorkspace';
+import type { AdminCourseDraft } from '../adminCourseCatalog';
+import type { AdminResourceDraft } from '../adminResourceDraft';
 import './admin-center.css';
 
 const moduleLabels = {
@@ -13,13 +18,22 @@ const moduleLabels = {
 };
 
 const panels = [
-  { id: 'overview', title: 'ئومۇمىي ئەھۋال', Icon: CircleGauge },
+  { id: 'overview', title: 'بۈگۈنكى ئىشلار', Icon: CircleGauge },
   { id: 'settings', title: 'تور بېكەت تەڭشىكى', Icon: Settings2 },
   { id: 'news', title: 'خەۋەر لايىھىسى', Icon: Newspaper },
+  { id: 'history', title: 'ئېلان تارىخى', Icon: History },
+  { id: 'video', title: 'سىن لايىھىسى', Icon: BookOpen },
+  { id: 'book', title: 'كىتاب لايىھىسى', Icon: BookOpen },
+  { id: 'health', title: 'تەكشۈرۈش', Icon: ShieldCheck },
   { id: 'catalog', title: 'دەرس ۋە مەنبەلەر', Icon: BookOpen },
 ] as const;
 type Panel = typeof panels[number]['id'];
-type Editorial = { revision: number; enabled: boolean; approved: boolean; draft: NewsDraft | null; lastPublished: string | null };
+type QueuedDraft = { draft: NewsDraft; revision: number; approved: boolean };
+type Editorial = { revision: number; enabled: boolean; approved: boolean; draft: NewsDraft | null;
+  lastPublished: string | null; queue?: QueuedDraft[]; queueLimit?: number };
+type AdminWorkspace = { courses: AdminCourseDraft[]; resources: AdminResourceDraft[] };
+type SettingsAuditState = { revision: number; entries: import('../../server/settingsHistory').SettingsHistoryEntry[] };
+type Publication = { article: Article; status: 'published' | 'withdrawn'; withdrawnAt?: string };
 type Library = ReturnType<typeof readPublishedResources>;
 const emptyDraft: NewsDraft = { id: '', title: '', summary: '', why: '', source: 'openai', href: '', sourceDate: '' };
 const emptyNotice = { error: false, text: '' };
@@ -59,6 +73,15 @@ export function SupabaseAdminView() {
   const [preview, setPreview] = useState<NewsDraft>();
   const [editorial, setEditorial] = useState<Editorial>();
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [history, setHistory] = useState<Publication[]>();
+  const [confirmWithdrawal, setConfirmWithdrawal] = useState<Article>();
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [privateWorkspace, setPrivateWorkspace] = useState<AdminWorkspace>();
+  const [settingsAudit, setSettingsAudit] = useState<SettingsAuditState>();
+  const [workspaceError, setWorkspaceError] = useState(false);
+  const [compared, setCompared] = useState<{ id: string; draft: NewsDraft }>();
+  const awaiting = editorial ? Number(Boolean(editorial.draft) && !editorial.approved) + (editorial.queue ?? []).filter(item=>!item.approved).length : undefined;
+  const recent = archive?.[0];
   const signedIn = Boolean(overview);
   const storedDraft = overview?.config.editorialDraft;
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
@@ -68,8 +91,8 @@ export function SupabaseAdminView() {
     setOverview(data); setSettings(data.config); setDraft(data.config.editorialDraft ?? { ...emptyDraft });
   }
   function forgetSession() {
-    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft });
-    setEditorial(undefined); setConfirmPublish(false); setPreview(undefined); setPassword(''); setPanel('overview');
+    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined); setCompared(undefined); setSettingsAudit(undefined);
+    setEditorial(undefined); setConfirmPublish(false); setHistory(undefined); setConfirmWithdrawal(undefined); setPreview(undefined); setPassword(''); setPanel('overview');
   }
   function fail(error: unknown, action: 'login' | 'other') {
     const code = error instanceof AdminError ? error.status : 0;
@@ -104,6 +127,10 @@ export function SupabaseAdminView() {
     let active = true;
     void Promise.allSettled([
       adminRequest<Editorial>('editorial').then(value => { if (active) setEditorial(value); }),
+      adminRequest<AdminWorkspace>('workspace').then(value => { if (active) setPrivateWorkspace(value); })
+        .catch(() => { if(active)setWorkspaceError(true); }),
+      adminRequest<SettingsAuditState>('settings/history').then(value => { if (active) setSettingsAudit(value); }),
+
       fetchManifest(AI_NEWS_MANIFEST, req.signal).then(readPublishedNews)
         .then(value => { if (active) setArchive(value); }).catch(() => { if (active) setNewsError(true); }),
       fetchManifest(EDITORIAL_RESOURCE_MANIFEST, req.signal).then(readPublishedResources)
@@ -128,7 +155,11 @@ export function SupabaseAdminView() {
     await run(async () => {
       // Read current saved fields before merging so the other panel's settings are not overwritten.
       const current = await adminRequest<AdminOverview>('overview');
-      const config = await adminRequest<SiteConfig>('config', 'PUT', { ...current.config, ...patch });
+      const { editorialDraft: _draft, ...common } = current.config;
+      const editorialExpectedRevision = 'editorialDraft' in patch ? editorial?.revision : undefined;
+      const config = await adminRequest<SiteConfig>('config', 'PUT', { ...common, ...patch, editorialExpectedRevision, settingsExpectedRevision:'announcement' in patch ? settingsAudit?.revision : undefined });
+      if ('announcement' in patch) setSettingsAudit(await adminRequest<SettingsAuditState>('settings/history'));
+
       setOverview({ ...current, config });
       setSettings(previous => previous ? { ...previous, editorialDraft: config.editorialDraft, ...('announcement' in patch ? { announcement: config.announcement, modules: config.modules } : {}) } : config);
       if ('editorialDraft' in patch) {
@@ -137,6 +168,67 @@ export function SupabaseAdminView() {
         setConfirmPublish(false);
       }
       setNotice({ error: false, text: message });
+    });
+  }
+  async function manageQueue(action: 'new'|'select', id?: string) {
+    if (!editorial?.enabled || draftChanged) return;
+    await run(async () => {
+      const result = await adminRequest<Editorial>('editorial/queue', 'POST', {action,id,revision:editorial.revision});
+      setEditorial(result); setDraft(result.draft ?? {...emptyDraft}); setPreview(undefined); setCompared(undefined); setConfirmPublish(false);
+      setOverview(previous=>previous ? {...previous,config:{...previous.config,editorialDraft:result.draft??undefined}} : previous);
+      setSettings(previous=>previous ? {...previous,editorialDraft:result.draft??undefined} : previous);
+    });
+  }
+  async function savePrivate(kind: 'course'|'resource', draft: AdminCourseDraft|AdminResourceDraft) {
+    let success = false;
+    await run(async () => {
+      const result = await adminRequest<AdminWorkspace>('workspace','PUT',{kind,draft});
+      setPrivateWorkspace(result); success = true;
+      setNotice({error:false,text:'شەخسىي لايىھە ساقلاندى. ئاممىۋى مەزمۇن ئۆزگەرمىدى.'});
+    });
+    if (!success) throw Error('Private draft not saved');
+  }
+  async function loadSettingsHistory() {
+    try { setSettingsAudit(await adminRequest<SettingsAuditState>('settings/history')); }
+    catch(error) { fail(error,'other'); }
+  }
+  async function restoreSettings(id: string) {
+    if (!settingsAudit || !editorial?.enabled || settingsChanged) return;
+    await run(async () => {
+      const result = await adminRequest<SettingsAuditState & {config:SiteConfig}>('settings/restore','POST',{id,revision:settingsAudit.revision});
+      setSettingsAudit(result);
+      setOverview(previous=>previous?{...previous,config:result.config}:previous);
+      setSettings(result.config);
+      setNotice({error:false,text:'بۇرۇنقى باش بەت ۋە قورال تەڭشىكى ئەسلىگە كەلتۈرۈلدى.'});
+    });
+
+  }
+  async function loadHistory() {
+    setHistoryLoading(true);
+    try {
+      const result = await adminRequest<{ entries: Publication[] }>('editorial/history');
+      setHistory(result.entries);
+    } catch(error) { fail(error, 'other'); }
+    finally { setHistoryLoading(false); }
+  }
+  async function withdrawArticle(article: Article) {
+    if (!editorial?.enabled || confirmWithdrawal !== article) return;
+    await run(async () => {
+      await adminRequest<Publication>('editorial/withdraw', 'POST', { destination: 'website', article });
+      setConfirmWithdrawal(undefined);
+      await loadHistory();
+      try {
+        const response = await fetch(AI_NEWS_MANIFEST, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw Error('Archive unavailable');
+        const current = readPublishedNews(await response.json());
+        if (current.some(item => item.id === article.id || item.href.replace(/\/+$/, '') === article.href.replace(/\/+$/, ''))) {
+          throw Error('Article is still visible');
+        }
+        setArchive(current);
+        setNotice({ error: false, text: 'خەۋەر تور بېكەتتىن قايتۇرۇۋېلىندى؛ تارىختا ساقلىنىدۇ.' });
+      } catch {
+        setNotice({ error: true, text: 'قايتۇرۇۋېلىش قوبۇل قىلىندى، ئەمما ئاممىۋى تىزىملىك تېخى دەلىللەنمىدى. بەتنى يېڭىلاپ تەكشۈرۈڭ.' });
+      }
     });
   }
   async function editorialAction(action: 'approve' | 'publish') {
@@ -214,20 +306,34 @@ export function SupabaseAdminView() {
         <button className="admin-primary" disabled={busy || !ready}>كىرىش</button>
       </form>
     </section> : <>
-      <nav className="admin-nav" aria-label="باشقۇرۇش بۆلەكلىرى">{panels.map(({ id, title, Icon }) =>
+      <div className={'admin-shell'+(panel==='overview'?' admin-shell-today':'')}><nav className="admin-nav" aria-label="باشقۇرۇش بۆلەكلىرى">{panels.map(({ id, title, Icon }) =>
         <button key={id} type="button" aria-current={panel === id ? 'page' : undefined}
-          onClick={() => { setPanel(id); setNotice(emptyNotice); }}><Icon size={18} aria-hidden="true" />{title}</button>
+          disabled={busy || historyLoading}
+          onClick={() => { setPanel(id); setNotice(emptyNotice); setConfirmWithdrawal(undefined); if (id === 'history') void loadHistory(); if(id==='settings')void loadSettingsHistory(); }}><Icon size={18} aria-hidden="true" />{title}</button>
       )}</nav>
+      <div className="admin-work">
       {note}
-      {panel === 'overview' && <section className="admin-card">
-        <h2>ئومۇمىي ئەھۋال</h2>
+      {panel === 'overview' && <section className="admin-card admin-today">
+        <h2>بۈگۈنكى ئىشلار</h2>
         <div className="admin-metrics">
-          <div><strong>{Object.values(overview.config.modules).filter(Boolean).length} / {managedModules.length}</strong><span>ئوچۇق قورال</span></div>
-          <div><strong>{archive?.length ?? '—'}</strong><span>ئېلان قىلىنغان خەۋەر</span></div>
-          <div><strong>{storedDraft ? '1' : '0'}</strong><span>ساقلانغان شەخسىي لايىھە</span></div>
+          <button type="button" onClick={()=>{setPanel('news');setNotice(emptyNotice);}}>
+            <strong>{awaiting ?? '—'}</strong><span>تەستىق كۈتۈۋاتىدۇ</span>
+          </button>
+          <button type="button" onClick={()=>{setPanel('history');setNotice(emptyNotice);void loadHistory();}}>
+            <strong>{recent ? 'خەۋەر ئارخىپى' : '—'}</strong><span>يېقىندا ئېلان قىلىندى</span>
+          </button>
+          <button type="button" onClick={()=>{setPanel('health');setNotice(emptyNotice);}}>
+            <strong>{newsError||catalogError||workspaceError ? 'ئاگاھلاندۇرۇش بار' : 'بوت تەكشۈرۈلمىدى'}</strong><span>تەكشۈرۈش كېرەك</span>
+          </button>
         </div>
-        <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey ? 'تەڭشەلگەن' : 'تەڭشەلمىگەن'}</strong>. بۇ ھالەت مودېل سىنىقى ئەمەس؛ ئاچقۇچنىڭ قىممىتى كۆرسىتىلمەيدۇ.</p>
-        <p>تور بېكەتنىڭ تەڭشىكىنى بۇ يەردە ئۆزگەرتەلەيسىز. دەرس، سىن ۋە كىتاب مەزمۇنى كۆرۈش ئۈچۈنلا كۆرسىتىلىدۇ.</p>
+        {recent && <p>ئەڭ يېڭى تور خەۋىرى: <strong>{recent.title}</strong></p>}
+        <p>ئېلان قىلىش ھەر دائىم تەستىقتىن كېيىن ئايرىم جەزملەشنى تەلەپ قىلىدۇ.</p>
+      </section>}
+      {panel === 'health' && <section className="admin-card"><h2>تەكشۈرۈش كېرەك</h2>
+        <p>تېلېگرام بوتى: <strong>تەكشۈرۈلمىدى</strong>. بۇ بەت بوتنىڭ ئاخىرقى سىنىقىنى بىۋاسىتە ئوقۇمايدۇ.</p>
+        <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
+        <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
+        <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey?'تەڭشەلگەن':'تەڭشەلمىگەن'}</strong>. بۇ مودېل سىنىقى ئەمەس.</p>
       </section>}
       {panel === 'settings' && settings && <form className="admin-card" onSubmit={event => {
         event.preventDefault();
@@ -241,11 +347,33 @@ export function SupabaseAdminView() {
           {managedModules.map(key => <label key={key}><input type="checkbox" checked={settings.modules[key]}
             onChange={event => setSettings({ ...settings, modules: { ...settings.modules, [key]: event.target.checked } })} />{moduleLabels[key]}</label>)}
         </div></fieldset>
-        <button className="admin-primary" disabled={busy || !settingsChanged}>تەڭشەكنى ساقلاش</button>
+        <button className="admin-primary" disabled={busy || !settingsChanged || editorial?.enabled===false}>تەڭشەكنى ساقلاش</button>
       </form>}
+      {panel === 'settings' && settingsAudit && <div className="admin-card">
+        <AdminSettingsHistory entries={settingsAudit.entries} busy={busy||settingsChanged||!editorial?.enabled} onRestore={restoreSettings}/>
+      </div>}
       {panel === 'news' && <section className="admin-card">
         <h2>شەخسىي خەۋەر لايىھىسى</h2>
-        <p>بىر لايىھىنى تەكشۈرۈپ ساقلىيالايسىز. يېڭى لايىھە بۇرۇنقىسىنىڭ ئورنىنى ئالىدۇ. ساقلاش ياكى JSON چۈشۈرۈش خەۋەرنى ئېلان قىلمايدۇ.</p>
+        <p>لايىھىلەرنى ئايرىم ساقلاپ، سېلىشتۇرۇپ تەكشۈرۈڭ. ساقلاش، تەستىقلاش ۋە ئېلان قىلىش ئايرىم.</p>
+        {editorial && <div className="admin-queue">
+          <h3>خەۋەر لايىھە تىزىملىكى ({(editorial.queue?.length ?? 0) + Number(Boolean(storedDraft))} / {editorial.queueLimit ?? 8})</h3>
+          {storedDraft && <p>ھازىر ئوچۇق: <strong>{storedDraft.title}</strong> · {editorial.approved?'تەستىقلانغان':'تەستىق كۈتۈۋاتىدۇ'}</p>}
+          <button type="button" className="admin-secondary" disabled={busy||draftChanged||!storedDraft||!editorial.enabled}
+            onClick={()=>void manageQueue('new')}>ساقلانغاننى تىزىملىككە قويۇپ يېڭى لايىھە باشلاش</button>
+          <ul className="admin-history">{(editorial.queue??[]).map(item=><li key={item.draft.id} className="admin-preview">
+            <strong>{item.draft.title}</strong>
+            <span>{item.approved?'تەستىقلانغان':'تەستىق كۈتۈۋاتىدۇ'}</span>
+            <div className="admin-actions">
+              <button type="button" className="admin-secondary" onClick={()=>setCompared({id:item.draft.id,draft:item.draft})}>سېلىشتۇرۇش</button>
+              <button type="button" className="admin-secondary" disabled={busy||draftChanged||!editorial.enabled} onClick={()=>void manageQueue('select',item.draft.id)}>تەھرىرلەشكە ئېچىش</button>
+            </div>
+          </li>)}</ul>
+          {compared && <div className="admin-compare">
+            <article className="admin-preview"><h4>ھازىرقى لايىھە</h4><p>{draft.title||'لايىھە تېخى يوق'}</p><p>{draft.summary}</p></article>
+            <article className="admin-preview"><h4>تىزىملىكتىكى لايىھە</h4><p>{compared.draft.title}</p><p>{compared.draft.summary}</p>
+              <a href={compared.draft.href} target="_blank" rel="noopener noreferrer">ئەسلى مەنبە</a></article>
+          </div>}
+        </div>}
         {newsError && <p role="alert">ئېلان قىلىنغان خەۋەرلەرنى ئوقۇغىلى بولمىدى.</p>}
         <form onSubmit={event => {
           event.preventDefault();
@@ -268,10 +396,12 @@ export function SupabaseAdminView() {
             <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
           </div>
         </form>
-        {preview && <article className="admin-preview"><p>ئالدىن كۆرۈش · ئېلان قىلىنمىدى</p><h3>{preview.title}</h3><p>{preview.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {preview.why}</p>
-          <p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى مەنبە</a> · <bdi>{preview.sourceDate}</bdi></p>
+        {preview && <div className="admin-compare"><article className="admin-preview">
+          <h3>ئەسلى مەنبە</h3><p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى ماقالىنى ئېچىش</a></p>
+          <p><bdi>{preview.sourceDate}</bdi></p><p>تەرجىمىنى ئەسلى تېكىست بىلەن ئۆزىڭىز سېلىشتۇرۇڭ.</p>
+        </article><article className="admin-preview"><p>ئۇيغۇرچە لايىھە · ئېلان قىلىنمىدى</p><h3>{preview.title}</h3><p>{preview.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {preview.why}</p>
           <button type="button" className="admin-secondary" onClick={downloadDraft}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
-        </article>}
+        </article></div>}
         {storedDraft && editorial?.enabled && JSON.stringify(editorial.draft) === JSON.stringify(storedDraft) && <section className="admin-preview">
           <h3>تورغا چىقىرىش تەستىقى</h3>
           <p><strong>{storedDraft.title}</strong> · {editorial.approved ? 'تەستىقلانغان' : 'تەستىق كۈتۈۋاتىدۇ'}</p>
@@ -295,15 +425,43 @@ export function SupabaseAdminView() {
           <ul>{archive?.map(item => <li key={item.id}><a href={item.href} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul>
         </details>
       </section>}
+      {panel === 'history' && <section className="admin-card">
+        <h2>خەۋەر ئېلان تارىخى</h2>
+        <p>تورغا چىققان ۋە قايتۇرۇۋېلىنغان خەۋەرلەر. لايىھەلەر بۇ تىزىملىككە قوشۇلمايدۇ.</p>
+        <button type="button" className="admin-secondary" disabled={busy || historyLoading}
+          onClick={() => { setNotice(emptyNotice); setConfirmWithdrawal(undefined); void loadHistory(); }}>تارىخنى يېڭىلاش</button>
+        {historyLoading ? <p role="status">ئېلان تارىخى يۈكلىنىۋاتىدۇ…</p> :
+          history?.length ? <ul className="admin-history">{history.map(({ article, status, withdrawnAt }) => <li key={article.id} className="admin-preview">
+            <h3>{article.title}</h3>
+            <p>ئېلان قىلىنغان ۋاقىت: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt}</time></p>
+            {withdrawnAt ? <p>قايتۇرۇۋېلىنغان ۋاقىت: <time dateTime={withdrawnAt} dir="ltr">{withdrawnAt}</time></p> : <p>توردا كۆرۈنىدۇ</p>}
+            {status === 'published' && editorial?.enabled && confirmWithdrawal !== article &&
+              <button type="button" className="admin-secondary" disabled={busy || !!confirmWithdrawal}
+                onClick={() => setConfirmWithdrawal(article)}>ئېلاننى قايتۇرۇۋېلىش</button>}
+            {confirmWithdrawal === article && <div role="group" aria-label="قايتۇرۇۋېلىشنى جەزملەش">
+              <p>«{article.title}» پەقەت بۇ تور بېكەتنىڭ ئاممىۋى تىزىملىكىدىن ئېلىنىدۇ. تارىختا قالىدۇ؛ باشقا سۇپىلارغا تەسىر قىلمايدۇ.</p>
+              <div className="admin-actions">
+                <button type="button" className="admin-primary" disabled={busy} onClick={() => void withdrawArticle(article)}>جەزملەش ۋە قايتۇرۇۋېلىش</button>
+                <button type="button" className="admin-secondary" disabled={busy} onClick={() => setConfirmWithdrawal(undefined)}>ۋاز كېچىش</button>
+              </div>
+            </div>}
+          </li>)}</ul> : history ? <p>ئېلان تارىخى تېخى يوق.</p> : null}
+      </section>}
+      {(panel === 'video'||panel === 'book') && <section className="admin-card">{privateWorkspace ?
+        <AdminResourceWorkspace kind={panel} drafts={privateWorkspace.resources} onSave={draft=>savePrivate('resource',draft)} busy={busy||!editorial?.enabled}/>
+        : <p role={workspaceError?'alert':'status'}>{workspaceError?'شەخسىي لايىھىلەر يۈكلەنمىدى.':'يۈكلىنىۋاتىدۇ…'}</p>}</section>}
       {panel === 'catalog' && <section className="admin-card">
         <h2>دەرس ۋە مەنبەلەر</h2>
-        <p>بۇ بۆلەك ھازىرچە كۆرۈش ئۈچۈنلا. دەرسلەردىكى 98 نومۇرلۇق شەرت ئۆزگەرمىدى.</p>
+        <p>ئاممىۋى دەرس بىلەن شەخسىي تەھرىر لايىھىسى ئايرىم. 98 نومۇرلۇق شەرت ۋە ئۆگەنگۈچىلەرنىڭ نەتىجىسى ئۆزگەرمەيدۇ.</p>
+        {privateWorkspace ? <AdminCourseWorkspace drafts={privateWorkspace.courses} onSave={draft=>savePrivate('course',draft)} busy={busy||!editorial?.enabled}/>
+         : <p role={workspaceError?'alert':'status'}>{workspaceError?'شەخسىي لايىھىلەر يۈكلەنمىدى.':'يۈكلىنىۋاتىدۇ…'}</p>}
         <a className="admin-secondary" href="/ustaz/learn" target="_blank" rel="noopener noreferrer">AI ئۇستازنىڭ دەرسلىرىنى ئېچىش</a>
         {catalogError ? <p role="alert">مەنبەلەر تىزىملىكىنى ئوقۇغىلى بولمىدى.</p> : !catalog ? <p role="status">مەنبەلەر يۈكلىنىۋاتىدۇ…</p> : <>
           <h3>قوشۇمچە سىن دەرسلىرى</h3><ul>{catalog.videos.map(item => <li key={item.id}><bdi>{item.title}</bdi> · {item.lesson}-دەرس</li>)}</ul>
           <h3>كىتاب تەرجىمە پارچىلىرى</h3><ul>{catalog.translations.map(item => <li key={item.id}><a href={item.source} target="_blank" rel="noopener noreferrer">{item.title}</a> · {item.lesson}-دەرس · <bdi>{item.license}</bdi></li>)}</ul>
         </>}
       </section>}
+      </div></div>
     </>}
   </main>;
 }
