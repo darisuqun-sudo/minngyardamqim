@@ -14,7 +14,7 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
   focus(){this.focused=true;}
   select(){}
  }
- const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link','lock-guide'].map(id=>[id,new El(id)]));
+ const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link','course-guide'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
  const findId=(node,id)=>node.id===id?node:node.children.map(c=>findId(c,id)).find(Boolean);
  const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]??findId(nodes.lesson,id)},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
@@ -22,19 +22,21 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
   return {choices:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[1].children),
-   feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.find(x=>x.id==='quiz-submit'),next:all.find(x=>x.id==='quiz-next'),score:all.find(x=>x.id==='quiz-result'),firstMistake:all.find(x=>x.id==='quiz-first-mistake'),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
+   feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.find(x=>x.id==='quiz-submit'),next:all.find(x=>x.id==='quiz-next'),score:all.find(x=>x.id==='quiz-result'),firstMistake:all.find(x=>x.id==='quiz-first-mistake'),done:all.find(x=>x.id==='lesson-done'),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
  return {storage,nodes,ctx,parts};
 }
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}),s=b.nodes;
 assert.equal(s.nav.children.length,32);
-assert.equal(s.nav.children[1].disabled,true);
+assert.equal(Boolean(s.nav.children[1].disabled),false);
 s.nav.children[1].onclick();
+assert.equal(s.nav.children[1].attributes['aria-current'],'step');
+s.nav.children[0].onclick();
 assert.equal(s.nav.children[0].attributes['aria-current'],'step');
 const first=b.parts();
 assert.equal(first.finish.disabled,true);
-assert.equal(first.next.hidden,true);
+assert.equal(first.next.hidden,false);
 const answers0=vm.runInContext('lessons[0].questions.map(q=>q.answer)',b.ctx);
 first.choices.forEach((c,j)=>c[j===0?(answers0[j]+1)%c.length:answers0[j]].onclick());
 first.finish.onclick();
@@ -47,9 +49,9 @@ assert.match(first.feedback[0].textContent,/يىپ ئۇچى/);
 assert.match(first.feedback[0].textContent,/نېمە ئۈچۈن خاتا/);
 assert.deepEqual(Array.from(vm.runInContext('state.review',boot(b.storage).ctx)),[0]);
 assert.equal(s.lesson.children.find(el=>el.id==='transfer-review').open,true);
-assert.equal(first.next.hidden,true);
-assert.equal(s.nav.children[1].disabled,true);
-assert.equal(s.progress.value,0);
+assert.equal(first.next.hidden,false);
+assert.equal(Boolean(s.nav.children[1].disabled),false);
+assert.equal(s.progress.value,1);
 assert.equal(vm.runInContext('state.best[0]',boot(b.storage).ctx),75);
 first.form.children[1].value='My practice';first.form.children[1].oninput();
 assert.equal(boot(b.storage).parts().form.children[1].value,'My practice');
@@ -57,11 +59,11 @@ first.choices[0][answers0[0]].onclick();
 first.finish.onclick();
 assert.match(first.score.textContent,/100\/100/);
 assert.equal(first.firstMistake.hidden,true);
-assert.equal(s.nav.children[1].disabled,false);
+assert.equal(Boolean(s.nav.children[1].disabled),false);
 assert.equal(s.progress.value,1);
 assert.equal(first.next.hidden,false);
 assert.equal(vm.runInContext('state.review.length',boot(b.storage).ctx),0);
-assert.equal(boot(b.storage).nodes.nav.children[1].disabled,false);
+assert.equal(Boolean(boot(b.storage).nodes.nav.children[1].disabled),false);
 first.next.onclick();assert.equal(s.nav.children[1].attributes['aria-current'],'step');
 for(let i=1;i<24;i++){
  const chapter=s.lesson.children.find(el=>el.children[0]?.textContent==='قەدەممۇ قەدەم ئۆگىنىڭ');
@@ -115,8 +117,8 @@ resumed.nodes.nav.children[0].onclick();
 assert.equal(projectOf(resumed),undefined);
 
 const prior=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:6,done:[0,1,6],drafts:{0:'kept'}})});
-assert.equal(prior.nodes.nav.children[2].attributes['aria-current'],'step');
-assert.equal(prior.nodes.nav.children[6].disabled,true);
+assert.equal(prior.nodes.nav.children[6].attributes['aria-current'],'step');
+assert.equal(Boolean(prior.nodes.nav.children[6].disabled),false);
 prior.nodes.nav.children[0].onclick();
 assert.equal(prior.parts().form.children[1].value,'kept');
 assert.equal(prior.parts().next.hidden,false);
@@ -124,8 +126,8 @@ assert.doesNotMatch(html,/id="read-transfer"/);
 const un=boot({},true);un.nodes.nav.children[0].onclick();assert.match(un.nodes['sync-note'].textContent,/ئىشلىمىدى/);
 const advanced=boot(b.storage);
 const n=advanced.nodes.nav.children;
-assert.equal(n[24].disabled,false);assert.equal(n[28].disabled,false);
-assert.equal(n[25].disabled,true);assert.equal(n[29].disabled,true);
+assert.equal(Boolean(n[24].disabled),false);assert.equal(Boolean(n[28].disabled),false);
+assert.equal(Boolean(n[25].disabled),false);assert.equal(Boolean(n[29].disabled),false);
 advanced.nodes.nav.children[23].onclick();
 const choice=advanced.nodes.lesson.children.find(e=>e.children.some(n=>n.textContent==='تەتقىقات يولىنى باشلاش'));
 assert.equal(choice.hidden,false);
@@ -141,7 +143,7 @@ for(let i=28;i<=31;i++){
  if(i<31)passed.next.onclick();
 }
 assert.equal(advanced.nodes.progress.value,28);
-assert.equal(advanced.nodes.nav.children[25].disabled,true);
+assert.equal(Boolean(advanced.nodes.nav.children[25].disabled),false);
 const rpanel=advanced.nodes.lesson.children.find(e=>e.attributes['aria-labelledby']==='research-lab-heading');
 assert.ok(rpanel);
 rpanel.children.find(e=>e.textContent==='ئوخشاش 8 سوئالدا سىناش').onclick();
@@ -185,12 +187,15 @@ for(const tail of ['learn','manifest.webmanifest','sw.js','icon-192.png','icon-5
  assert.ok(rules.indexOf(r)<rules.findIndex(x=>x.source==='/(.*)'));
 }
 assert.doesNotMatch(fs.readFileSync('ustaz-android/AndroidManifest.xml','utf8'),/uses-permission/);
-console.log('PASS: 32 lessons, 98-point gate, independent advanced tracks, deployment decision and research labs, document citations and abstention.');
+console.log('PASS: 32 lessons, open navigation, score feedback and independent completion, independent advanced tracks, deployment decision and research labs, document citations and abstention.');
 
-const linkedLocked=boot({},false,{protocol:'https:',hostname:'fixture.invalid',hash:'#lesson-6'});
-assert.equal(linkedLocked.nodes.nav.children[0].attributes['aria-current'],'step');
-assert.equal(linkedLocked.nodes.nav.children[5].disabled,true);
-assert.match(linkedLocked.nodes['lock-guide'].textContent,/قۇلۇپلانغان/);
+const freshAdvanced=boot({},false,{protocol:'https:',hostname:'fixture.invalid',hash:'#lesson-29'});
+assert.equal(freshAdvanced.nodes.nav.children[28].attributes['aria-current'],'step');
+assert.equal(freshAdvanced.nodes.progress.value,0);
+freshAdvanced.parts().done.onclick();
+assert.equal(freshAdvanced.nodes.progress.value,1);
+assert.deepEqual(Array.from(vm.runInContext('state.done',boot(freshAdvanced.storage).ctx)),[28]);
+assert.equal(vm.runInContext('state.best[28]',boot(freshAdvanced.storage).ctx),undefined);
 const linkedOpen=boot({'ai-ustaz-pilot-v1':JSON.stringify({done:[0],active:0})},false,{protocol:'https:',hostname:'fixture.invalid',hash:'#lesson-2'});
 assert.equal(linkedOpen.nodes.nav.children[1].attributes['aria-current'],'step');
 assert.equal(vm.runInContext('transferCases.length',linkedOpen.ctx),32);

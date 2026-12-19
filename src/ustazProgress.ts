@@ -1,42 +1,27 @@
 export const courseProgressKey = 'ai-ustaz-pilot-v1';
 export const courseLessonCount = 32;
-export const coursePassingScore = 98;
 export const spacedReviewDays = [1, 3, 7] as const;
 const dayMs = 86400000;
 type ScheduledReview = { lesson: number, dueAt: number, step: number };
 const index = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < courseLessonCount;
-
-export function canOpenCourseLesson(lesson: number, done: Set<number>): boolean {
-  if (!index(lesson)) return false;
-  const start = lesson < 24 ? 0 : lesson < 28 ? 24 : 28;
-  for (let i = 0; start > 0 && i < 24; i++) if (!done.has(i)) return false;
-  for (let i = start; i < lesson; i++) if (!done.has(i)) return false;
-  return true;
-}
 
 export function readCourseProgress(raw: unknown, now = Date.now()) {
   if (!raw || typeof raw !== 'object') return undefined;
   const { active, done, best, review, spacing } = raw as {
     active?: unknown, done?: unknown, best?: Record<number, unknown>, review?: unknown, spacing?: unknown,
   };
-  const candidates = new Set(Array.isArray(done) ? done.filter(index) : []);
-  const passed = new Set<number>();
-  for (let i = 0; i < courseLessonCount; i++) {
-    if (candidates.has(i) && canOpenCourseLesson(i, passed)) passed.add(i);
-  }
-  const frontier = [...Array(courseLessonCount).keys()].find(i => !passed.has(i) && canOpenCourseLesson(i, passed));
-  const current = index(active) && canOpenCourseLesson(active, passed) ? active : (frontier ?? 0);
+  const passed = new Set<number>(Array.isArray(done) ? done.filter(index) : []);
+  const frontier = [...Array(courseLessonCount).keys()].find(i => !passed.has(i));
+  const current = index(active) ? active : (frontier ?? 0);
   const end = current < 24 ? 24 : current < 28 ? 28 : 32;
-  const start = current < 24 ? 0 : current < 28 ? 24 : 28;
-  const resume = [...Array(courseLessonCount).keys()].find(i => i >= start && i < end && !passed.has(i) && canOpenCourseLesson(i, passed)) ?? frontier;
-  const needsReview = Array.isArray(review)
-    ? review.find(i => index(i) && canOpenCourseLesson(i, passed))
-    : undefined;
+  const resume = !passed.has(current) ? current
+    : [...Array(end - current - 1).keys()].map(i => current + 1 + i).find(i => !passed.has(i)) ?? frontier;
+  const needsReview = Array.isArray(review) ? review.find(index) : undefined;
   const scheduledReviews: ScheduledReview[] = [];
   if (spacing && typeof spacing === 'object' && !Array.isArray(spacing)) {
     for (let lesson = 0; lesson < courseLessonCount; lesson++) {
       const record = (spacing as Record<number, { startedAt?: number, dueAt?: number, step?: number } | null>)[lesson];
-      if (!canOpenCourseLesson(lesson, passed) || !record) continue;
+      if (!record) continue;
       const { startedAt, dueAt, step } = record;
       if (typeof startedAt !== 'number' || !Number.isSafeInteger(startedAt) || startedAt < 1 ||
           typeof dueAt !== 'number' || !Number.isSafeInteger(dueAt) || dueAt < startedAt + dayMs || dueAt > 4102444800000 ||

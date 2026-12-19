@@ -85,7 +85,7 @@ export function AdminCourseWorkspace({ drafts, onSave, busy = false }: Props) {
   const draft = drafts.find(item => item.lesson === lesson);
   return <section className="admin-card" aria-labelledby="admin-course-title">
     <h2 id="admin-course-title">AI ئۇستاز دەرسلىرىنى باشقۇرۇش</h2>
-    <p>32 دەرس · 3 سەۋىيە. لايىھە ساقلاش ئاممىۋى دەرس، 98 نومۇرلۇق شەرت ياكى ئۆگەنگۈچىنىڭ ئىلگىرىلىشىنى ئۆزگەرتمەيدۇ.</p>
+    <p>32 دەرس · 3 سەۋىيە. لايىھە ساقلاش ئاممىۋى دەرس ياكى ئۆگەنگۈچىنىڭ ئىلگىرىلىشىنى ئۆزگەرتمەيدۇ.</p>
     <label>دەرسنى تاللاش
       <select value={pendingLesson} disabled={busy} onChange={event => setPendingLesson(Number(event.target.value))}>
         {adminCourseLevels.map(level => <optgroup key={level.id} label={level.label}>

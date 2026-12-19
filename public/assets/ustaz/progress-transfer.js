@@ -1,25 +1,12 @@
 (function (root) {
   'use strict';
-  const WIDTH = 32, PASS = 98, LIMIT = 4096;
+  const WIDTH = 32, LIMIT = 4096;
   const FORMAT = 'ustaz-progress', NAME = 'ustaz-progress.json';
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const validLesson = n => Number.isInteger(n) && n >= 0 && n < WIDTH;
   const validScore = n => Number.isInteger(n) && n >= 0 && n <= 100;
   const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-  function unlocked(n, done) {
-    if (!validLesson(n)) return false;
-    for (let i = n >= 28 ? 28 : 0; i < n; i++) if (!done.has(i)) return false;
-    if (n >= 28) for (let i = 0; i < 24; i++) if (!done.has(i)) return false;
-    return true;
-  }
-  function provenDone(candidates, scores) {
-    const out = new Set();
-    for (let i = 0; i < WIDTH; i++) {
-      if (candidates.has(i) && scores[i] >= PASS && unlocked(i, out)) out.add(i);
-    }
-    return out;
-  }
   function scoresFrom(v) {
     const best = {};
     if (record(v)) for (let i = 0; i < WIDTH; i++) {
@@ -29,10 +16,8 @@
   }
   function encode(state) {
     const scores = scoresFrom(state?.best);
-    const candidates = new Set(Array.isArray(state?.done) ? state.done.filter(validLesson) : []);
-    const done = provenDone(candidates, scores);
-    const best = Object.fromEntries(Object.entries(scores).filter(([i]) => unlocked(Number(i), done)));
-    return JSON.stringify({ format: FORMAT, version: 1, done: [...done], best }, null, 2);
+    const done = [...new Set(Array.isArray(state?.done) ? state.done.filter(validLesson) : [])].sort((a,b)=>a-b);
+    return JSON.stringify({ format: FORMAT, version: 1, done, best: scores }, null, 2);
   }
   function decode(source) {
     if (typeof source !== 'string' || source.length > LIMIT) throw Error('size');
@@ -43,10 +28,8 @@
     const done = new Set(v.done);
     if (done.size !== v.done.length || !v.done.every(validLesson)) throw Error('lesson');
     for (const [id, score] of Object.entries(v.best)) {
-      if (!/^\d{1,2}$/.test(id) || String(Number(id)) !== id || !validLesson(Number(id)) || !validScore(score)
-        || !unlocked(Number(id),done)) throw Error('score');
+      if (!/^\d{1,2}$/.test(id) || String(Number(id)) !== id || !validLesson(Number(id)) || !validScore(score)) throw Error('score');
     }
-    if (provenDone(done, v.best).size !== done.size) throw Error('prerequisite');
     return { done: [...done].sort((a,b)=>a-b), best: scoresFrom(v.best) };
   }
   function merge(state, source) {
@@ -65,7 +48,7 @@
     const doc = container.ownerDocument;
     const make = (tag, text) => { const node = doc.createElement(tag); if (text) node.textContent = text; return node; };
     const title = make('strong', 'ئۆگىنىش ئىلگىرىلىشىنى ھۆججەت بىلەن يۆتكەش');
-    const info = make('p', 'پەقەت ئۆتكەن دەرس نومۇرى ۋە ئەڭ يۇقىرى سىناق نومۇرى يۆتكىلىدۇ. خاتىرە ۋە مەشىق جاۋابلىرى يۆتكەلمەيدۇ؛ تورغا يوللانمايدۇ.');
+    const info = make('p', 'پەقەت تاماملانغان دەرس تىزىملىكى ۋە ئەڭ يۇقىرى سىناق نومۇرى يۆتكىلىدۇ. خاتىرە ۋە مەشىق جاۋابلىرى يۆتكەلمەيدۇ؛ تورغا يوللانمايدۇ.');
     const actions = make('div'); actions.className = 'steps';
     const status = make('p'); status.setAttribute('role', 'status');
     const input = make('input'); input.type = 'file'; input.accept = '.json,application/json'; input.hidden = true;
