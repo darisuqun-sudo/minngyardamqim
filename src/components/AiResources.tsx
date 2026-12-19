@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, Newspaper, PlayCircle } from 'lucide-react';
 import type { AppLanguage } from '../types';
 import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
-import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } from '../aiNews';
+import { NewsStory } from './NewsStory';
+import { AI_NEWS_MANIFEST, readPublishedNews, type Article } from '../aiNews';
 
 const copy = {
  ug: {
@@ -114,7 +115,6 @@ export function AiResources({lang}: {lang:AppLanguage}) {
      .finally(()=>window.clearTimeout(timer));
    return()=>{active=false;window.clearTimeout(timer);req.abort()};
  },[]);
- const sourceName:Record<NewsSource,string>={google:'Google AI',openai:'OpenAI News',huggingface:'Hugging Face Blog'};
  return <section className="ai-resource-hub" aria-labelledby="ai-resource-title">
    <div className="studio-section-head ai-resource-heading"><div><h2 id="ai-resource-title">{c.title}</h2><p>{c.intro}</p></div></div>
    {editorialError&&<p className="ai-resource-note" role="status">{c.editorialError}</p>}
@@ -124,15 +124,9 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        <p className="ai-resource-note">{c.note}</p>
        <h4>{c.archive}</h4>
        {news.articles.length>0?<ul>{news.articles.map(article=>{const lesson=newsLessons.get(article.id);return <li key={article.id}>
-         <details open={article===news.articles[0]}>
-           <summary lang="ug" dir="rtl">{article.title}</summary>
-           <p lang="ug" dir="rtl">{article.summary}</p>
-           <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
-           <p className="ai-resource-note">{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time> · {c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></p>
-           <div className="ai-resource-actions"><SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
-             {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
-           </div>
-         </details>
+         <NewsStory article={article} labels={c} publishedAt={article.publishedAt} open={article===news.articles[0]}>
+           {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
+         </NewsStory>
        </li>})}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}
        <p className="ai-resource-tag">{c.newsStatus}</p>
        <ul>{sources.map(s=><li key={s.href}><a className="ai-feed-link" href={s.href} target="_blank" rel="noopener noreferrer"><span dir="ltr" lang="en">{s.name}</span><ExternalLink size={14} aria-hidden="true"/></a></li>)}</ul>
