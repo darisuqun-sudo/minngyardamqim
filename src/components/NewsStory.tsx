@@ -1,0 +1,25 @@
+import type { ReactNode } from 'react';
+import { ExternalLink } from 'lucide-react';
+import type { NewsDraft } from '../aiNews';
+
+export const newsSourceName = { google:'Google AI', openai:'OpenAI News', huggingface:'Hugging Face Blog' } as const;
+export type StoryLabels = { why: string; sourceDate: string; publishedDate: string; source: string; unpublished?: string };
+
+export function NewsStory({ article, labels, open, publishedAt, children }: {
+  article: NewsDraft; labels: StoryLabels; open?: boolean; publishedAt?: string; children?: ReactNode;
+}) {
+  return <details open={open}>
+    <summary lang="ug" dir="rtl">{article.title}</summary>
+    <p lang="ug" dir="rtl">{article.summary}</p>
+    <p><strong>{labels.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
+    <p className="ai-resource-note">{labels.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time>
+      {publishedAt ? <> · {labels.publishedDate}: <time dateTime={publishedAt} dir="ltr">{publishedAt.slice(0,10)}</time></> : labels.unpublished ? <> · {labels.unpublished}</> : null}
+    </p>
+    <div className="ai-resource-actions">
+      <a className="ai-source-link" href={article.href} target="_blank" rel="noopener noreferrer" aria-label={labels.source+': '+newsSourceName[article.source]}>
+        <ExternalLink size={14} aria-hidden="true"/>{labels.source}
+      </a>
+      {children}
+    </div>
+  </details>;
+}

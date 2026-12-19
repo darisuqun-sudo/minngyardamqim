@@ -12,3 +12,6 @@
 1. دەرس تەھرىرىنى نەشر قىلىشتىن بۇرۇن تور ۋە Android دا كونا نومۇر/ئىلگىرىلەشنى ساقلاش سىنىقى.
 2. سىن ۋە كىتاب نەشرى ئۈچۈن ئىجازەت تەكشۈرۈشى، ئېنىق تەستىق ۋە قايتۇرۇۋېلىش سىنىقى.
 3. بوت ھالىتىنى دەلىللەيدىغان ئاخىرقى سىناق ۋاقتى، نەتىجە ۋە گۇۋاھنامە؛ تېلېگرام پارولى ياكى شەخسىي ئۇچۇر يەتكۈزۈلمەيدۇ.
+
+### News reader preview
+The private article preview uses the same story renderer as the published news panel and can switch between a narrow phone column and a wider desktop column. It has no publication timestamp and does not post, save, or approve a draft. The sentence comparison shows only additions and removals relative to the last saved draft; separate metadata changes (ID, source, URL and date) remain visible. If no draft has been saved yet, there is no comparison baseline.

@@ -3,6 +3,7 @@ import { ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Setting
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
 import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
+import { AdminNewsChanges, AdminNewsReaderPreview } from './AdminNewsReaderPreview';
 import { AdminSettingsHistory } from './AdminSettingsHistory';
 import { AdminCourseWorkspace } from './AdminCourseWorkspace';
 import { AdminResourceWorkspace } from './AdminResourceWorkspace';
@@ -396,12 +397,8 @@ export function SupabaseAdminView() {
             <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
           </div>
         </form>
-        {preview && <div className="admin-compare"><article className="admin-preview">
-          <h3>ئەسلى مەنبە</h3><p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى ماقالىنى ئېچىش</a></p>
-          <p><bdi>{preview.sourceDate}</bdi></p><p>تەرجىمىنى ئەسلى تېكىست بىلەن ئۆزىڭىز سېلىشتۇرۇڭ.</p>
-        </article><article className="admin-preview"><p>ئۇيغۇرچە لايىھە · ئېلان قىلىنمىدى</p><h3>{preview.title}</h3><p>{preview.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {preview.why}</p>
-          <button type="button" className="admin-secondary" onClick={downloadDraft}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
-        </article></div>}
+        {preview && <AdminNewsReaderPreview draft={preview} onDownload={downloadDraft}/>}
+        <AdminNewsChanges before={storedDraft} after={draft}/>
         {storedDraft && editorial?.enabled && JSON.stringify(editorial.draft) === JSON.stringify(storedDraft) && <section className="admin-preview">
           <h3>تورغا چىقىرىش تەستىقى</h3>
           <p><strong>{storedDraft.title}</strong> · {editorial.approved ? 'تەستىقلانغان' : 'تەستىق كۈتۈۋاتىدۇ'}</p>
