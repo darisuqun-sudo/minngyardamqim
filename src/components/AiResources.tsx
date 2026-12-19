@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ExternalLink, Newspaper, PlayCircle } from 'lucide-react';
+import { BookOpen, ExternalLink, LibraryBig, Newspaper, PlayCircle } from 'lucide-react';
 import type { AppLanguage } from '../types';
 import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
 import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } from '../aiNews';
@@ -51,6 +51,18 @@ const copy = {
  },
 } satisfies Record<AppLanguage, Record<string, string>>;
 
+const collectionCopy = {
+ ug: { jump:'مەنبە بۆلەكلىرى', latest:'ئەڭ يېڭى', lesson:'{n}-دەرس', newsCount:'خەۋەر', videoCount:'سىن', bookCount:'كىتاب ۋە تەرجىمە' },
+ en: { jump:'Resource sections', latest:'Latest', lesson:'Lesson {n}', newsCount:'stories', videoCount:'videos', bookCount:'books and excerpts' },
+ tr: { jump:'Kaynak bölümleri', latest:'En yeni', lesson:'Ders {n}', newsCount:'haber', videoCount:'video', bookCount:'kitap ve çeviri' },
+ ar: { jump:'أقسام المصادر', latest:'الأحدث', lesson:'الدرس {n}', newsCount:'أخبار', videoCount:'فيديو', bookCount:'كتب ومقتطفات' },
+} satisfies Record<AppLanguage, Record<string,string>>;
+const jumpSections = [
+  { id:'ai-news', heading:'news', Icon:Newspaper },
+  { id:'ai-videos', heading:'videos', Icon:PlayCircle },
+  { id:'ai-library', heading:'books', Icon:LibraryBig },
+] as const;
+
 const sources = [
  { name:'Google AI', href:'https://blog.google/innovation-and-ai/' },
  { name:'OpenAI News', href:'https://openai.com/news/' },
@@ -75,8 +87,9 @@ const newsLessons = new Map<string, number>([
   ['news-20261217-google', 23],
 ]);
 function LessonLink({ lesson, lang }: { lesson: number; lang: AppLanguage }) {
- return <a className="ai-source-link" href={'/ustaz/learn#lesson-'+lesson} lang={lang} dir={lang==='ar'||lang==='ug'?'rtl':'ltr'}>
-   <BookOpen size={14} aria-hidden="true"/>{copy[lang].lessonLink.replace('{n}',String(lesson))}
+ return <a className="ai-source-link ai-lesson-link" href={'/ustaz/learn#lesson-'+lesson} lang={lang} dir={lang==='ar'||lang==='ug'?'rtl':'ltr'}
+   aria-label={copy[lang].lessonLink.replace('{n}',String(lesson))}>
+   <BookOpen size={14} aria-hidden="true"/>{collectionCopy[lang].lesson.replace('{n}',String(lesson))}
  </a>;
 }
 function SourceLink({ href, label, name }: {href:string;label:string;name:string}) {
@@ -86,7 +99,7 @@ function SourceLink({ href, label, name }: {href:string;label:string;name:string
 }
 
 export function AiResources({lang}: {lang:AppLanguage}) {
- const c=copy[lang];
+ const c=copy[lang], collection=collectionCopy[lang];
  const [editorial,setEditorial]=useState(EMPTY_EDITORIAL_RESOURCES);
  const [editorialError,setEditorialError]=useState(false);
  useEffect(()=>{
@@ -116,35 +129,58 @@ export function AiResources({lang}: {lang:AppLanguage}) {
  },[]);
  const sourceName:Record<NewsSource,string>={google:'Google AI',openai:'OpenAI News',huggingface:'Hugging Face Blog'};
  return <section className="ai-resource-hub" aria-labelledby="ai-resource-title">
-   <div className="studio-section-head ai-resource-heading"><div><h2 id="ai-resource-title">{c.title}</h2><p>{c.intro}</p></div></div>
+   <div className="studio-section-head ai-resource-heading">
+     <span className="ai-resource-lead-icon"><LibraryBig size={26} aria-hidden="true"/></span>
+     <div><h2 id="ai-resource-title">{c.title}</h2><p>{c.intro}</p></div>
+   </div>
+   <nav className="ai-resource-jump" aria-label={collection.jump}>
+     {jumpSections.map(({id,heading,Icon})=><button key={id} type="button" aria-controls={id} onClick={()=>{
+       const target=document.getElementById(id+'-title');
+       target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
+     }}><Icon size={16} aria-hidden="true"/>{c[heading]}</button>)}
+   </nav>
    {editorialError&&<p className="ai-resource-note" role="status">{c.editorialError}</p>}
    <div className="ai-resource-grid">
      <section id="ai-news" className="studio-panel ai-resource-panel" aria-labelledby="ai-news-title">
-       <header><span className="studio-icon"><Newspaper size={20} aria-hidden="true"/></span><h3 id="ai-news-title">{c.news}</h3></header>
+       <header><span className="studio-icon"><Newspaper size={20} aria-hidden="true"/></span><h3 id="ai-news-title" tabIndex={-1}>{c.news}</h3>
+         {news.state==='ready'&&<span className="ai-resource-count"><bdi>{news.articles.length}</bdi> {collection.newsCount}</span>}
+       </header>
        <p className="ai-resource-note">{c.note}</p>
-       <h4>{c.archive}</h4>
-       {news.articles.length>0?<ul>{news.articles.map(article=>{const lesson=newsLessons.get(article.id);return <li key={article.id}>
-         <details open={article===news.articles[0]}>
+       <h4 className="ai-resource-subhead">{c.archive}</h4>
+       {news.articles.length>0?<ul>{news.articles.map((article,i)=>{const lesson=newsLessons.get(article.id);return <li key={article.id} className={i===0?'ai-news-item ai-news-latest':'ai-news-item'}>
+         <div className="ai-news-meta">
+           {i===0&&<span className="ai-resource-tag">{collection.latest}</span>}
+           <bdi lang="en">{sourceName[article.source]}</bdi>
+           <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time>
+         </div>
+         <details>
            <summary lang="ug" dir="rtl">{article.title}</summary>
            <p lang="ug" dir="rtl">{article.summary}</p>
            <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
-           <p className="ai-resource-note">{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time> · {c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></p>
+           <div className="ai-news-dates ai-resource-note">
+             <span>{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time></span>
+             <span>{c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></span>
+           </div>
            <div className="ai-resource-actions"><SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
              {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
            </div>
          </details>
        </li>})}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}
-       <p className="ai-resource-tag">{c.newsStatus}</p>
-       <ul>{sources.map(s=><li key={s.href}><a className="ai-feed-link" href={s.href} target="_blank" rel="noopener noreferrer"><span dir="ltr" lang="en">{s.name}</span><ExternalLink size={14} aria-hidden="true"/></a></li>)}</ul>
+       <details className="ai-resource-feeds">
+         <summary>{c.newsStatus}</summary>
+         <ul>{sources.map(s=><li key={s.href}><a className="ai-feed-link" href={s.href} target="_blank" rel="noopener noreferrer"><span dir="ltr" lang="en">{s.name}</span><ExternalLink size={14} aria-hidden="true"/></a></li>)}</ul>
+       </details>
      </section>
      <section id="ai-videos" className="studio-panel ai-resource-panel" aria-labelledby="ai-videos-title">
-       <header><span className="studio-icon"><PlayCircle size={20} aria-hidden="true"/></span><h3 id="ai-videos-title">{c.videos}</h3></header>
+       <header><span className="studio-icon"><PlayCircle size={20} aria-hidden="true"/></span><h3 id="ai-videos-title" tabIndex={-1}>{c.videos}</h3>
+         <span className="ai-resource-count"><bdi>{catalog.length}</bdi> {collection.videoCount}</span>
+       </header>
        <p className="ai-resource-note">{c.thirdParty}</p>
        <ul>{catalog.map(v=><li key={v.id}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{v.title}</strong><span>{v.author}</span></div>
          <details><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
          <div className="ai-resource-actions">
-           <button type="button" aria-expanded={player===v.id} aria-controls={'ai-player-'+v.id} onClick={()=>setPlayer(player===v.id?null:v.id)}>{player===v.id?c.close:c.play}</button>
+           <button type="button" aria-expanded={player===v.id} aria-controls={'ai-player-'+v.id} onClick={()=>setPlayer(player===v.id?null:v.id)}><PlayCircle size={16} aria-hidden="true"/>{player===v.id?c.close:c.play}</button>
            <SourceLink href={'https://www.youtube.com/watch?v='+v.id} label={c.source} name={v.title}/>
            <LessonLink lesson={v.lesson} lang={lang}/>
          </div>
@@ -155,12 +191,13 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        </li>)}</ul>
      </section>
      <section id="ai-library" className="studio-panel ai-resource-panel" aria-labelledby="ai-library-title">
-       <header><span className="studio-icon"><BookOpen size={20} aria-hidden="true"/></span><h3 id="ai-library-title">{c.books}</h3></header>
+       <header><span className="studio-icon"><BookOpen size={20} aria-hidden="true"/></span><h3 id="ai-library-title" tabIndex={-1}>{c.books}</h3>
+         <span className="ai-resource-count"><bdi>{books.length+editorial.translations.length}</bdi> {collection.bookCount}</span>
+       </header>
        <p className="ai-resource-note">{c.bookNotice}</p>
-       {editorial.translations.length>0&&<><h4>{c.translated}</h4><ul>{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
+       {editorial.translations.length>0&&<><h4 className="ai-resource-subhead">{c.translated}</h4><ul>{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
          <div className="ai-resource-name"><strong>{tr.title}</strong><span lang="en" dir="ltr">{tr.work} · {tr.author}</span></div>
-         <p className="ai-resource-note">{tr.scope}</p>
-         <details><summary>{c.translation}</summary>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
+         <details><summary>{c.translation}</summary><p className="ai-resource-note">{tr.scope}</p>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
          <div className="ai-resource-actions"><SourceLink href={tr.source} label={c.source} name={tr.work}/>
            <LessonLink lesson={tr.lesson} lang={lang}/>
            <a className="ai-source-link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr">{tr.license}</a></div>
