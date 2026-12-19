@@ -532,3 +532,55 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
 .studio-continue-notebook{grid-column:1 / -1;justify-self:start;text-decoration:underline;text-underline-offset:.22em}
 .studio-continue a:focus-visible{outline:3px solid #5485d1;outline-offset:3px}
 @media(max-width:560px){.studio-continue{grid-template-columns:1fr}.studio-continue .studio-learning-link{grid-column:1 / -1}}
+
+/* Public learning resources: a scan-friendly index before the full article or guide. */
+.ai-resource-hub { min-inline-size:0; }
+.ai-resource-hub .ai-resource-heading {
+  display:flex; align-items:center; gap:.9rem; padding:clamp(.9rem,2.2vw,1.5rem);
+  border:1px solid var(--workspace-border); border-radius:1.1rem;
+  background:var(--workspace-tint); margin-block-end:.7rem;
+}
+.ai-resource-lead-icon {
+  flex:none; display:grid; place-items:center; inline-size:3.35rem; block-size:3.35rem;
+  border-radius:.85rem; color:var(--workspace-accent); background:var(--workspace-surface);
+}
+.ai-resource-jump { display:flex; flex-wrap:wrap; gap:.45rem; margin-block:.65rem 1rem; }
+.ai-resource-jump button {
+  display:inline-flex; align-items:center; gap:.4rem; min-block-size:44px;
+  padding:.4rem .7rem; border:1px solid var(--workspace-border); border-radius:.65rem;
+  background:var(--workspace-surface); color:var(--workspace-accent); text-align:start; font-weight:700;
+}
+.ai-resource-jump button:hover { background:var(--workspace-tint); }
+.ai-resource-jump button:focus-visible,.ai-resource-hub h3:focus { outline:3px solid var(--workspace-accent); outline-offset:3px; }
+.ai-resource-hub h3 { scroll-margin-block-start:6.5rem; }
+.ai-resource-hub .ai-resource-panel { --resource-strip:#6a9a84; border-block-start:3px solid var(--resource-strip); }
+.ai-resource-hub #ai-videos { --resource-strip:#6289bb; }
+.ai-resource-hub #ai-library { --resource-strip:#ad8a50; }
+.ai-resource-hub .ai-resource-panel header { flex-wrap:wrap; gap:.5rem; }
+.ai-resource-count {
+  display:inline-flex; gap:.29rem; align-items:center; margin-inline-start:auto; padding:.12rem .52rem;
+  color:var(--workspace-muted); background:var(--workspace-tint); border-radius:.55rem; font-size:.78rem;
+  line-height:1.6;
+}
+.ai-resource-subhead { font-size:.88rem; font-weight:750; margin-block:.85rem .25rem; }
+.ai-resource-hub .ai-resource-panel > ul > li {
+  padding:.7rem .75rem; margin-block:.45rem; border:1px solid var(--workspace-border); border-radius:.72rem;
+}
+.ai-resource-hub .ai-resource-panel > ul > li:last-child { padding-block-end:.7rem; }
+.ai-resource-hub .ai-resource-panel > ul > li.ai-news-latest { background:var(--workspace-tint); }
+.ai-resource-hub .ai-resource-panel summary { padding-block:.25rem; line-height:1.6; }
+.ai-resource-hub .ai-news-item summary { font-size:1rem; }
+.ai-news-meta,.ai-news-dates { display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:center; }
+.ai-news-meta { font-size:.78rem; color:var(--workspace-muted); }
+.ai-news-meta time,.ai-news-dates time { display:inline-block; white-space:nowrap; unicode-bidi:isolate; }
+.ai-news-meta .ai-resource-tag { font-size:.74rem; }
+.ai-resource-hub .ai-resource-name { row-gap:.12rem; }
+.ai-resource-hub .ai-resource-name span { font-size:.8rem; }
+.ai-resource-hub .ai-resource-actions { gap:.28rem .45rem; margin-block-start:.25rem; }
+.ai-resource-hub .ai-resource-actions :is(button,a) { min-block-size:44px; }
+.ai-resource-hub .ai-lesson-link { border-radius:.5rem; padding-inline:.45rem; background:var(--workspace-tint); }
+.ai-resource-hub .ai-resource-feeds { margin-block-start:.65rem; }
+@media(max-width:560px) {
+  .ai-resource-jump button { flex:1 1 auto; }
+  .ai-resource-hub .ai-resource-count { margin-inline-start:0; }
+}
