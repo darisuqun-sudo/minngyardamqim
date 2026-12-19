@@ -1,5 +1,5 @@
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import {
   AppLanguage,
   NavTab,
@@ -49,7 +49,7 @@ import {
   INITIAL_MORNING_BRIEFING,
 } from './data/extendedData';
 import { Navbar } from './components/Navbar';
-import { SplitWorkspace, ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
+import { ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { isChatMessage, isWorkspaceBackup, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
 import { OverviewDashboard } from './components/OverviewDashboard';
@@ -132,6 +132,31 @@ function WorkspaceApp() {
   const [requestedTab, setRequestedTab] = useState<NavTab>(() => tabFromHash(window.location.hash) ?? 'dashboard');
   const [moduleUnavailable, setModuleUnavailable] = useState(false);
   const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'tools';
+  const chatShellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activeTab !== 'assistant') return;
+    const viewport = window.visualViewport;
+    const shell = chatShellRef.current;
+    if (!viewport || !shell) return;
+    const fitChat = () => {
+      if (viewport.scale !== 1) {
+        shell.style.removeProperty('--chat-viewport');
+        delete shell.dataset.chatKeyboard;
+        return;
+      }
+      shell.style.setProperty('--chat-viewport', viewport.height + 'px');
+      shell.dataset.chatKeyboard = String(window.innerHeight - viewport.height > 120);
+    };
+    fitChat();
+    viewport.addEventListener('resize', fitChat);
+    window.addEventListener('resize', fitChat);
+    return () => {
+      viewport.removeEventListener('resize', fitChat);
+      window.removeEventListener('resize', fitChat);
+      shell.style.removeProperty('--chat-viewport');
+      delete shell.dataset.chatKeyboard;
+    };
+  }, [activeTab]);
   useEffect(() => {
     const syncRoute = () => {
       setRequestedTab(tabFromHash(window.location.hash) ?? 'dashboard');
@@ -157,23 +182,6 @@ function WorkspaceApp() {
   const [isGoogleDriveModalOpen, setIsGoogleDriveModalOpen] = useState<boolean>(false);
 
   // Chat Sessions and active session state
-  const DEFAULT_INITIAL_WELCOME: ChatMessage = {
-    id: 'msg-welcome',
-    role: 'model',
-    content: `ئەسسالامۇ ئەلەيكۇم! مەن سىزنىڭ كۆپ ئىقتىدارلىق زامانىۋى ئەقلىي ياردەمچىڭىز ۋە سىستېما لايىھە مەسلىھەتچىڭىز.
-
-سىزنىڭ تەلىپىڭىزگە ئاساسەن بارلىق 6 يادرولۇق ئىقتىدار تولۇق ئىشقا ئاشۇرۇلدى:
-1. 🎙️ **ئاۋازلىق كىرگۈزۈش ۋە ئاۋاز چىقىرىش (Voice AI)**
-2. 📅 **ئەقلىي كالېندار & ۋاقىت بۆلەكلىرى (Smart Calendar & Time-Blocking)**
-3. 📚 **شەخسىي بىلىم ئامبىرى & ھۆججەت تەھلىلى (Knowledge Base & RAG)**
-4. 🏗️ **تۈر قۇرۇلمىسى & كود قېلىپلىرى مەركىزى (Project Architect & Code Sandbox)**
-5. ☁️ **سانلىق مەلۇمات زاپاسلاش & يەرلىك ماسلىشىش (Full Data Sovereignty & JSON Backup)**
-6. 💰 **ئادەت يېتىلدۈرۈش & شەخسىي خامچوت باشقۇرۇش (Habits & Personal Finance)**
-
-بۇنىڭدىن باشقا **كېچىلىك ھالەتلەر (Midnight, OLED Black, Sepia)** ۋە كۆپ تىللىق (ئۇيغۇرچە، تۈركچە، ئەرەبچە، ئىنگلىزچە) تولۇق قوللىنىدۇ!`,
-    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-  };
-
   const [chatSessions, setChatSessions] = useState<ChatSession[]>(() => {
     const savedSessions = appStorage.getItem('app_chat_sessions');
     if (savedSessions) {
@@ -202,156 +210,8 @@ function WorkspaceApp() {
         }
       } catch (e) {}
     }
-    return [
-      {
-        id: 'session-pinned-app',
-        title: 'ئەپ ياساش',
-        createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-        pinned: true,
-        messages: [
-          {
-            id: 'msg-app-1',
-            role: 'user',
-            content: 'مۇكەممەل بىر React + TypeScript ئەپ قۇرۇلمىسىنى لايىھەلەپ بەرسىڭىز.',
-            timestamp: '10:00',
-          },
-          {
-            id: 'msg-app-2',
-            role: 'model',
-            content: 'ئەلۋەتتە! زامانىۋى كۆچمە ۋە تور ئەپلىرى ئۈچۈن پۈتۈن قۇرۇلما، مودۇللار ۋە ئېلېمېنتلار تەييارلاندى.',
-            timestamp: '10:01',
-          },
-        ],
-        personaId: 'architect',
-      },
-      {
-        id: 'session-1',
-        title: 'ساقلانمىلارنى ئۆچۈرۈش',
-        createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-        messages: [
-          {
-            id: 'msg-del-1',
-            role: 'user',
-            content: 'تېلېفون ياكى ئەپتىكى ساقلانمىلارنى بىخەتەر ئۆچۈرۈش ئۇسۇلىنى چۈشەندۈرۈپ بەر.',
-            timestamp: '09:30',
-          },
-          {
-            id: 'msg-del-2',
-            role: 'model',
-            content: 'ساقلانمىلارنى ئۆچۈرۈش ئۈچۈن تەڭشەكلەردىن مەخسۇس ئورۇننى تاللاپ ياكى كېشنى تازىلاش كۇنۇپكىسىنى باسسىڭىز بولىدۇ.',
-            timestamp: '09:31',
-          },
-        ],
-        personaId: 'universal',
-      },
-      {
-        id: 'session-2',
-        title: 'ئايپاد قۇلۇپىنى ئېچىش',
-        createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-        messages: [
-          {
-            id: 'msg-ipad-1',
-            role: 'user',
-            content: 'ئايپادنىڭ پارولى ئۇنتۇلۇپ قالغاندا قۇلۇپىنى ئېچىش باسقۇچلىرى قانداق؟',
-            timestamp: '08:15',
-          },
-          {
-            id: 'msg-ipad-2',
-            role: 'model',
-            content: 'ئايپاد قۇلۇپىنى ئېچىش ئۈچۈن Apple ID نى ئىشلىتىش، Finder/iTunes ئارقىلىق ئەسلىگە كەلتۈرۈش ئۇسۇللىرىنى قوللانسىڭىز بولىدۇ.',
-            timestamp: '08:16',
-          },
-        ],
-        personaId: 'universal',
-      },
-      {
-        id: 'session-3',
-        title: 'دردشة جديدة',
-        createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-        messages: [
-          {
-            id: 'msg-ar-1',
-            role: 'user',
-            content: 'مرحبا، كيف يمكنك مساعدتي اليوم؟',
-            timestamp: '07:00',
-          },
-          {
-            id: 'msg-ar-2',
-            role: 'model',
-            content: 'أهلاً بك! أنا مساعدك الذكي، جاهز للمساعدة في البرمجة والترجمة والتنظيم.',
-            timestamp: '07:01',
-          },
-        ],
-        personaId: 'universal',
-      },
-      {
-        id: 'session-4',
-        title: 'سالاملىشىش جاۋابى',
-        createdAt: new Date(Date.now() - 3600000 * 36).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 36).toISOString(),
-        messages: [
-          {
-            id: 'msg-sal-1',
-            role: 'user',
-            content: 'ياخشىمۇسىز!',
-            timestamp: '06:30',
-          },
-          {
-            id: 'msg-sal-2',
-            role: 'model',
-            content: 'ياخشىمۇسىز! قارشى ئالىمەن، بۈگۈن سىزگە قانداق ياردەم بېرەلەيمەن؟',
-            timestamp: '06:31',
-          },
-        ],
-        personaId: 'universal',
-      },
-      {
-        id: 'session-5',
-        title: 'سالاملىشىش ۋە ئەھۋال سوراش',
-        createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-        messages: [
-          {
-            id: 'msg-sal2-1',
-            role: 'user',
-            content: 'ئەھۋاللىرىڭىز ياخشىمۇ؟',
-            timestamp: '05:20',
-          },
-          {
-            id: 'msg-sal2-2',
-            role: 'model',
-            content: 'رەھمەت، مەن سۈنئىي ئەقىل ياردەمچىسى سۈپىتىدە سىزگە ياردەم بېرىشكە تولۇق تەييار!',
-            timestamp: '05:21',
-          },
-        ],
-        personaId: 'universal',
-      },
-      {
-        id: 'session-6',
-        title: 'جاۋاب سالاملىشىش',
-        createdAt: new Date(Date.now() - 3600000 * 60).toISOString(),
-        updatedAt: new Date(Date.now() - 3600000 * 60).toISOString(),
-        messages: [
-          {
-            id: 'msg-sal3-1',
-            role: 'user',
-            content: 'سالام، خىزمەتلەر كۆڭۈللۈك بولسۇن!',
-            timestamp: '04:10',
-          },
-          {
-            id: 'msg-sal3-2',
-            role: 'model',
-            content: 'سىزگىمۇ تىلەكداشمەن! خىزمىتىڭىزگە ئوڭۇشلۇق ۋە ئۇتۇق تىلەيمەن.',
-            timestamp: '04:11',
-          },
-        ],
-        personaId: 'universal',
-      },
-    ];
+    const now = new Date().toISOString();
+    return [{id: 'session-main', title: ({ug:'سۆھبەت', en:'New Chat', tr:'Yeni Sohbet', ar:'محادثة جديدة'})[lang], createdAt: now, updatedAt: now, messages: [], personaId: 'universal'}];
   });
 
   const [activeSessionId, setActiveSessionId] = useState<string>(() => {
@@ -366,11 +226,13 @@ function WorkspaceApp() {
       title: 'سۆھبەت',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      messages: [DEFAULT_INITIAL_WELCOME],
+      messages: [],
       personaId: 'universal',
     };
 
-  const messages = activeChatSession.messages;
+  const messages = useMemo(() => activeChatSession.messages.filter(
+    m => !(m.role === 'model' && /^msg-welcome(?:-\d+)?$/.test(m.id ?? '')),
+  ), [activeChatSession.messages]);
   const [isLoadingChat, setIsLoadingChat] = useState<boolean>(false);
 
   // Selected Gemini Model (Persisted)
@@ -797,21 +659,7 @@ function WorkspaceApp() {
           : 'New Chat',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      messages: [
-        {
-          id: `msg-welcome-${Date.now()}`,
-          role: 'model',
-          content:
-            lang === 'ug'
-              ? 'ئەسسالامۇ ئەلەيكۇم! يېڭى پاراڭ بوشلۇقى قۇرۇلدى. سىزگە قانداق ياردەم قىلالايمەن؟'
-              : lang === 'tr'
-              ? 'Merhaba! Yeni sohbet oturumunuz oluşturuldu. Size nasıl yardımcı olabilirim?'
-              : lang === 'ar'
-              ? 'مرحباً بك! تم إنشاء جلسة محادثة جديدة. كيف يمكنني مساعدتك؟'
-              : 'Hello! A new chat session has been started. How can I help you today?',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ],
+      messages: [],
       personaId: 'universal',
     };
     setChatSessions((prev) => [newSession, ...prev]);
@@ -831,7 +679,7 @@ function WorkspaceApp() {
           title: lang === 'ug' ? 'يېڭى سۆھبەت' : 'New Chat',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          messages: [DEFAULT_INITIAL_WELCOME],
+          messages: [],
           personaId: 'universal',
         };
         setActiveSessionId(fresh.id);
@@ -857,27 +705,13 @@ function WorkspaceApp() {
     );
   };
 
-  const handleClearChat = () => {
-    setChatSessions((prev) =>
-      prev.map((s) =>
-        s.id === activeSessionId
-          ? {
-              ...s,
-              messages: [],
-              updatedAt: new Date().toISOString(),
-            }
-          : s
-      )
-    );
-  };
-
   const handleClearAllSessions = () => {
     const fresh: ChatSession = {
       id: `session-${Date.now()}`,
       title: lang === 'ug' ? 'يېڭى سۆھبەت' : 'New Chat',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      messages: [DEFAULT_INITIAL_WELCOME],
+      messages: [],
       personaId: 'universal',
     };
     setChatSessions([fresh]);
@@ -1358,7 +1192,7 @@ function WorkspaceApp() {
   };
 
   return (
-    <div className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
+    <div ref={chatShellRef} data-chat-page={activeTab === 'assistant'} className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
       <button type="button" className="studio-skip-link" onClick={() => document.getElementById('workspace-main')?.focus()}>
         {{ ug: 'ئاساسىي مەزمۇنغا ئۆتۈش', en: 'Skip to main content', tr: 'Ana içeriğe geç', ar: 'انتقل إلى المحتوى الرئيسي' }[lang]}
       </button>
@@ -1373,9 +1207,9 @@ function WorkspaceApp() {
       />
 
       <ThreePageNavigation lang={lang} active={activeTab} navigate={setActiveTab} account={<VisitorAccountControl lang={lang} />} />
-      <div className="flex flex-1">
+      <div className="studio-route-body flex flex-1">
         <main id="workspace-main" tabIndex={-1} className="studio-app-main min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
-          {siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
+          {activeTab !== 'assistant' && siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
             {siteConfig.announcement.split(/(https:\/\/minngyardamqim-apps\.vercel\.app\/)/g).map((part, index) => index % 2 === 1
               ? <a key={index} href={part} className="underline"><bdi dir="ltr">{part}</bdi></a>
               : part)}
@@ -1476,7 +1310,6 @@ function WorkspaceApp() {
         )}
 
         {activeTab === 'assistant' && (
-          <SplitWorkspace lang={lang} tasks={tasks} notes={notes} navigate={setActiveTab} toggleTask={handleToggleTask}>
           <AssistantChatView
             lang={lang}
             messages={messages}
@@ -1487,7 +1320,6 @@ function WorkspaceApp() {
             onSaveNote={handleSaveNote}
             onSelectModel={handleSelectGeminiModel}
             onSendMessage={handleSendMessage}
-            onClearChat={handleClearChat}
             onCreateNewSession={handleCreateNewSession}
             onSelectSession={handleSelectSession}
             onDeleteSession={handleDeleteSession}
@@ -1497,7 +1329,6 @@ function WorkspaceApp() {
             isLoading={isLoadingChat}
             onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
           />
-          </SplitWorkspace>
         )}
 
         {activeTab === 'calendar' && (
@@ -1739,11 +1570,11 @@ function WorkspaceApp() {
       />
 
       {/* Footer */}
-      <Footer
+      {activeTab !== 'assistant' && <Footer
         lang={lang}
         setActiveTab={setActiveTab}
         onResetAllData={handleResetDefaults}
-      />
+      />}
     </div>
   );
 }
