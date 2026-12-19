@@ -246,7 +246,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                   setSelectedTemplateId(tpl.id);
                   setOutputResult('');
                 }}
-                className={`w-full p-4 rounded-3xl text-left border transition-all relative group ${
+                className={`w-full p-4 rounded-3xl text-start border transition-all relative group ${
                   isSelected
                     ? 'bg-indigo-50 dark:bg-indigo-950/70 border-indigo-500 shadow-xs text-indigo-950 dark:text-indigo-100 ring-1 ring-indigo-500/50'
                     : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-indigo-300'

@@ -356,7 +356,7 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
                   <button
                     key={tpl.id}
                     onClick={() => setSelectedTemplate(tpl.id as ExportTemplateType)}
-                    className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-xs font-medium transition-all text-left cursor-pointer ${
+                    className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-xs font-medium transition-all text-start cursor-pointer ${
                       isSelected
                         ? 'bg-purple-50 dark:bg-purple-950/40 border border-purple-500/50 text-purple-700 dark:text-purple-300 font-bold'
                         : 'bg-neutral-50 dark:bg-neutral-900/40 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-transparent'
