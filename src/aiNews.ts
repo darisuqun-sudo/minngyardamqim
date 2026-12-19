@@ -21,11 +21,11 @@ function isDate(x: unknown, pattern: RegExp): x is string {
   return Number.isFinite(t)&&new Date(t).toISOString().slice(0,pattern===isoDay?10:19)===x.slice(0,pattern===isoDay?10:19);
 }
 function readArticle(value: unknown): Article {
-  if(!isObj(value)||Object.keys(value).length!==exactKeys.length||!exactKeys.every(key=>Object.hasOwn(value,key)))throw Error('Unexpected fields');
+  if(!isObj(value)||Object.keys(value).length!==exactKeys.length||!exactKeys.every(key=>Object.prototype.hasOwnProperty.call(value,key)))throw Error('Unexpected fields');
   const {id,title,summary,why,source,href,sourceDate,publishedAt}=value;
   if(!plain(id,70)||!/^news-[a-z0-9-]+$/.test(id)||!plain(title,170)||!plain(summary,1100)||!plain(why,550)
     ||!isDate(sourceDate,isoDay)||!isDate(publishedAt,isoTime)||sourceDate>publishedAt.slice(0,10)
-    ||typeof source!=='string'||!Object.hasOwn(articleHosts,source)||!plain(href,600))throw Error('Invalid article');
+    ||typeof source!=='string'||!Object.prototype.hasOwnProperty.call(articleHosts,source)||!plain(href,600))throw Error('Invalid article');
   const key=source as NewsSource, uri=new URL(href);
   if(uri.protocol!=='https:'||uri.hostname!==articleHosts[key]||uri.username||uri.password||uri.port||uri.hash||uri.search
     ||uri.pathname==='/'||(key==='huggingface'&&!uri.pathname.startsWith('/blog/')))throw Error('Invalid source');
@@ -42,7 +42,7 @@ export type NewsDraft = Omit<Article, 'publishedAt'>;
 
 export function readNewsDraft(value: unknown, archive: unknown, now = new Date()): NewsDraft {
   const keys = exactKeys.filter(key => key !== 'publishedAt');
-  if (!isObj(value) || Object.keys(value).length !== keys.length || !keys.every(key => Object.hasOwn(value, key))) {
+  if (!isObj(value) || Object.keys(value).length !== keys.length || !keys.every(key => Object.prototype.hasOwnProperty.call(value, key))) {
     throw Error('Unexpected draft fields');
   }
   const stamp = now.toISOString().replace(/\.\d{3}Z$/, 'Z');

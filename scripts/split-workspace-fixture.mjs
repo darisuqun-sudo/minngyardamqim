@@ -11,6 +11,16 @@ assert.equal(tabFromHash('#/anything'), null);
 assert.equal(tabFromHash('#/tools/assistant'), null);
 for (const id of ['dashboard','assistant','tools',...toolPages]) assert.equal(tabFromHash(workspaceHash(id)),id);
 assert.equal(workspaceHash('codeStudio'),'#/tools/codingStudio');
+// Visitor account text renders at startup in browsers older than Object.hasOwn.
+const { VisitorAccountControl } = await import('../src/components/VisitorAccountControl.tsx');
+const nativeHasOwn = Object.hasOwn;
+try {
+  delete Object.hasOwn;
+  const account = renderToStaticMarkup(createElement(VisitorAccountControl,{lang:'ug'}));
+  assert.match(account,/id="visitor-account-button"/);
+} finally {
+  Object.hasOwn = nativeHasOwn;
+}
 const noop=()=>{};
 const css=await readFile(new URL('../src/workspace.css',import.meta.url),'utf8');
 assert.match(css, /block-size: var\(--chat-viewport, 100dvh\)/);

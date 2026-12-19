@@ -13,8 +13,7 @@ for (const icon of manifest.icons) await access('dist' + icon.src);
 const html = await readFile('dist/index.html', 'utf8');
 assert.match(html, /<html lang="ug" dir="rtl">/);
 assert.doesNotMatch(html, /user-scalable=no/);
-assert.match(html, /id="startup-fallback"/);
-assert.match(html, /href="\/ustaz\/learn"/);
+assert.doesNotMatch(html, /id="startup-fallback"/);
 
 const handlers = new Map();
 const deleted = [];
