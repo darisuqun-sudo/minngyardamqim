@@ -99,7 +99,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
       const data = response.status === 204 ? null : await response.json();
       if (!response.ok) {
         const code: unknown = data?.code;
-        setError(typeof code === 'string' && Object.hasOwn(accountErrors, code) ? code as keyof typeof accountErrors : 'unavailable');
+        setError(typeof code === 'string' && Object.prototype.hasOwnProperty.call(accountErrors, code) ? code as keyof typeof accountErrors : 'unavailable');
         return;
       }
       setSession(data ?? { configured: true, account: null });

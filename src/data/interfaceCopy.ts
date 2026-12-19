@@ -1193,7 +1193,7 @@ const interfaceCopy: Record<string, readonly [string, string, string]> = {
 const localeIndex = { ug: 0, tr: 1, ar: 2 } as const;
 
 export function uiText(lang: AppLanguage, english: string, values: readonly unknown[] = []) {
-  const translations = lang !== 'en' && Object.hasOwn(interfaceCopy, english) ? interfaceCopy[english][localeIndex[lang]] : '';
+  const translations = lang !== 'en' && Object.prototype.hasOwnProperty.call(interfaceCopy, english) ? interfaceCopy[english][localeIndex[lang]] : '';
   const text = translations || english;
   return values.length ? text.replace(/\{(\d+)\}/g, (placeholder, index) => Number(index) < values.length ? String(values[Number(index)]) : placeholder) : text;
 }
