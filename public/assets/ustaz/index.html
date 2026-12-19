@@ -24,6 +24,11 @@
 .level-link{display:inline-block;color:#15428d;font-weight:700;padding-block:.25rem}
 .level-link:focus-visible,.project-check input:focus-visible{outline:3px solid #175ac3;outline-offset:3px}
 #lesson-list{scroll-margin-top:1rem}
+.lesson-jumps{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.7rem 1rem}
+.lesson-jumps button{min-block-size:44px}
+.quiz-result:not(:empty){margin-block:.85rem;padding:.55rem .7rem;border:1px solid currentColor;border-radius:.6rem;font-weight:700}
+#quiz-title{scroll-margin-top:1rem}
+#quiz-title:focus,.quiz-result:focus,.quiz-question-title:focus,#practice-area:focus{outline:3px solid #175ac3;outline-offset:3px}
 .project-check label{display:flex;gap:.55rem;align-items:baseline;margin-block:.4rem;cursor:pointer}
 .project-check input{accent-color:#1b56ac;flex:none}
 @media(max-width:760px){.level-grid{grid-template-columns:1fr}}
@@ -2553,13 +2558,21 @@ function save(){try{
  return true;
 }catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.';return false}}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
+function selectLesson(index){
+ if(!canOpen(index,state.done))return;
+ state.active=index;save();
+ if(location.pathname==='/ustaz/learn'&&window.history?.replaceState){
+   try{window.history.replaceState(null,'','#lesson-'+(index+1));}catch{}
+ }
+ render(true);
+}
 function updateNav(){
  let nav=by('nav');clearChildren(nav);
  lessons.forEach((l,i)=>{
    const open=canOpen(i,state.done);
    const b=make('button', i+1+'. '+l.title+(!open?' · قۇلۇپلانغان':state.done.includes(i)?' ✓':''));
    b.type='button';b.disabled=!open;if([8,16,24,28].includes(i))b.className='lab-start';if(i===16)b.id='intermediate-start';if(i===24)b.id='engineering-start';if(i===28)b.id='research-start';if(i===state.active)b.setAttribute('aria-current','step');
-   b.onclick=()=>{if(!canOpen(i,state.done))return;state.active=i;save();render(true)};nav.append(b);
+   b.onclick=()=>selectLesson(i);nav.append(b);
  });
  by('progress').max=lessons.length;by('progress').value=state.done.length;
  by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
@@ -2913,7 +2926,7 @@ function spacingPanel(i,lesson,chapter){
  const solution=make('details');
  solution.append(make('summary',record.step===2?'ئۆلچەم بىلەن سېلىشتۇرۇش':'جاۋابنى سېلىشتۇرۇش'),make('p',task[1]));
  box.append(make('p',task[0]),solution);
- const finish=make('button','بۇ قايتىلاشنى تاماملىدىم');finish.type='button';finish.disabled=true;
+ const finish=make('button','بۇ قايتىلاشنى تاماملىدىم');finish.type='button';finish.id='quiz-submit';finish.disabled=true;
  const status=make('p',due?'ئاۋۋال ئۆزىڭىز جاۋاب بېرىپ، ئاندىن مىسال بىلەن سېلىشتۇرۇڭ.':'ۋاقتى كەلگەندە بۇ باسقۇچنى تاماملىغىلى بولىدۇ.','muted');
  status.setAttribute('role','status');
  solution.ontoggle=()=>{finish.disabled=!solution.open||Date.now()<record.dueAt};
@@ -2938,6 +2951,11 @@ function render(focus){
  updateNav();
  const i=state.active,l=lessons[i],chapter=chapters[i],a=by('lesson');clearChildren(a);
  const title=make('h2',l.title);title.tabIndex=-1;
+ const jumps=make('div',null,'lesson-jumps');
+ const quizTitle=make('h3','چۈشەنچىڭىزنى سىناڭ');quizTitle.id='quiz-title';quizTitle.tabIndex=-1;
+ const jump=(text,id)=>{const button=make('button',text);button.type='button';button.onclick=()=>by(id)?.focus();return button};
+ jumps.append(jump('مەشىققە ئۆتۈش','practice-area'),jump('سىناققا ئۆتۈش','quiz-title'));
+ const duration=i<2?make('p','تەخمىنەن '+(i===0?'10–15':'15–20')+' مىنۇت · ئوقۇش، مەشىق ۋە سىناق','muted'):null;
  const prereq=make('p','نىشان: '+l.goal,'muted');
  const box=make('section',null,'soft');
  box.append(make('h3','مىسال'),(i===3||i===4||l.code)?make('pre',l.example,'code-sample'):make('p',l.example));
@@ -2947,7 +2965,9 @@ function render(focus){
  const guide=make('details'),ul=make('ul');l.rubric.forEach(x=>ul.append(make('li',x)));
  guide.append(make('summary','ئۆز جاۋابىڭىزنى مۇشۇ ئۆلچەم بىلەن سېلىشتۇرۇڭ'),ul);
  form.append(label,answer,reveal('ئاۋۋال يىپ ئۇچىنى كۆرۈڭ',chapter[1]),guide,reveal('ئۈلگە جاۋابنى كۆرۈش',chapter[2],l.answerCode??(i===3||i===4||l.code)));
- a.append(make('p',(i<8?'باشلانغۇچ · ئاساس':i<16?'باشلانغۇچ · ئەمەلىي كود':i<24?'ئوتتۇرا سەۋىيە':i<28?'ئالىي · ئىنژېنېرلىق':'ئالىي · تەتقىقات')+' · '+(i+1)+'/'+lessons.length,'badge'),title,prereq,make('p',l.body),box,alt,chapterPanel(chapter),form,mentorPanel(i));
+ a.append(make('p',(i<8?'باشلانغۇچ · ئاساس':i<16?'باشلانغۇچ · ئەمەلىي كود':i<24?'ئوتتۇرا سەۋىيە':i<28?'ئالىي · ئىنژېنېرلىق':'ئالىي · تەتقىقات')+' · '+(i+1)+'/'+lessons.length,'badge'),title,prereq);
+ if(duration)a.append(duration);
+ a.append(jumps,make('p',l.body),box,alt,chapterPanel(chapter),form,mentorPanel(i));
  if(i===15){
    a.append(capstonePanel());
    if(location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'){
@@ -2964,35 +2984,38 @@ function render(focus){
  extra.append(make('summary','يېڭى ئەھۋالدا سىناپ بېقىڭ · نومۇرغا تەسىر قىلمايدۇ'),
    make('p',transferCases[i][0]),reveal('ئۈلگە جاۋاب بىلەن سېلىشتۇرۇڭ',transferCases[i][1]));
  let spacing=spacingPanel(i,l,chapter);
- a.append(extra,spacing,make('hr'),make('h3','چۈشەنچىڭىزنى سىناڭ'));
+ a.append(extra,spacing,make('hr'),quizTitle);
  const selected=new Map(),feedbacks=[],groups=[];
  const quizNote=make('p','كېيىنكى دەرسنى ئېچىش ئۈچۈن '+PASS+' نومۇر كېرەك. سوئال سانى ئاز بولغاچقا، بۇ سىناقتا ھەممىسىگە توغرا جاۋاب بېرىشىڭىز كېرەك.','muted');
  a.append(quizNote);
  const best=make('p',null,'muted');
  const updateBest=()=>{best.textContent=Number.isInteger(state.best[i])?'ئەڭ يۇقىرى نەتىجىڭىز: '+state.best[i]+'/100':state.done.includes(i)?'بۇ دەرس بۇرۇن تاماملانغان.':''};
  updateBest();a.append(best);
- const finish=make('button','جاۋابلارنى تەكشۈرۈش','primary finish');finish.type='button';finish.disabled=true;
- const next=make('button','كېيىنكى دەرس','finish');next.type='button';
- const msg=make('p',null,'feedback');msg.setAttribute('role','status');
+ const finish=make('button','جاۋابلارنى تەكشۈرۈش','primary finish');finish.type='button';finish.id='quiz-submit';finish.disabled=true;
+ const next=make('button','كېيىنكى دەرس','finish');next.type='button';next.id='quiz-next';
+ const msg=make('p',null,'feedback quiz-result');msg.id='quiz-result';msg.tabIndex=-1;
+ const firstMistake=make('button','تۈزىتىدىغان تۇنجى سوئالغا بېرىش','finish');firstMistake.type='button';firstMistake.id='quiz-first-mistake';firstMistake.hidden=true;
+ let firstIncorrect=-1;
+ firstMistake.onclick=()=>{if(firstIncorrect>=0)by('q-'+firstIncorrect)?.focus()};
  const choose=make('div',null,'steps');
  if(i===23)for(const [target,text] of [[24,'ئىنژېنېرلىق يولىنى باشلاش'],[28,'تەتقىقات يولىنى باشلاش']]){
    const button=make('button',text);button.type='button';
-   button.onclick=()=>{if(!canOpen(target,state.done))return;state.active=target;save();render(true)};
+   button.onclick=()=>selectLesson(target);
    choose.append(button);
  }
  const after=routeNext(i);
  function updateNext(){next.hidden=!state.done.includes(i)||!canOpen(after,state.done);choose.hidden=i!==23||!finishedCore(state.done)}
- next.onclick=()=>{if(!state.done.includes(i)||!canOpen(after,state.done))return;state.active=after;save();render(true)};
+ next.onclick=()=>{if(state.done.includes(i))selectLesson(after)};
  l.questions.forEach((q,j)=>{
    const qbox=make('section'),qtitle=make('h3',(j+1)+'. '+q.text),choices=make('div',null,'choices');
-   qtitle.id='q-'+j;qbox.setAttribute('aria-labelledby',qtitle.id);
+   qtitle.id='q-'+j;qtitle.tabIndex=-1;qtitle.className='quiz-question-title';qbox.setAttribute('aria-labelledby',qtitle.id);
    const feedback=make('p',null,'feedback');feedback.setAttribute('aria-live','polite');feedbacks.push(feedback);groups.push(choices);
    q.options.forEach((option,n)=>{
      const b=make('button',option);b.type='button';b.setAttribute('aria-pressed','false');
      b.onclick=()=>{
        for(const child of choices.children){child.dataset.selected='false';child.setAttribute('aria-pressed','false')}
        b.dataset.selected='true';b.setAttribute('aria-pressed','true');
-       selected.set(j,n);feedback.textContent='';feedback.className='feedback';msg.textContent='';
+       selected.set(j,n);feedback.textContent='';feedback.className='feedback';msg.textContent='';firstMistake.hidden=true;
        finish.disabled=selected.size!==l.questions.length;
      };choices.append(b);
    });
@@ -3003,9 +3026,10 @@ function render(focus){
    const correct=l.questions.reduce((n,q,j)=>n+Number(judge(i,j,selected.get(j))),0);
    const score=Math.floor(100*correct/l.questions.length);
    state.best[i]=Math.max(state.best[i]??0,score);
+   firstIncorrect=-1;
    if(score<PASS){
      msg.textContent=score+'/100 · تېخى '+PASS+' غا يەتمىدى. يىپ ئۇچىغا قاراپ قايتا سىناپ بېقىڭ.';
-     msg.className='feedback try';state.review=[i,...state.review.filter(n=>n!==i)];extra.open=true;
+     msg.className='feedback try quiz-result';state.review=[i,...state.review.filter(n=>n!==i)];extra.open=true;
      if(!state.spacing[i]){
        state.spacing[i]=startReview(Date.now());
        const replacement=spacingPanel(i,l,chapter);
@@ -3019,7 +3043,7 @@ function render(focus){
        if(navButton===document.activeElement)by('nav').children[i]?.focus();
      }
      msg.textContent=score+'/100 · دەرس تاماملاندى.'+(canOpen(after,state.done)?' كېيىنكى دەرس ئېچىلدى.':i===23?' ئالىي سەۋىيەدىكى يولىڭىزنى تاللىيالايسىز.':i===27||i===31?' بۇ يولنىڭ دەرسلىرى تاماملاندى.':'');
-     msg.className='feedback good';state.review=state.review.filter(n=>n!==i);
+     msg.className='feedback good quiz-result';state.review=state.review.filter(n=>n!==i);
    }
    l.questions.forEach((q,j)=>{
      const ok=judge(i,j,selected.get(j));
@@ -3027,18 +3051,20 @@ function render(focus){
      feedbacks[j].textContent=ok?q.explain:'نېمە ئۈچۈن خاتا؟ تاللىغان جاۋابىڭىز: «'+q.options[selected.get(j)]+'». '+reason+' · يىپ ئۇچى: '+q.hint;
      feedbacks[j].className='feedback '+(ok?'good':'try');
      if(!ok){
+       if(firstIncorrect<0)firstIncorrect=j;
        selected.delete(j);
        for(const child of groups[j].children){child.dataset.selected='false';child.setAttribute('aria-pressed','false')}
      }
    });
    finish.disabled=selected.size!==l.questions.length;save();updateBest();updateNext();
+   firstMistake.hidden=firstIncorrect<0;msg.focus();
  };
- a.append(choose,finish,next,msg);updateNext();if(focus)title.focus();
+ a.append(finish,msg,firstMistake,choose,next);updateNext();if(focus)title.focus();
 }
 by('resume').onclick=()=>{
  const start=routeStart(state.active),end=routeEnd(state.active);
  const n=lessons.findIndex((_,i)=>i>=start&&i<end&&!state.done.includes(i));
- if(n!==-1&&canOpen(n,state.done)){state.active=n;save();render(true)}
+ if(n!==-1&&canOpen(n,state.done))selectLesson(n);
  else by('lesson').querySelector('h2')?.focus();
 };
 function openLessonHash(){

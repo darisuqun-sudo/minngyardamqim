@@ -16,12 +16,13 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
  }
  const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link','lock-guide'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
- const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
+ const findId=(node,id)=>node.id===id?node:node.children.map(c=>findId(c,id)).find(Boolean);
+ const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]??findId(nodes.lesson,id)},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
  if(location.hostname==='appassets.androidplatform.net') vm.runInContext('Object.hasOwn=undefined',ctx);
  vm.runInContext(source,ctx);
  const parts=()=>{const all=nodes.lesson.children;
   return {choices:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[1].children),
-   feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.at(-3),next:all.at(-2),score:all.at(-1),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
+   feedback:all.filter(x=>x.attributes['aria-labelledby']?.startsWith('q-')).map(x=>x.children[2]),finish:all.find(x=>x.id==='quiz-submit'),next:all.find(x=>x.id==='quiz-next'),score:all.find(x=>x.id==='quiz-result'),firstMistake:all.find(x=>x.id==='quiz-first-mistake'),form:all.find(x=>x.children.some(n=>n.id==='practice'))}};
  return {storage,nodes,ctx,parts};
 }
 assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}).nodes['home-link'].hidden,true);
@@ -38,6 +39,10 @@ const answers0=vm.runInContext('lessons[0].questions.map(q=>q.answer)',b.ctx);
 first.choices.forEach((c,j)=>c[j===0?(answers0[j]+1)%c.length:answers0[j]].onclick());
 first.finish.onclick();
 assert.match(first.score.textContent,/75\/100/);
+assert.equal(first.score.focused,true);
+assert.equal(first.firstMistake.hidden,false);
+first.firstMistake.onclick();
+assert.equal(s.lesson.children.find(x=>x.attributes['aria-labelledby']==='q-0').children[0].focused,true);
 assert.match(first.feedback[0].textContent,/يىپ ئۇچى/);
 assert.match(first.feedback[0].textContent,/نېمە ئۈچۈن خاتا/);
 assert.deepEqual(Array.from(vm.runInContext('state.review',boot(b.storage).ctx)),[0]);
@@ -51,6 +56,7 @@ assert.equal(boot(b.storage).parts().form.children[1].value,'My practice');
 first.choices[0][answers0[0]].onclick();
 first.finish.onclick();
 assert.match(first.score.textContent,/100\/100/);
+assert.equal(first.firstMistake.hidden,true);
 assert.equal(s.nav.children[1].disabled,false);
 assert.equal(s.progress.value,1);
 assert.equal(first.next.hidden,false);
