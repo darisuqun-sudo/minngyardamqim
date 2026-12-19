@@ -545,6 +545,14 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
 .ai-resource-hub .ai-resource-name span { font-size:.8rem; }
 .ai-resource-hub .ai-resource-actions { gap:.28rem .45rem; margin-block-start:.25rem; }
 .ai-resource-hub .ai-resource-actions :is(button,a) { min-block-size:44px; }
+/* Keep the video's player, source and related lesson in one action row. */
+#ai-videos .ai-resource-actions { flex-wrap: nowrap; gap: clamp(.25rem, 1vw, .55rem); }
+#ai-videos .ai-resource-actions > :is(button,a) {
+  min-inline-size: 0; justify-content: center; text-align: center;
+  padding-inline: .25rem; gap: .22rem; font-size: .86rem; line-height: 1.35;
+}
+#ai-videos .ai-resource-actions button { padding-inline: clamp(.25rem, 1vw, .55rem); }
+#ai-videos .ai-resource-actions svg { flex: none; inline-size: .85rem; block-size: .85rem; }
 .ai-resource-hub .ai-lesson-link { border-radius:.5rem; padding-inline:.45rem; background:var(--workspace-tint); }
 .ai-resource-hub .ai-resource-feeds { margin-block-start:.65rem; }
 @media(max-width:560px) {
