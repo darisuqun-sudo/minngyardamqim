@@ -29,7 +29,6 @@ const interfaceCopy: Record<string, readonly [string, string, string]> = {
   "Task completed: {0}": ["«{0}» ۋەزىپىسى تاماملاندى", "Görev tamamlandı: {0}", "تمت المهمة: {0}"],
   "Visitor sign-in": ["زىيارەتچى كىرىشى", "Ziyaretçi girişi", "دخول الزائر"],
   "Visitor registration": ["زىيارەتچى تىزىملىتىشى", "Ziyaretçi kaydı", "تسجيل الزائر"],
-  "Administrator sign-in": ["باشقۇرغۇچى كىرىشى", "Yönetici girişi", "دخول المسؤول"],
   "Choose a username, not an email address. Example: ئۆگەنگۈچى or reader01.": ["ئېلخەت ئادرېسى ئەمەس، ئىشلەتكۈچى نامىنى يېزىڭ. مەسىلەن: «ئۆگەنگۈچى» ياكى reader01.", "E-posta adresi değil, bir kullanıcı adı yazın. Örnek: öğrenci veya reader01.", "اكتب اسم مستخدم لا عنوان بريد إلكتروني. مثال: متعلم أو reader01."],
   "This is an email address. Enter your username instead.": ["بۇ ئېلخەت ئادرېسى. ئۇنىڭ ئورنىغا ئىشلەتكۈچى نامىڭىزنى يېزىڭ.", "Bu bir e-posta adresi. Bunun yerine kullanıcı adınızı yazın.", "هذا عنوان بريد إلكتروني. أدخل اسم المستخدم بدلاً منه."],
   "Your account": ["ھېساباتىڭىز", "Hesabınız", "حسابك"],

@@ -4,6 +4,10 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/admin",
+      "destination": "/api?__route=retired-admin-entry"
+    },
+    {
       "source": "/assets/ai-news/published.json",
       "destination": "/api?__route=public-news"
     },
@@ -52,6 +56,13 @@
     }
   ],
   "headers": [
+    {
+      "source": "/yusuf",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
     {
       "source": "/ustaz/sw.js",
       "headers": [

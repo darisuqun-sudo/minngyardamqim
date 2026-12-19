@@ -1,8 +1,7 @@
 import React from 'react';
-import { Shield, Cpu, RefreshCw, LockKeyhole } from 'lucide-react';
+import { Shield, Cpu, RefreshCw } from 'lucide-react';
 import { AppLanguage, NavTab } from '../types';
 import { TRANSLATIONS } from '../data/translations';
-import { uiText } from '../data/interfaceCopy';
 
 interface FooterProps {
   lang: AppLanguage;
@@ -61,12 +60,8 @@ export const Footer: React.FC<FooterProps> = ({
           </span>
         </div>
 
-        {/* Right: Reset & Quick link */}
+        {/* Right: Reset local sample data */}
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <a href="/admin" className="inline-flex min-h-8 items-center gap-1.5 font-medium underline-offset-4 hover:underline focus-visible:underline">
-            <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
-            {uiText(lang, 'Administrator sign-in')}
-          </a>
           {confirmingReset ? (
             <div className="flex items-center gap-2">
               <button
