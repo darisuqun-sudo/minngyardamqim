@@ -5,6 +5,7 @@ import type { AppLanguage } from '../types';
 import { validateVisitorCredentials, type VisitorSession } from '../visitorAccount';
 
 const accountErrors = {
+  email_not_username: 'This is an email address. Enter your username instead.',
   invalid_input: 'Use a valid username and password.',
   invalid_username: 'Enter a username with 3–30 letters or numbers. You can also use dots, underscores and hyphens after the first character.',
   missing_password: 'Enter your password.',
@@ -42,7 +43,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
   const [pending, setPending] = useState(false);
   const account = session?.account;
   const buttonLabel = label(account ? 'Your account' : sidebar ? 'Sign in or register' : 'Sign in');
-  const usernameInvalid = error === 'invalid_username' || error === 'username_taken';
+  const usernameInvalid = error === 'email_not_username' || error === 'invalid_username' || error === 'username_taken';
   const passwordInvalid = error === 'missing_password' || error === 'password_too_short' || error === 'password_too_long' || error === 'weak_password';
 
   useEffect(() => {
@@ -119,6 +120,11 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
   function signInOrRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    if (username.includes('@')) {
+      setError('email_not_username');
+      usernameField.current?.focus();
+      return;
+    }
     const credentials = validateVisitorCredentials(username, password, mode === 'register');
     if ('code' in credentials) {
       setError(credentials.code);
@@ -141,7 +147,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
         className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border bg-[var(--workspace-surface)] p-5 text-[var(--workspace-ink)] shadow-2xl backdrop:bg-slate-950/65 sm:p-7"
         style={{ borderColor: 'var(--workspace-border)' }}>
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 id="visitor-account-title" className="text-xl font-bold">{label(account ? 'Your account' : mode === 'register' ? 'Create an account' : 'Sign in')}</h2>
+          <h2 id="visitor-account-title" className="text-xl font-bold">{label(account ? 'Your account' : mode === 'register' ? 'Visitor registration' : 'Visitor sign-in')}</h2>
           <button type="button" aria-label={label('Close')} onClick={() => dialog.current?.close()}
             className="workspace-header-action px-2"><X className="size-4" aria-hidden="true" /></button>
         </div>
@@ -165,9 +171,9 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
               <label htmlFor="visitor-username" className="block text-sm font-semibold">{label('Username')}</label>
               <input ref={usernameField} id="visitor-username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username"
                 dir="auto" spellCheck={false} autoCapitalize="none" required aria-invalid={usernameInvalid || undefined}
-                aria-describedby={usernameInvalid ? 'visitor-form-error' : mode === 'register' ? 'visitor-username-help' : undefined}
+                aria-describedby={usernameInvalid ? 'visitor-form-error' : 'visitor-username-help'}
                 className="w-full rounded-xl border border-[var(--workspace-border)] bg-[var(--workspace-soft)] px-3 py-2" />
-              {mode === 'register' && <p id="visitor-username-help" className="text-sm text-[var(--workspace-muted)]">{label('Use 3–30 letters or numbers. Uyghur usernames are welcome.')}</p>}
+              <p id="visitor-username-help" className="text-sm text-[var(--workspace-muted)]">{label('Choose a username, not an email address. Example: ئۆگەنگۈچى or reader01.')}</p>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="visitor-password" className="block text-sm font-semibold">{label('Password')}</label>

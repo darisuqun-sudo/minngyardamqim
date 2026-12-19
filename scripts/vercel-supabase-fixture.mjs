@@ -249,7 +249,21 @@ try {
   assert.equal(registered.status, 201);
   const visitorSession = cookieFrom(registered);
   assert.equal((await (await req('account/session', 'GET', undefined, visitorSession)).json()).account.username, account.username);
-  assert.equal((await req('account/login', 'POST', account)).status, 200);
+  const visitorLogin = await req('account/login', 'POST', account);
+  assert.equal(visitorLogin.status, 200);
+  assert.equal((await (await req('admin/session', 'GET', undefined, visitorSession)).json()).authenticated, false);
+  for (const path of ['overview', 'workspace', 'settings/history', 'editorial', 'editorial/history']) {
+    assert.equal((await req('admin/' + path, 'GET', undefined, visitorSession)).status, 401);
+  }
+  assert.equal((await req('admin/config', 'PUT', defaultSiteConfig, visitorSession)).status, 401);
+  const administratorLogin = await req('admin/login', 'POST', { password: process.env.ADMIN_PASSWORD });
+  assert.equal(administratorLogin.status, 200);
+  const administratorSession = cookieFrom(administratorLogin);
+  assert.notEqual(administratorSession.split('=')[0], visitorSession.split('=')[0]);
+  assert.equal((await (await req('account/session', 'GET', undefined, administratorSession)).json()).account, null);
+  assert.equal((await req('admin/overview', 'GET', undefined, visitorSession)).status, 401);
+  assert.equal((await req('admin/overview', 'GET', undefined, visitorSession + '; ' + administratorSession)).status, 200);
+  assert.equal((await req('admin/logout', 'POST', undefined, administratorSession)).status, 204);
   assert.equal((await req('account/logout', 'POST', undefined, visitorSession)).status, 204);
   console.log('PASS: Vercel rewrite, empty-row archive seed, editorial approve/edit/publish/CAS and private projection, announcement publish and clear, module access controls, public config redaction, outage handling, admin authorization and session, visitor registration, login, session, local-scope logout (fixtures).');
 } finally {

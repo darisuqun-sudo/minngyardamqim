@@ -297,7 +297,7 @@ export function SupabaseAdminView() {
     </header>
     {loading ? <p role="status">يۈكلىنىۋاتىدۇ…</p> : !overview ? <section className="admin-card admin-login">
       <ShieldCheck size={32} aria-hidden="true" /><h2>باشقۇرغۇچى بولۇپ كىرىڭ</h2>
-      <p>بۇ يەردىكى تەڭشەك ۋە لايىھەلەر ئاممىغا كۆرۈنمەيدۇ.</p>
+      <p>بۇ كىرىش پەقەت باشقۇرغۇچى ئۈچۈن. زىيارەتچى ھېسابى بىلەن بۇ يەرگە كىرگىلى بولمايدۇ.</p>
       {note}
       {!ready && <p role="alert">باشقۇرۇش مۇلازىمىتى تېخى تەڭشەلمىگەن.</p>}
       <form onSubmit={login}>
