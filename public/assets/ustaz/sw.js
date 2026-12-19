@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'ustaz-learning-v18';
+const CACHE = 'ustaz-learning-v19';
 const scope = new URL(self.registration.scope);
 const isCourseScope = scope.pathname === '/ustaz/';
 const pages = new Map([['learn','course'],['projects','projects']].map(([path, marker]) => [new URL(path, scope).href, marker]));
