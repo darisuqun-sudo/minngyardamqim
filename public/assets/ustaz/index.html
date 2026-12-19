@@ -48,6 +48,14 @@
 .research-table-wrap{overflow-x:auto}
 .research-table{width:100%;border-collapse:collapse}
 .research-table td,.research-table th{border:1px solid #c6d6ed;padding:.35rem;text-align:start;vertical-align:top}
+.mentor-panel .mentor-actions,.lesson-finish-actions{display:flex;flex-wrap:nowrap;gap:clamp(.35rem,1.6vw,.65rem)}
+.mentor-panel .mentor-actions{margin-block-start:.45rem}
+.lesson-finish-actions{margin-block-start:1rem}
+.mentor-actions>button,.lesson-finish-actions>button{
+ min-width:0;min-height:44px;margin:0;padding:.45rem clamp(.3rem,1.6vw,.85rem);
+ font-size:clamp(.875rem,2.6vw,1rem);line-height:1.45;text-align:center;overflow-wrap:anywhere;
+}
+.transfer-review>summary{font-size:clamp(.875rem,3.1vw,1rem)}
 </style>
 <main>
 <header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>سۈنئىي ئەقىل: باشلانغۇچتىن تەتقىقاتقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
@@ -2589,7 +2597,7 @@ function mentorPanel(index){
  const question=make('textarea');
  question.id='mentor-question';question.maxLength=400;question.rows=2;
  question.placeholder='مەسىلەن: مودېل نېمىشقا خاتالىشىدۇ؟';
- const buttons=make('div',null,'steps');
+ const buttons=make('div',null,'mentor-actions');
  const answer=make('p',mentorship.get(index)||'','mentor-answer');
  answer.dir='auto';
  const state=make('p',null,'feedback');
@@ -2975,7 +2983,7 @@ function render(focus){
  if(i===31)a.append(researchLab());
  const extra=make('details',null,'soft transfer-review');
  extra.id='transfer-review';
- extra.append(make('summary','يېڭى ئەھۋالدا سىناپ بېقىڭ · نومۇرغا تەسىر قىلمايدۇ'),
+ extra.append(make('summary','يېڭى مەشىق · نومۇرغا تەسىرى يوق'),
    make('p',transferCases[i][0]),reveal('ئۈلگە جاۋاب بىلەن سېلىشتۇرۇڭ',transferCases[i][1]));
  let spacing=spacingPanel(i,l,chapter);
  a.append(extra,spacing,make('hr'),quizTitle);
@@ -3057,7 +3065,9 @@ function render(focus){
    finish.disabled=selected.size!==l.questions.length;save();updateBest();
    firstMistake.hidden=firstIncorrect<0;msg.focus();
  };
- a.append(finish,msg,firstMistake,doneButton,choose,next);if(focus)title.focus();
+ const finishActions=make('div',null,'lesson-finish-actions');
+ finishActions.append(doneButton,next);
+ a.append(finish,msg,firstMistake,finishActions,choose);if(focus)title.focus();
 }
 by('resume').onclick=()=>{
  const start=routeStart(state.active),end=routeEnd(state.active);
