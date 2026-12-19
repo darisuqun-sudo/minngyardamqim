@@ -14,7 +14,7 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
   focus(){this.focused=true;}
   select(){}
  }
- const nodes=Object.fromEntries(['progress','status','nav','sync-note','lesson','resume','home-link','course-guide'].map(id=>[id,new El(id)]));
+ const nodes=Object.fromEntries(['progress','status','nav','lesson-select','lesson-select-open','sync-note','lesson','resume','home-link','course-guide'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
  const findId=(node,id)=>node.id===id?node:node.children.map(c=>findId(c,id)).find(Boolean);
  const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]??findId(nodes.lesson,id)},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
@@ -29,6 +29,13 @@ assert.equal(boot({},false,{protocol:'https:',hostname:'appassets.androidplatfor
 assert.equal(boot({},false,{protocol:'https:',hostname:'minngyardamqim-apps.vercel.app'}).nodes['home-link'].hidden,false);
 const b=boot({},false,{protocol:'https:',hostname:'appassets.androidplatform.net'}),s=b.nodes;
 assert.equal(s.nav.children.length,32);
+const picker=s['lesson-select'];
+assert.deepEqual(picker.children.map(group=>group.children.length),[16,8,8]);
+assert.equal(picker.value,'0');
+picker.value='31';s['lesson-select-open'].onclick();
+assert.equal(s.nav.children[31].attributes['aria-current'],'step');
+assert.equal(picker.value,'31');
+
 assert.equal(Boolean(s.nav.children[1].disabled),false);
 s.nav.children[1].onclick();
 assert.equal(s.nav.children[1].attributes['aria-current'],'step');
