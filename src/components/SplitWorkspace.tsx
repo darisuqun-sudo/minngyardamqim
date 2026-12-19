@@ -39,7 +39,10 @@ export function ToolDirectory({lang,modules,navigate}:{lang:AppLanguage;modules?
   const groups=getNavigationGroups(lang,modules).map(group=>group.filter(item=>item.id!=='dashboard'&&item.id!=='assistant'&&item.label.toLowerCase().includes(filter)));
   return <div className="split-page">
     <header className="split-page-heading"><div><h1>{c.tools}</h1><p>{c.toolsDesc}</p></div>
-      <label className="split-search"><Search size={18} aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={c.search} placeholder={c.search}/></label>
+      <label className="split-search">
+        <input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={c.search}/>
+        {!query && <span className="split-search-hint" aria-hidden="true"><Search size={18}/><span>{c.search}</span></span>}
+      </label>
     </header>
     {groups.every(items=>!items.length) && <p className="split-empty" role="status">{c.none}</p>}
     {groups.map((items,i)=>items.length>0 && <section key={i} className="split-directory-group" aria-labelledby={`split-category-${i}`}>
