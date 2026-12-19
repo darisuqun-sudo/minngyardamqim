@@ -285,7 +285,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   key={item.id}
                   onClick={item.action}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-left transition-all ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-start transition-all ${
                     isSelected
                       ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200'
                       : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -302,9 +302,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold truncate">{item.title}</p>
+                      <p className="text-xs font-bold truncate"><bdi>{item.title}</bdi></p>
                       {item.subtitle && (
-                        <p className="text-[10px] text-slate-400 truncate">{item.subtitle}</p>
+                        <p className="text-[10px] text-slate-400 truncate"><bdi>{item.subtitle}</bdi></p>
                       )}
                     </div>
                   </div>

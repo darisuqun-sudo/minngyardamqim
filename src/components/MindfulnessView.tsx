@@ -386,7 +386,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
                       setSelectedPreset(preset);
                       setPhaseSecondsLeft(preset.inhaleSec);
                     }}
-                    className={`w-full p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`w-full p-4 rounded-2xl border text-start transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-500 shadow-xs'
                         : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-teal-300'

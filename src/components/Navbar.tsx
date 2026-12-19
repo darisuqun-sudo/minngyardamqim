@@ -167,7 +167,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setLang(l.code);
                         setLangDropdownOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left transition-colors ${
+                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-start transition-colors ${
                         lang === l.code
                           ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 font-bold'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 font-medium'

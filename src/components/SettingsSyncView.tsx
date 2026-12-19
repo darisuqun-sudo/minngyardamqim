@@ -146,7 +146,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
               <button
                 key={th.id}
                 onClick={() => onSelectTheme(th.id)}
-                className={`p-4 rounded-2xl border text-left transition-all ${th.bg} ${
+                className={`p-4 rounded-2xl border text-start transition-all ${th.bg} ${
                   isSelected
                     ? 'ring-2 ring-indigo-500 scale-[1.02] shadow-md'
                     : 'opacity-80 hover:opacity-100'

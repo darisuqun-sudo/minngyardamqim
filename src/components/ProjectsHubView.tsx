@@ -155,7 +155,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
                   <button
                     key={f.path}
                     onClick={() => setSelectedFileIdx(idx)}
-                    className={`w-full text-left p-2 rounded-xl text-xs font-mono flex items-center gap-2 transition-all ${
+                    className={`w-full text-start p-2 rounded-xl text-xs font-mono flex items-center gap-2 transition-all ${
                       idx === selectedFileIdx
                         ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'

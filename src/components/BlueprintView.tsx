@@ -392,7 +392,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                   <span>{t.techStackHeading}</span>
                 </h4>
                 <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
                       <tr>
                         <th className="p-3">{t.techCategory}</th>
