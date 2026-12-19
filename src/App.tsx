@@ -99,7 +99,7 @@ const appStorage = {
 };
 
 export default function App() {
-  return /^\/admin\/?$/.test(window.location.pathname) ? <Suspense fallback={<p dir="rtl" lang="ug" role="status">باشقۇرۇش بېتى يۈكلىنىۋاتىدۇ…</p>}><SupabaseAdminView /></Suspense> : <WorkspaceApp />;
+  return /^\/yusuf\/?$/.test(window.location.pathname) ? <Suspense fallback={<p dir="rtl" lang="ug" role="status">باشقۇرۇش بېتى يۈكلىنىۋاتىدۇ…</p>}><SupabaseAdminView /></Suspense> : <WorkspaceApp />;
 }
 
 function WorkspaceApp() {
