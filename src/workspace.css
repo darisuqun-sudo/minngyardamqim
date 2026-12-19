@@ -1,3 +1,13 @@
+/* Self-hosted unmodified UKIJ Ekran Regular; see /assets/fonts/UKIJ-Ekran-OFL.txt. */
+@font-face {
+  font-family: "UKIJ Ekran Web";
+  src: url("/assets/fonts/ukij-ekran-20110217.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 /* Presentation layer for the public workspace. Module internals keep their existing styles. */
 .workspace-shell {
   --workspace-canvas: #f3f6f4;
@@ -589,6 +599,24 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
 .workspace-mobile-settings { display: none; }
 @media (width < 48rem) {
   :root { scroll-padding-block: 7.5rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
+  html[lang="ug"] .workspace-shell {
+    font-family: "UKIJ Ekran Web", "Noto Sans Arabic", "Noto Naskh Arabic", var(--font-uyghur);
+  }
+  .split-directory {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: .55rem;
+  }
+  .split-directory a {
+    min-inline-size: 0;
+    min-block-size: 3.5rem;
+    gap: .42rem;
+    padding: .42rem .5rem;
+    font-size: .91rem;
+    line-height: 1.4;
+  }
+  .split-directory a span { inline-size: 1.8rem; block-size: 1.8rem; }
+  .split-directory a svg { inline-size: 1.03rem; block-size: 1.03rem; }
   .workspace-shell { padding-block-end: calc(5rem + env(safe-area-inset-bottom, 0px)); }
   .workspace-shell #main-app-header {
     z-index: 45;
