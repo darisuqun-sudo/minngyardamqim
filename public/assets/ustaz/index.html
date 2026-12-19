@@ -56,6 +56,21 @@
  font-size:clamp(.875rem,2.6vw,1rem);line-height:1.45;text-align:center;overflow-wrap:anywhere;
 }
 .transfer-review>summary{font-size:clamp(.875rem,3.1vw,1rem)}
+.lesson-picker { display:none }
+.lesson-picker label { display:block;font-weight:700 }
+.lesson-picker-row { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch }
+.lesson-picker select {
+ inline-size:100%;min-inline-size:0;min-block-size:44px;padding:.35rem .5rem;
+ font:inherit;font-size:16px;color:#163566;background:#f4f7fd;border:1px solid #94a6c6;border-radius:.7rem;
+}
+.lesson-picker select:focus-visible { outline:3px solid #175ac3;outline-offset:3px }
+.lesson-picker-row button,#resume { min-block-size:44px }
+@media(max-width:720px) {
+ #lesson-list #nav { display:none }
+ #lesson-list #course-guide { display:none }
+ .lesson-picker { display:block;margin-block:.4rem .65rem }
+ #lesson-list #resume { margin-block:.15rem .4rem }
+}
 </style>
 <main>
 <header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>سۈنئىي ئەقىل: باشلانغۇچتىن تەتقىقاتقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
@@ -88,7 +103,15 @@
   </div>
 </section>
 <div class="layout">
-<aside id="lesson-list" class="panel"><h2>دەرس تىزىملىكى</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="32"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="course-guide">خالىغان دەرسنى ئاچالايسىز. يېڭى ئۆگەنگۈچىلەرگە 1-دەرستىن تەرتىپ بويىچە باشلاشنى تەۋسىيە قىلىمىز.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="course-guide"></nav><button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><details class="soft" id="course-transfer-panel" hidden><summary>ئۆگىنىش ئىلگىرىلىشىنى يۆتكەش</summary><div id="course-transfer"></div></details><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
+<aside id="lesson-list" class="panel"><h2>دەرس تىزىملىكى</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="32"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="course-guide">خالىغان دەرسنى ئاچالايسىز. يېڭى ئۆگەنگۈچىلەرگە 1-دەرستىن تەرتىپ بويىچە باشلاشنى تەۋسىيە قىلىمىز.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="course-guide"></nav>
+<div class="lesson-picker">
+  <label for="lesson-select">دەرس تاللاش</label>
+  <div class="lesson-picker-row">
+    <select id="lesson-select"></select>
+    <button type="button" id="lesson-select-open">ئېچىش</button>
+  </div>
+</div>
+<button type="button" id="resume">قالغان يېرىمدىن داۋاملاشتۇرىمەن</button><details class="soft" id="course-transfer-panel" hidden><summary>ئۆگىنىش ئىلگىرىلىشىنى يۆتكەش</summary><div id="course-transfer"></div></details><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
 <article class="panel" id="lesson" aria-label="دەرس"></article>
 </div>
 <footer class="foot">دەرس ۋە سىناق تورسىزمۇ ئىشلىتىلىدۇ. جانلىق ئۇستاز تور تەلەپ قىلىدۇ؛ ئۇنىڭ جاۋابىنى دەرس مەزمۇنى بىلەن سېلىشتۇرۇڭ. نومۇر ۋە ئىلگىرىلەش مۇشۇ ئۈسكۈنىدە ساقلىنىدۇ.</footer>
@@ -2576,6 +2599,16 @@ function updateNav(){
    b.type='button';if([8,16,24,28].includes(i))b.className='lab-start';if(i===16)b.id='intermediate-start';if(i===24)b.id='engineering-start';if(i===28)b.id='research-start';if(i===state.active)b.setAttribute('aria-current','step');
    b.onclick=()=>selectLesson(i);nav.append(b);
  });
+ const picker=by('lesson-select');clearChildren(picker);
+ for(const [label,start,end] of [['باشلانغۇچ',0,16],['ئوتتۇرا',16,24],['ئالىي',24,32]]){
+   const group=make('optgroup');group.label=label;
+   for(let i=start;i<end;i++){
+     const option=make('option',(i+1)+'. '+lessons[i].title+(state.done.includes(i)?' ✓':''));
+     option.value=String(i);group.append(option);
+   }
+   picker.append(group);
+ }
+ picker.value=String(state.active);
  by('progress').max=lessons.length;by('progress').value=state.done.length;
  by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
 }
@@ -3068,6 +3101,18 @@ function render(focus){
  const finishActions=make('div',null,'lesson-finish-actions');
  finishActions.append(doneButton,next);
  a.append(finish,msg,firstMistake,finishActions,choose);if(focus)title.focus();
+}
+by('lesson-select-open').onclick=()=>selectLesson(Number(by('lesson-select').value));
+if(typeof window.matchMedia==='function'){
+ const levelStarts={'#intermediate-start':16,'#engineering-start':24,'#research-start':28};
+ for(const link of document.querySelectorAll('.level-link[href^="#"]')){
+   const start=levelStarts[link.getAttribute('href')];
+   if(!validLesson(start))continue;
+   link.addEventListener('click',event=>{
+     if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!window.matchMedia('(max-width:720px)').matches)return;
+     event.preventDefault();selectLesson(start);
+   });
+ }
 }
 by('resume').onclick=()=>{
  const start=routeStart(state.active),end=routeEnd(state.active);
