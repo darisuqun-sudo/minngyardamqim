@@ -62,6 +62,8 @@ for (const lang of ['ug', 'en', 'tr', 'ar']) {
   assert.match(html,/id="ai-videos"[^>]* hidden=""/);
   assert.match(html,/id="ai-library"[^>]* hidden=""/);
   assert.doesNotMatch(html,/id="ai-news"[^>]* hidden=""/);
+  assert.match(html,/<ul data-expanded="false">/);
+  assert.match(html,/class="ai-book-kind"/);
 
   assert.match(html, /href="\/ustaz\/learn"/);
   assert.match(html, /https:\/\/openai.com\/news\//);

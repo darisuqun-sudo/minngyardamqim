@@ -122,6 +122,10 @@ export function AiResources({lang}: {lang:AppLanguage}) {
  const catalog=[...editorial.videos.filter(v=>!videos.some(base=>base.id===v.id)),...videos];
  const [player,setPlayer]=useState<string|null>(null);
  const [activeSection,setActiveSection]=useState<(typeof jumpSections)[number]['id']>('ai-news');
+ const [opened,setOpened]=useState<Record<string,boolean>>({});
+ const setDisclosure=(key:string,open:boolean)=>setOpened(previous=>previous[key]===open?previous:{...previous,[key]:open});
+ const anyOpen=(prefix:string)=>Object.keys(opened).some(key=>key.startsWith(prefix)&&opened[key]);
+
  const [news,setNews]=useState<{ state:'loading'|'ready'|'error'; articles:Article[] }>({state:'loading',articles:[]});
  useEffect(()=>{
    const req=new AbortController();
@@ -160,13 +164,13 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        </header>
        <p className="ai-resource-note">{c.note}</p>
        <h4 className="ai-resource-subhead">{c.archive}</h4>
-       {news.articles.length>0?<ul>{news.articles.map((article,i)=>{const lesson=newsLessons.get(article.id);return <li key={article.id} className={i===0?'ai-news-item ai-news-latest':'ai-news-item'}>
+       {news.articles.length>0?<ul data-expanded={anyOpen('news:')}>{news.articles.map((article,i)=>{const lesson=newsLessons.get(article.id);return <li key={article.id} className={i===0?'ai-news-item ai-news-latest':'ai-news-item'}>
          <div className="ai-news-meta">
            {i===0&&<span className="ai-resource-tag">{collection.latest}</span>}
            <bdi lang="en">{sourceName[article.source]}</bdi>
            <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time>
          </div>
-         <details>
+         <details onToggle={event=>setDisclosure('news:'+article.id,event.currentTarget.open)}>
            <summary lang="ug" dir="rtl">{article.title}</summary>
            <p lang="ug" dir="rtl">{article.summary}</p>
            <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
@@ -189,9 +193,9 @@ export function AiResources({lang}: {lang:AppLanguage}) {
          <span className="ai-resource-count"><bdi>{catalog.length}</bdi> {collection.videoCount}</span>
        </header>
        <p className="ai-resource-note">{c.thirdParty}</p>
-       <ul>{catalog.map(v=><li key={v.id}>
+       <ul data-expanded={anyOpen('video:')||player!==null}>{catalog.map(v=><li key={v.id}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{v.title}</strong><span>{v.author}</span></div>
-         <details><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
+         <details onToggle={event=>setDisclosure('video:'+v.id,event.currentTarget.open)}><summary>{c.guidance}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{v.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
          <div className="ai-resource-actions">
            <button type="button" aria-expanded={player===v.id} aria-controls={'ai-player-'+v.id} onClick={()=>setPlayer(player===v.id?null:v.id)}><PlayCircle size={16} aria-hidden="true"/>{player===v.id?c.close:c.play}</button>
            <SourceLink href={'https://www.youtube.com/watch?v='+v.id} label={c.source} name={v.title}/>
@@ -208,17 +212,19 @@ export function AiResources({lang}: {lang:AppLanguage}) {
          <span className="ai-resource-count"><bdi>{books.length+editorial.translations.length}</bdi> {collection.bookCount}</span>
        </header>
        <p className="ai-resource-note">{c.bookNotice}</p>
-       {editorial.translations.length>0&&<><h4 className="ai-resource-subhead">{c.translated}</h4><ul className="ai-translation-grid">{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
+       <ul data-expanded={anyOpen('book:')}>
+       {editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
+         <span className="ai-book-kind" lang={lang} dir={lang==='ug'||lang==='ar'?'rtl':'ltr'}>{c.translated}</span>
          <div className="ai-resource-name"><strong>{tr.title}</strong><span lang="en" dir="ltr">{tr.work} · {tr.author}</span></div>
-         <details><summary>{c.translation}</summary><p className="ai-resource-note">{tr.scope}</p>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
+         <details onToggle={event=>setDisclosure('book:'+tr.id,event.currentTarget.open)}><summary>{c.translation}</summary><p className="ai-resource-note">{tr.scope}</p>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
          <div className="ai-resource-actions"><SourceLink href={tr.source} label={c.source} name={tr.work}/>
            <LessonLink lesson={tr.lesson} lang={lang}/>
            <a className="ai-source-link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr">{tr.license}</a></div>
-       </li>)}</ul></>}
-       <h4 className="ai-resource-subhead">{c.originalBooks}</h4>
-       <ul>{books.map(book=><li key={book.href}>
+       </li>)}
+       {books.map(book=><li key={book.href}>
+         <span className="ai-book-kind">{c.originalBooks}</span>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{book.title}</strong><span>{book.author}</span></div>
-         <details><summary>{c.reading}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{book.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
+         <details onToggle={event=>setDisclosure('book:'+book.href,event.currentTarget.open)}><summary>{c.reading}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{book.guide.map(step=><li key={step}>{step}</li>)}</ol></details>
          <div className="ai-resource-actions"><SourceLink href={book.href} label={c.source} name={book.title}/>
            <LessonLink lesson={book.lesson} lang={lang}/>
          </div>
