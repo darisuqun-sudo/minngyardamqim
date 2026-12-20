@@ -2574,11 +2574,13 @@ function load(){try{
  return norm(JSON.parse(saved===null?localStorage.getItem(key):saved))
 }catch{return norm(null)}}
 let state=load();
+// The visible lesson may be a temporary review. Keep the learner's deliberate study location.
+let studyBookmark=state.active;
 const by=id=>document.getElementById(id);
 // Keep the packaged lessons compatible with older Android WebViews.
 const clearChildren=element=>{element.textContent=''};
 function save(){try{
- const data=JSON.stringify(state);
+ const data=JSON.stringify({...state,active:studyBookmark});
  if(nativeProgress){if(!nativeProgress.write(data))throw Error('Native storage write failed')}
  else localStorage.setItem(key,data);
  return true;
@@ -2586,7 +2588,7 @@ function save(){try{
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
 function selectLesson(index){
  if(!validLesson(index))return;
- state.active=index;save();
+ state.active=index;studyBookmark=index;save();
  if(location.pathname==='/ustaz/learn'&&window.history?.replaceState){
    try{window.history.replaceState(null,'','#lesson-'+(index+1));}catch{}
  }
@@ -3115,17 +3117,20 @@ if(typeof window.matchMedia==='function'){
  }
 }
 by('resume').onclick=()=>{
- const start=routeStart(state.active),end=routeEnd(state.active);
- const n=lessons.findIndex((_,i)=>i>=start&&i<end&&!state.done.includes(i));
- if(n!==-1&&validLesson(n))selectLesson(n);
- else by('lesson').querySelector('h2')?.focus();
+ const current=studyBookmark,end=routeEnd(current);
+ let n=state.done.includes(current)?lessons.findIndex((_,i)=>i>current&&i<end&&!state.done.includes(i)):current;
+ if(n<0)n=lessons.findIndex((_,i)=>!state.done.includes(i));
+ selectLesson(validLesson(n)?n:current);
 };
 function openLessonHash(){
  const match=/^#(lesson|practice|review|spaced)-(\d{1,2})$/.exec(location.hash||'');
  if(!match)return false;
  const index=Number(match[2])-1;
  if(!validLesson(index))return false;
- state.active=index;save();render(match[1]==='lesson');
+ const mode=match[1];
+ state.active=index;
+ if(mode==='lesson'||mode==='practice'){studyBookmark=index;save();}
+ render(mode==='lesson');
  if(match[1]==='practice')by('practice')?.focus();
  if(match[1]==='spaced'){
    const scheduled=by('spaced-review');
@@ -3143,8 +3148,8 @@ if(window.UstazProgressTransfer && by('course-transfer-panel')){
  if(!android||window.UstazOfflineTransfer){
    by('course-transfer-panel').hidden=false;
    window.UstazProgressTransfer.attach({
-     container:by('course-transfer'),getState:()=>state,native:android?window.UstazOfflineTransfer:undefined,
-     applyState(next){const previous=state;state=norm(next);if(!save()){state=previous;return false}render(false);return true}
+     container:by('course-transfer'),getState:()=>({...state,active:studyBookmark}),native:android?window.UstazOfflineTransfer:undefined,
+     applyState(next){const previous=state;state={...norm(next),active:previous.active};if(!save()){state=previous;return false}render(false);return true}
    });
  }
 }

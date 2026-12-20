@@ -88,3 +88,8 @@ assert.equal(readCourseProgress(scheduled,start+dayMs).dueCount,2);
 assert.equal(readCourseProgress(scheduled,start+4*dayMs).dueCount,3);
 assert.equal(readCourseProgress(scheduled,start).nextReview.lesson,0);
 assert.equal(courseLink(0,'spaced'),'/ustaz/learn#spaced-1');
+
+assert.equal(readCourseProgress({active:17,done:[0],best:{0:100}}).resume,17);
+assert.equal(readCourseProgress({active:25,done:[25]}).resume,26);
+assert.equal(readCourseProgress({active:27,done:[27]}).resume,0);
+assert.equal(readCourseProgress({active:17,done:Array.from({length:32},(_,i)=>i)}).resume,undefined);
