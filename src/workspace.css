@@ -800,6 +800,17 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
  .ai-resource-hub .ai-resource-panel > ul > li { padding:.72rem .65rem; }
 }
 
-@media(min-width:760px){.ai-resource-hub #ai-library > .ai-translation-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }}
-@container ai-resources (max-width: 41rem){.ai-resource-hub #ai-library > .ai-translation-grid { grid-template-columns:minmax(0,1fr); }}
-@container ai-resources (min-width: 41.01rem){.ai-resource-hub #ai-library > .ai-translation-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+/* All collapsed cards, even in different rows, share the same dimensions.
+   Expanded reading/player content can grow naturally without stretching all other rows. */
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=false] { grid-auto-rows:1fr; }
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=false] > li { min-block-size:12rem; }
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=true] { grid-auto-rows:auto; align-items:start; }
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=true] > li { min-block-size:12rem; }
+.ai-resource-hub .ai-resource-panel > ul > li.ai-news-item { min-block-size:8.5rem; }
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=false] > li > .ai-resource-name { flex:1; align-content:start; }
+.ai-resource-hub .ai-resource-panel > ul[data-expanded=false] > li > .ai-resource-actions { margin-block-start:0; }
+.ai-resource-hub .ai-book-kind { display:inline-flex; align-self:flex-start; align-items:center; border-radius:.5rem;
+  padding:.16rem .48rem; font-size:.77rem; font-weight:700; color:var(--workspace-accent); background:var(--workspace-tint); }
+@media(max-width:560px){
+  .ai-resource-hub .ai-resource-panel > ul > li:last-child { padding-block-end:.72rem; }
+}
