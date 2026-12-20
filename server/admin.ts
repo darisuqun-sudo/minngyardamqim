@@ -9,6 +9,7 @@ import { historyEntries, isWithdrawn, readWithdrawals, WITHDRAWAL_LIMIT, type Ne
 import { readSettingsHistory, recordSettingsChange, settingsSnapshot, findRestoreSnapshot } from './settingsHistory';
 import { validateAdminResourceDraft } from '../src/adminResourceDraft';
 import { checkPublicResourceSource } from './adminSourceCheck';
+import { emptyBotEvidence,readBotEvidence,mergeBotEvidence } from '../src/adminBotEvidence';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -113,6 +114,7 @@ export function createSiteAdmin(options: {
     courseDrafts?: unknown;
     resourceDrafts?: unknown;
     settingsHistory?: unknown;
+    botEvidence?: unknown;
   };
 
   async function readStored() {
@@ -288,6 +290,30 @@ export function createSiteAdmin(options: {
       return res.status(400).json({error:'Invalid source check'});
     res.json({status:await checkPublicResourceSource(source)});
   });
+
+  router.get('/bot-evidence', storageRoute(async (_req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted bot evidence storage required'});
+    const {value,row}=await readStored();
+    const report=value.botEvidence===undefined?emptyBotEvidence:readBotEvidence(value.botEvidence);
+    res.json({revision:row??0,report});
+  }));
+  router.post('/bot-evidence', storageRoute(async (req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted bot evidence storage required'});
+    if(hostedFunction&&process.env.VERCEL_ENV==='preview')return res.status(403).json({error:'Preview evidence writes are disabled'});
+    if(req.body?.confirm!==true||!Number.isSafeInteger(req.body?.revision)||Object.keys(req.body??{}).length!==3)
+      return res.status(400).json({error:'Explicit evidence import confirmation required'});
+    let incoming;
+    try{incoming=readBotEvidence(req.body.report);if(!incoming.records.length)throw Error('Empty evidence');}
+    catch{return res.status(400).json({error:'Invalid bot evidence report'});}
+    const {value,row}=await readStored();
+    if(req.body.revision!==(row??0))return res.status(409).json({error:'Evidence changed; reload'});
+    const current=value.botEvidence===undefined?emptyBotEvidence:readBotEvidence(value.botEvidence);
+    let report;
+    try{report=mergeBotEvidence(current,incoming);}catch{return res.status(409).json({error:'Older or conflicting evidence'});}
+    if(JSON.stringify(report)===JSON.stringify(current))return res.json({revision:row??0,report});
+    if(!await writeStored(row,{...value,botEvidence:report}))return res.status(409).json({error:'Evidence changed; reload'});
+    res.json({revision:(row??0)+1,report});
+  }));
 
   router.get('/overview', storageRoute(async (_req, res) => {
     const overview: AdminOverview = {

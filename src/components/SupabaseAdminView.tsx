@@ -5,6 +5,8 @@ import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type 
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
 import { AdminNewsChanges, AdminNewsReaderPreview } from './AdminNewsReaderPreview';
 import { AdminContentChecklist } from './AdminContentChecklist';
+import { AdminBotEvidence,type BotEvidenceState } from './AdminBotEvidence';
+import {readBotEvidence,type BotEvidence} from '../adminBotEvidence';
 import { reviewRows, type SourceReachability } from '../adminContentReview';
 import { AdminSettingsHistory } from './AdminSettingsHistory';
 import { AdminCourseWorkspace } from './AdminCourseWorkspace';
@@ -82,6 +84,8 @@ export function SupabaseAdminView() {
   const [privateWorkspace, setPrivateWorkspace] = useState<AdminWorkspace>();
   const [settingsAudit, setSettingsAudit] = useState<SettingsAuditState>();
   const [workspaceError, setWorkspaceError] = useState(false);
+  const [botEvidence,setBotEvidence]=useState<BotEvidenceState>();
+  const [botEvidenceError,setBotEvidenceError]=useState(false);
   const [compared, setCompared] = useState<{ id: string; draft: NewsDraft }>();
   const awaiting = editorial ? Number(Boolean(editorial.draft) && !editorial.approved) + (editorial.queue ?? []).filter(item=>!item.approved).length : undefined;
   const recent = archive?.[0];
@@ -90,6 +94,14 @@ export function SupabaseAdminView() {
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
   const checklistRows=reviewRows([...(storedDraft?[storedDraft]:[]),...(editorial?.queue??[]).map(item=>item.draft)],
     privateWorkspace?.resources??[],archive,catalog?[...catalog.videos.map(v=>v.id),'LPZh9BOjkQs','JP7ITIXGpHk','aircAruvnKk']:undefined);
+  async function loadBotEvidence(){
+    try{const state=await adminRequest<BotEvidenceState>('bot-evidence');setBotEvidence({...state,report:readBotEvidence(state.report)});setBotEvidenceError(false);}
+    catch{setBotEvidenceError(true);}
+  }
+  async function saveBotEvidence(report:BotEvidence,revision:number){
+    const state=await adminRequest<BotEvidenceState>('bot-evidence','POST',{report,revision,confirm:true});
+    setBotEvidence({...state,report:readBotEvidence(state.report)});
+  }
   async function checkSource(source:string):Promise<SourceReachability>{
     const response=await adminRequest<{status:SourceReachability}>('source-check','POST',{source});
     return ['reachable','missing','unknown','manual'].includes(response.status)?response.status:'unknown';
@@ -100,7 +112,7 @@ export function SupabaseAdminView() {
     setOverview(data); setSettings(data.config); setDraft(data.config.editorialDraft ?? { ...emptyDraft });
   }
   function forgetSession() {
-    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined); setCompared(undefined); setSettingsAudit(undefined);
+    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined);setBotEvidence(undefined);setBotEvidenceError(false); setCompared(undefined); setSettingsAudit(undefined);
     setEditorial(undefined); setConfirmPublish(false); setHistory(undefined); setConfirmWithdrawal(undefined); setPreview(undefined); setPassword(''); setPanel('overview');
   }
   function fail(error: unknown, action: 'login' | 'other') {
@@ -139,6 +151,8 @@ export function SupabaseAdminView() {
       adminRequest<AdminWorkspace>('workspace').then(value => { if (active) setPrivateWorkspace(value); })
         .catch(() => { if(active)setWorkspaceError(true); }),
       adminRequest<SettingsAuditState>('settings/history').then(value => { if (active) setSettingsAudit(value); }),
+      adminRequest<BotEvidenceState>('bot-evidence').then(value=>{if(active){setBotEvidence({...value,report:readBotEvidence(value.report)});setBotEvidenceError(false);}})
+        .catch(()=>{if(active)setBotEvidenceError(true);}),
 
       fetchManifest(AI_NEWS_MANIFEST, req.signal).then(readPublishedNews)
         .then(value => { if (active) setArchive(value); }).catch(() => { if (active) setNewsError(true); }),
@@ -339,7 +353,7 @@ export function SupabaseAdminView() {
         <p>ئېلان قىلىش ھەر دائىم تەستىقتىن كېيىن ئايرىم جەزملەشنى تەلەپ قىلىدۇ.</p>
       </section>}
       {panel === 'health' && <section className="admin-card"><h2>تەكشۈرۈش كېرەك</h2>
-        <p>تېلېگرام بوتى: <strong>تەكشۈرۈلمىدى</strong>. بۇ بەت بوتنىڭ ئاخىرقى سىنىقىنى بىۋاسىتە ئوقۇمايدۇ.</p>
+        <AdminBotEvidence saved={botEvidenceError?undefined:botEvidence} loadError={botEvidenceError} canSave={Boolean(editorial?.enabled)} onSave={saveBotEvidence} onRefresh={()=>void loadBotEvidence()}/>
         <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey?'تەڭشەلگەن':'تەڭشەلمىگەن'}</strong>. بۇ مودېل سىنىقى ئەمەس.</p>
