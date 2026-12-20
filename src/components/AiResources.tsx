@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, LibraryBig, Newspaper, PlayCircle } from 'lucide-react';
 import type { AppLanguage } from '../types';
 import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
-import { AI_NEWS_MANIFEST, readPublishedNews, type Article, type NewsSource } from '../aiNews';
+import { NewsStory, newsSourceName } from './NewsStory';
+import { AI_NEWS_MANIFEST, readPublishedNews, type Article } from '../aiNews';
 
 const copy = {
  ug: {
@@ -138,7 +139,6 @@ export function AiResources({lang}: {lang:AppLanguage}) {
      .finally(()=>window.clearTimeout(timer));
    return()=>{active=false;window.clearTimeout(timer);req.abort()};
  },[]);
- const sourceName:Record<NewsSource,string>={google:'Google AI',openai:'OpenAI News',huggingface:'Hugging Face Blog'};
  return <section className="ai-resource-hub" aria-labelledby="ai-resource-title">
    <div className="studio-section-head ai-resource-heading">
      <span className="ai-resource-lead-icon"><LibraryBig size={26} aria-hidden="true"/></span>
@@ -167,21 +167,12 @@ export function AiResources({lang}: {lang:AppLanguage}) {
        {news.articles.length>0?<ul data-expanded={anyOpen('news:')}>{news.articles.map((article,i)=>{const lesson=newsLessons.get(article.id);return <li key={article.id} className={i===0?'ai-news-item ai-news-latest':'ai-news-item'}>
          <div className="ai-news-meta">
            {i===0&&<span className="ai-resource-tag">{collection.latest}</span>}
-           <bdi lang="en">{sourceName[article.source]}</bdi>
+           <bdi lang="en">{newsSourceName[article.source]}</bdi>
            <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time>
          </div>
-         <details onToggle={event=>setDisclosure('news:'+article.id,event.currentTarget.open)}>
-           <summary lang="ug" dir="rtl">{article.title}</summary>
-           <p lang="ug" dir="rtl">{article.summary}</p>
-           <p><strong>{c.why}</strong> <bdi lang="ug" dir="rtl">{article.why}</bdi></p>
-           <div className="ai-news-dates ai-resource-note">
-             <span>{c.sourceDate}: <time dateTime={article.sourceDate} dir="ltr">{article.sourceDate}</time></span>
-             <span>{c.publishedDate}: <time dateTime={article.publishedAt} dir="ltr">{article.publishedAt.slice(0,10)}</time></span>
-           </div>
-           <div className="ai-resource-actions"><SourceLink href={article.href} label={c.source} name={sourceName[article.source]}/>
-             {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
-           </div>
-         </details>
+         <NewsStory article={article} labels={c} publishedAt={article.publishedAt} onDisclosure={open=>setDisclosure('news:'+article.id,open)}>
+           {lesson!==undefined&&<LessonLink lesson={lesson} lang={lang}/>}
+         </NewsStory>
        </li>})}</ul>:<p className="ai-resource-note" role="status">{news.state==='loading'?c.loading:news.state==='error'?c.loadError:c.empty}</p>}
        <details className="ai-resource-feeds">
          <summary>{c.newsStatus}</summary>
