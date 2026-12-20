@@ -12,7 +12,7 @@ const copy = {
    title: 'AI ئۆگىنىش مەنبەلىرى', intro: 'دەرسلىكنىڭ سىرتىدىكى تاللانغان مەنبەلەر. خالىغان بۆلەكنى ئايرىم ئىشلىتەلەيسىز.',
    news: 'كۈندىلىك AI خەۋەرلىرى', newsStatus: 'ئەسلى مەنبەلەر', note: 'خەۋەر لايىھەسى تەستىقلانغاندىن كېيىنلا بۇ يەردە ئېلان قىلىنىدۇ.',
    videos: 'YouTube سىن دەرسلىرى', books: 'AI كىتابخانىسى', source: 'ئەسلى مەنبە', play: 'قويغۇچنى ئېچىش', close: 'قويغۇچنى تاقاش',
-   translated: 'ئۇيغۇرچە تەرجىمە بۆلەكلىرى', translation: 'تەرجىمىنى ئوقۇش',
+   translated: 'ئۇيغۇرچە تەرجىمە بۆلەكلىرى', originalBooks: 'ئەسلى كىتابلار', translation: 'تەرجىمىنى ئوقۇش',
    guidance: 'ئۇيغۇرچە ئۆگىنىش يېتەكچىسى', reading: 'ئۇيغۇرچە ئوقۇش يېتەكچىسى',
    thirdParty: 'قويغۇچنى ئاچسىڭىز YouTube غا ئۇلىنىدۇ. سىنلار ئەسلى تىلىدا؛ يېتەكچى ئۇيغۇرچە.'
  },
@@ -23,7 +23,7 @@ const copy = {
    title: 'AI learning resources', intro: 'Curated resources outside the course, available independently.',
    news: 'Daily AI news', newsStatus: 'Original news sources', note: 'Uyghur stories appear here only after editorial approval.',
    videos: 'YouTube lessons', books: 'AI library', source: 'Original source', play: 'Open player', close: 'Close player',
-   translated: 'Uyghur translations', translation: 'Read translation',
+   translated: 'Uyghur translations', originalBooks: 'Original books', translation: 'Read translation',
    guidance: 'Study guide in Uyghur', reading: 'Reading guide in Uyghur',
    thirdParty: 'The player connects to YouTube when opened. Videos use their original language; notes are in Uyghur.'
  },
@@ -34,7 +34,7 @@ const copy = {
    title: 'Yapay zekâ öğrenme kaynakları', intro: 'Ders programından bağımsız, seçilmiş kaynaklar.',
    news: 'Günlük yapay zekâ haberleri', newsStatus: 'Özgün haber kaynakları', note: 'Uygurca haberler burada yalnızca editör onayından sonra yayımlanır.',
    videos: 'YouTube dersleri', books: 'Yapay zekâ kütüphanesi', source: 'Asıl kaynak', play: 'Oynatıcıyı aç', close: 'Oynatıcıyı kapat',
-   translated: 'Uygurca çeviriler', translation: 'Çeviriyi oku',
+   translated: 'Uygurca çeviriler', originalBooks: 'Özgün kitaplar', translation: 'Çeviriyi oku',
    guidance: 'Uygurca ders rehberi', reading: 'Uygurca okuma rehberi',
    thirdParty: 'Oynatıcı açıldığında YouTube’a bağlanır. Videolar özgün dilindedir; notlar Uygurcadır.'
  },
@@ -45,7 +45,7 @@ const copy = {
    title: 'مصادر تعلّم الذكاء الاصطناعي', intro: 'مصادر مختارة يمكنك استخدامها بصورة مستقلة عن الدروس.',
    news: 'أخبار الذكاء الاصطناعي اليومية', newsStatus: 'مصادر الأخبار الأصلية', note: 'لا تُنشر الأخبار بالأويغورية إلا بعد موافقة التحرير.',
    videos: 'دروس يوتيوب', books: 'مكتبة الذكاء الاصطناعي', source: 'المصدر الأصلي', play: 'افتح المشغّل', close: 'أغلق المشغّل',
-   translated: 'ترجمات أويغورية', translation: 'اقرأ الترجمة',
+   translated: 'ترجمات أويغورية', originalBooks: 'الكتب الأصلية', translation: 'اقرأ الترجمة',
    guidance: 'دليل التعلّم بالأويغورية', reading: 'دليل القراءة بالأويغورية',
    thirdParty: 'يتصل المشغّل بيوتيوب عند فتحه. الفيديوهات بلغتها الأصلية، والملاحظات بالأويغورية.'
  },
@@ -57,6 +57,12 @@ const collectionCopy = {
  tr: { jump:'Kaynak bölümleri', latest:'En yeni', lesson:'Ders {n}', newsCount:'haber', videoCount:'video', bookCount:'kitap ve çeviri' },
  ar: { jump:'أقسام المصادر', latest:'الأحدث', lesson:'الدرس {n}', newsCount:'أخبار', videoCount:'فيديو', bookCount:'كتب ومقتطفات' },
 } satisfies Record<AppLanguage, Record<string,string>>;
+const categoryLabels = {
+ ug: {news:'خەۋەرلەر',videos:'سىن دەرسلىرى',books:'كىتابخانا'},
+ en: {news:'News',videos:'Video lessons',books:'Library'},
+ tr: {news:'Haberler',videos:'Video dersleri',books:'Kütüphane'},
+ ar: {news:'الأخبار',videos:'دروس الفيديو',books:'المكتبة'},
+} satisfies Record<AppLanguage, Record<'news'|'videos'|'books',string>>;
 const jumpSections = [
   { id:'ai-news', heading:'news', Icon:Newspaper },
   { id:'ai-videos', heading:'videos', Icon:PlayCircle },
@@ -115,6 +121,7 @@ export function AiResources({lang}: {lang:AppLanguage}) {
  },[]);
  const catalog=[...editorial.videos.filter(v=>!videos.some(base=>base.id===v.id)),...videos];
  const [player,setPlayer]=useState<string|null>(null);
+ const [activeSection,setActiveSection]=useState<(typeof jumpSections)[number]['id']>('ai-news');
  const [news,setNews]=useState<{ state:'loading'|'ready'|'error'; articles:Article[] }>({state:'loading',articles:[]});
  useEffect(()=>{
    const req=new AbortController();
@@ -133,15 +140,21 @@ export function AiResources({lang}: {lang:AppLanguage}) {
      <span className="ai-resource-lead-icon"><LibraryBig size={26} aria-hidden="true"/></span>
      <div><h2 id="ai-resource-title">{c.title}</h2><p>{c.intro}</p></div>
    </div>
-   <nav className="ai-resource-jump" aria-label={collection.jump}>
-     {jumpSections.map(({id,heading,Icon})=><button key={id} type="button" aria-controls={id} onClick={()=>{
-       const target=document.getElementById(id+'-title');
-       target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
-     }}><Icon size={16} aria-hidden="true"/>{c[heading]}</button>)}
+   <nav className="ai-resource-jump ai-resource-categories" aria-label={collection.jump}>
+     {jumpSections.map(({id,heading,Icon})=>{
+       const count=id==='ai-news'?(news.state==='ready'?news.articles.length:'…'):id==='ai-videos'?catalog.length:books.length+editorial.translations.length;
+       return <button key={id} type="button" aria-controls={id} aria-pressed={activeSection===id} onClick={()=>{
+         setActiveSection(id);if(id!=='ai-videos')setPlayer(null);
+       }}>
+         <span className="ai-category-icon"><Icon size={19} aria-hidden="true"/></span>
+         <span className="ai-category-label">{categoryLabels[lang][heading]}</span>
+         <bdi className="ai-category-count">{count}</bdi>
+       </button>;
+     })}
    </nav>
    {editorialError&&<p className="ai-resource-note" role="status">{c.editorialError}</p>}
    <div className="ai-resource-grid">
-     <section id="ai-news" className="studio-panel ai-resource-panel" aria-labelledby="ai-news-title">
+     <section id="ai-news" className="studio-panel ai-resource-panel" aria-labelledby="ai-news-title" hidden={activeSection!=='ai-news'}>
        <header><span className="studio-icon"><Newspaper size={20} aria-hidden="true"/></span><h3 id="ai-news-title" tabIndex={-1}>{c.news}</h3>
          {news.state==='ready'&&<span className="ai-resource-count"><bdi>{news.articles.length}</bdi> {collection.newsCount}</span>}
        </header>
@@ -171,7 +184,7 @@ export function AiResources({lang}: {lang:AppLanguage}) {
          <ul>{sources.map(s=><li key={s.href}><a className="ai-feed-link" href={s.href} target="_blank" rel="noopener noreferrer"><span dir="ltr" lang="en">{s.name}</span><ExternalLink size={14} aria-hidden="true"/></a></li>)}</ul>
        </details>
      </section>
-     <section id="ai-videos" className="studio-panel ai-resource-panel" aria-labelledby="ai-videos-title">
+     <section id="ai-videos" className="studio-panel ai-resource-panel" aria-labelledby="ai-videos-title" hidden={activeSection!=='ai-videos'}>
        <header><span className="studio-icon"><PlayCircle size={20} aria-hidden="true"/></span><h3 id="ai-videos-title" tabIndex={-1}>{c.videos}</h3>
          <span className="ai-resource-count"><bdi>{catalog.length}</bdi> {collection.videoCount}</span>
        </header>
@@ -190,18 +203,19 @@ export function AiResources({lang}: {lang:AppLanguage}) {
          </div>
        </li>)}</ul>
      </section>
-     <section id="ai-library" className="studio-panel ai-resource-panel" aria-labelledby="ai-library-title">
+     <section id="ai-library" className="studio-panel ai-resource-panel" aria-labelledby="ai-library-title" hidden={activeSection!=='ai-library'}>
        <header><span className="studio-icon"><BookOpen size={20} aria-hidden="true"/></span><h3 id="ai-library-title" tabIndex={-1}>{c.books}</h3>
          <span className="ai-resource-count"><bdi>{books.length+editorial.translations.length}</bdi> {collection.bookCount}</span>
        </header>
        <p className="ai-resource-note">{c.bookNotice}</p>
-       {editorial.translations.length>0&&<><h4 className="ai-resource-subhead">{c.translated}</h4><ul>{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
+       {editorial.translations.length>0&&<><h4 className="ai-resource-subhead">{c.translated}</h4><ul className="ai-translation-grid">{editorial.translations.map(tr=><li key={tr.id} lang="ug" dir="rtl">
          <div className="ai-resource-name"><strong>{tr.title}</strong><span lang="en" dir="ltr">{tr.work} · {tr.author}</span></div>
          <details><summary>{c.translation}</summary><p className="ai-resource-note">{tr.scope}</p>{tr.paragraphs.map((paragraph,i)=><p key={i}>{paragraph}</p>)}</details>
          <div className="ai-resource-actions"><SourceLink href={tr.source} label={c.source} name={tr.work}/>
            <LessonLink lesson={tr.lesson} lang={lang}/>
            <a className="ai-source-link" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" dir="ltr">{tr.license}</a></div>
        </li>)}</ul></>}
+       <h4 className="ai-resource-subhead">{c.originalBooks}</h4>
        <ul>{books.map(book=><li key={book.href}>
          <div className="ai-resource-name" lang="en" dir="ltr"><strong>{book.title}</strong><span>{book.author}</span></div>
          <details><summary>{c.reading}</summary><ol className="ai-study-steps" lang="ug" dir="rtl">{book.guide.map(step=><li key={step}>{step}</li>)}</ol></details>

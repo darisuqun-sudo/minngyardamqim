@@ -57,6 +57,12 @@ for (const lang of ['ug', 'en', 'tr', 'ar']) {
     assert.ok(html.includes('aria-controls="'+section+'"'));
   }
   assert.match(html, /class="ai-resource-count"/);
+  assert.match(html,/aria-controls="ai-news" aria-pressed="true"/);
+  assert.match(html,/aria-controls="ai-videos" aria-pressed="false"/);
+  assert.match(html,/id="ai-videos"[^>]* hidden=""/);
+  assert.match(html,/id="ai-library"[^>]* hidden=""/);
+  assert.doesNotMatch(html,/id="ai-news"[^>]* hidden=""/);
+
   assert.match(html, /href="\/ustaz\/learn"/);
   assert.match(html, /https:\/\/openai.com\/news\//);
   assert.match(html, /https:\/\/www.youtube.com\/watch\?v=JP7ITIXGpHk/);
