@@ -222,3 +222,35 @@ vm.runInContext(`
  if(late.dueAt!==stamp+11*DAY_MS)throw Error('overdue does not collapse the steps');
 `,spaced.ctx);
 assert.equal(vm.runInContext('state.spacing[0].step',boot(b.storage).ctx),0);
+
+const bookmarkStorage={'ai-ustaz-pilot-v1':JSON.stringify({active:17,done:[0],best:{0:75},review:[0],drafts:{17:'keep the study draft'}})};
+function reviewBookmark(hash) {
+ const lesson=boot(bookmarkStorage,false,{protocol:'https:',hostname:'fixture.invalid',pathname:'/ustaz/learn',hash});
+ assert.equal(lesson.nodes.nav.children[0].attributes['aria-current'],'step','review opens lesson one');
+ assert.equal(JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']).active,17,'opening a review preserves lesson 18 as the resume point');
+ return lesson;
+}
+const oldReview=reviewBookmark('#review-1');
+oldReview.parts().form.children[1].value='review edit';
+oldReview.parts().form.children[1].oninput();
+oldReview.parts().choices.forEach((row,j)=>row[answers0[j]].onclick());
+oldReview.parts().finish.onclick();
+const queuedReview=reviewBookmark('#spaced-1');
+const recordAfterReview=JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']);
+assert.equal(recordAfterReview.drafts[0],'review edit');
+assert.equal(recordAfterReview.drafts[17],'keep the study draft');
+assert.equal(recordAfterReview.best[0],100);
+queuedReview.nodes.resume.onclick();
+assert.equal(queuedReview.nodes.nav.children[17].attributes['aria-current'],'step');
+queuedReview.nodes.nav.children[25].onclick();
+assert.equal(JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']).active,25,'deliberately studying another lesson moves the resume point');
+const doneCurrent=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:25,done:[25]})});
+doneCurrent.nodes.resume.onclick();
+assert.equal(doneCurrent.nodes.nav.children[26].attributes['aria-current'],'step');
+const allDone=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:17,done:Array.from({length:32},(_,i)=>i)})},false,{protocol:'https:',hostname:'fixture.invalid',pathname:'/ustaz/learn',hash:'#review-1'});
+allDone.nodes.resume.onclick();
+assert.equal(allDone.nodes.nav.children[17].attributes['aria-current'],'step');
+const practiceOpen=boot(bookmarkStorage,false,{protocol:'https:',hostname:'fixture.invalid',pathname:'/ustaz/learn',hash:'#practice-11'});
+assert.equal(JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']).active,10);
+assert.equal(practiceOpen.nodes.nav.children[10].attributes['aria-current'],'step');
+console.log('PASS: quiz and spaced reviews preserve the study bookmark, resume matches active track, no loss of previous scores or notes.');
