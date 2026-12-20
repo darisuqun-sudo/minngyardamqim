@@ -39,8 +39,11 @@ export function AdminNewsReaderPreview({ draft, onDownload }: {draft: NewsDraft;
       <button type="button" className="admin-secondary" aria-pressed={layout === 'phone'} onClick={() => setLayout('phone')}>تېلېفون</button>
       <button type="button" className="admin-secondary" aria-pressed={layout === 'desktop'} onClick={() => setLayout('desktop')}>كومپيۇتېر</button>
     </div>
-    <div data-reader-layout={layout} className="admin-story-frame studio-panel ai-resource-panel" lang="ug" dir="rtl">
-      <NewsStory article={draft} labels={labels} open />
+    {layout === 'desktop' && <p className="admin-reader-hint">تار ئېكراندا كومپيۇتېر كۆرۈنۈشىنى ئوڭ-سولغا سۈرۈپ كۆرەلەيسىز.</p>}
+    <div className="admin-reader-scroll" role="region" aria-label="ئوقۇرمەن كۆرۈنۈشى">
+      <div data-reader-layout={layout} className="admin-story-frame studio-panel ai-resource-panel" lang="ug" dir="rtl">
+        <NewsStory article={draft} labels={labels} open />
+      </div>
     </div>
     <button type="button" className="admin-secondary" onClick={onDownload}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
   </section>;

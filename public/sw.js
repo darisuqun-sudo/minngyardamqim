@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minngyardamqim-shell-v2';
+const CACHE_NAME = 'minngyardamqim-shell-v3';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
 const STATIC_PATHS = ['/manifest.json', '/icon.svg'];
@@ -7,6 +7,13 @@ const STATIC_TYPES = new Set(['script', 'style', 'image', 'font']);
 function readShellAssets(html) {
   return [...new Set([...html.matchAll(/(?:href|src)="(\/assets\/[^"?#]+\.(?:js|css))"/g)]
     .map((match) => match[1]))];
+}
+
+function isUsableBundle(path, response) {
+  const type = response.headers.get('content-type') ?? '';
+  if (path.endsWith('.js')) return /(?:java|ecma)script/i.test(type);
+  if (path.endsWith('.css')) return /^text\/css(?:;|$)/i.test(type);
+  return true;
 }
 
 async function cacheShell(cache, response) {
@@ -18,7 +25,15 @@ async function cacheShell(cache, response) {
   const assets = readShellAssets(await response.clone().text());
   if (!assets.length) return false;
   const missing = (await Promise.all(assets.map(async (path) => await cache.match(path) ? null : path))).filter(Boolean);
-  await cache.addAll(missing);
+  const files = await Promise.all(missing.map(async (path) => {
+    const file = await fetch(path, { cache: 'reload' });
+    if (!file.ok || file.redirected || !isUsableBundle(path, file)
+      || /\b(?:private|no-store)\b/i.test(file.headers.get('cache-control') ?? '')) {
+      throw new Error('The app shell bundle was unavailable');
+    }
+    return [path, file];
+  }));
+  await Promise.all(files.map(([path, file]) => cache.put(path, file)));
   await cache.put(SHELL, response.clone());
   return true;
 }
@@ -43,13 +58,16 @@ self.addEventListener('activate', (event) => {
 });
 
 async function publicNavigation(request) {
-  const cache = await caches.open(CACHE_NAME);
+  let cache;
+  try { cache = await caches.open(CACHE_NAME); } catch { return fetch(request, { cache: 'no-cache' }); }
   try {
     const response = await fetch(request, { cache: 'no-cache' });
     try {
       await cacheShell(cache, response);
     } catch {
-      // Keep serving the online response if the browser cannot cache it.
+      // Keep the previous complete page if this deployment's bundles are unavailable.
+      // First visits still get the online page and its non-JS fallback.
+      return (await cache.match(SHELL)) ?? response;
     }
     return response;
   } catch {
@@ -58,11 +76,17 @@ async function publicNavigation(request) {
 }
 
 async function publicAsset(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
-  if (cached) return cached;
+  let cache;
+  try {
+    cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+  } catch {
+    return fetch(request);
+  }
   const response = await fetch(request);
   if (response.ok && response.type === 'basic' && !response.redirected
+    && isUsableBundle(new URL(request.url).pathname, response)
     && !/\b(?:private|no-store)\b/i.test(response.headers.get('cache-control') ?? '')) {
     try {
       await cache.put(request, response.clone());

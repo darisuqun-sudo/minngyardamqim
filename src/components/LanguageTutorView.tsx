@@ -630,7 +630,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
                           key={optIdx}
                           disabled={quizSubmitted}
                           onClick={() => setSelectedAnswers((prev) => ({ ...prev, [qIdx]: optIdx }))}
-                          className={`p-3 rounded-xl border text-xs text-left transition-all cursor-pointer ${btnStyle}`}
+                          className={`p-3 rounded-xl border text-xs text-start transition-all cursor-pointer ${btnStyle}`}
                         >
                           {opt}
                         </button>

@@ -13,14 +13,16 @@ for (const icon of manifest.icons) await access('dist' + icon.src);
 const html = await readFile('dist/index.html', 'utf8');
 assert.match(html, /<html lang="ug" dir="rtl">/);
 assert.doesNotMatch(html, /user-scalable=no/);
+assert.doesNotMatch(html, /id="startup-fallback"/);
 
 const handlers = new Map();
 const deleted = [];
 const records = new Map();
-const shellKey = 'minngyardamqim-shell-v2';
+const shellKey = 'minngyardamqim-shell-v3';
 let offline = false;
 let version = 'first';
 let missingAsset = false;
+let misroutedAsset = false;
 let cacheControl = 'public, max-age=0';
 let networkCalls = 0;
 
@@ -39,7 +41,7 @@ function mockFetch(request) {
     ? (version === 'built' ? html : '<script src="/assets/' + version + '.js"></script><link href="/assets/' + version + '.css">')
     : path;
   const response = new Response(body, {
-    headers: { 'content-type': isShell ? 'text/html; charset=utf-8' : 'application/octet-stream', 'cache-control': cacheControl },
+    headers: { 'content-type': isShell || (misroutedAsset && path === '/assets/new.js') ? 'text/html; charset=utf-8' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'application/octet-stream', 'cache-control': cacheControl },
   });
   Object.defineProperty(response, 'type', { value: 'basic' });
   return Promise.resolve(response);
@@ -107,9 +109,13 @@ assert.equal(networkCalls, calls);
 offline = false;
 version = 'new';
 missingAsset = true;
-assert.match(await (await event('fetch', request('/'))).text(), /new\.js/);
+assert.equal(await (await event('fetch', request('/'))).text(), html);
 assert.equal(await (await cache.match('/')).text(), html);
 missingAsset = false;
+misroutedAsset = true;
+assert.equal(await (await event('fetch', request('/'))).text(), html);
+assert.equal(await cache.match('/assets/new.js'), undefined);
+misroutedAsset = false;
 assert.match(await (await event('fetch', request('/'))).text(), /new\.js/);
 assert.match(await (await cache.match('/')).text(), /new\.js/);
 

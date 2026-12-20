@@ -27,6 +27,10 @@ const interfaceCopy: Record<string, readonly [string, string, string]> = {
   "Complete task: {0}": ["«{0}» ۋەزىپىسىنى تاماملاش", "Görevi tamamla: {0}", "إكمال المهمة: {0}"],
   "Task added: {0}": ["«{0}» ۋەزىپىسى قوشۇلدى", "Görev eklendi: {0}", "تمت إضافة المهمة: {0}"],
   "Task completed: {0}": ["«{0}» ۋەزىپىسى تاماملاندى", "Görev tamamlandı: {0}", "تمت المهمة: {0}"],
+  "Visitor sign-in": ["زىيارەتچى كىرىشى", "Ziyaretçi girişi", "دخول الزائر"],
+  "Visitor registration": ["زىيارەتچى تىزىملىتىشى", "Ziyaretçi kaydı", "تسجيل الزائر"],
+  "Choose a username, not an email address. Example: ئۆگەنگۈچى or reader01.": ["ئېلخەت ئادرېسى ئەمەس، ئىشلەتكۈچى نامىنى يېزىڭ. مەسىلەن: «ئۆگەنگۈچى» ياكى reader01.", "E-posta adresi değil, bir kullanıcı adı yazın. Örnek: öğrenci veya reader01.", "اكتب اسم مستخدم لا عنوان بريد إلكتروني. مثال: متعلم أو reader01."],
+  "This is an email address. Enter your username instead.": ["بۇ ئېلخەت ئادرېسى. ئۇنىڭ ئورنىغا ئىشلەتكۈچى نامىڭىزنى يېزىڭ.", "Bu bir e-posta adresi. Bunun yerine kullanıcı adınızı yazın.", "هذا عنوان بريد إلكتروني. أدخل اسم المستخدم بدلاً منه."],
   "Your account": ["ھېساباتىڭىز", "Hesabınız", "حسابك"],
   "Create an account": ["تىزىملىتىش", "Hesap oluştur", "إنشاء حساب"],
   "Your account is ready. Sign in to continue.": ["ھېسابات قۇرۇلدى. داۋاملاشتۇرۇش ئۈچۈن كىرىڭ.", "Hesabınız hazır. Devam etmek için giriş yapın.", "حسابك جاهز. سجّل الدخول للمتابعة."],
@@ -1189,7 +1193,7 @@ const interfaceCopy: Record<string, readonly [string, string, string]> = {
 const localeIndex = { ug: 0, tr: 1, ar: 2 } as const;
 
 export function uiText(lang: AppLanguage, english: string, values: readonly unknown[] = []) {
-  const translations = lang !== 'en' && Object.hasOwn(interfaceCopy, english) ? interfaceCopy[english][localeIndex[lang]] : '';
+  const translations = lang !== 'en' && Object.prototype.hasOwnProperty.call(interfaceCopy, english) ? interfaceCopy[english][localeIndex[lang]] : '';
   const text = translations || english;
   return values.length ? text.replace(/\{(\d+)\}/g, (placeholder, index) => Number(index) < values.length ? String(values[Number(index)]) : placeholder) : text;
 }

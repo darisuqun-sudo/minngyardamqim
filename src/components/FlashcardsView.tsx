@@ -450,7 +450,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   <button
                     key={idx}
                     onClick={() => handleSelectQuizOption(idx)}
-                    className={`w-full p-4 rounded-2xl border text-left text-xs sm:text-sm font-semibold transition-all flex items-center justify-between ${btnStyle}`}
+                    className={`w-full p-4 rounded-2xl border text-start text-xs sm:text-sm font-semibold transition-all flex items-center justify-between ${btnStyle}`}
                   >
                     <span>{opt}</span>
                     {quizSubmitted && isCorrect && (

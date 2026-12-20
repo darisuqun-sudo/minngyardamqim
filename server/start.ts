@@ -18,6 +18,14 @@ async function start() {
     if (name === 'sw.js') res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(course, name));
   });
+  app.get(/^\/admin\/?$/, (_req, res) => res.status(404).type('text').send('Not found'));
+  app.use((req, res, next) => {
+    if (/^\/yusuf\/?$/.test(req.path)) {
+      res.set('Cache-Control', 'no-store');
+      res.set('X-Robots-Tag', 'noindex, nofollow');
+    }
+    next();
+  });
   if (process.env.NODE_ENV !== 'production') {
     const { createServer } = await import('vite');
     const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });
@@ -25,7 +33,7 @@ async function start() {
   } else {
     const dist = path.join(process.cwd(), 'dist');
     app.use(express.static(dist, { index: false }));
-    app.get(['/', '/admin'], (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    app.get(['/', '/yusuf'], (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
   const port = Number(process.env.PORT) || 3000;

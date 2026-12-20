@@ -334,7 +334,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                       setCurrentReport(hist.reportMarkdown);
                       setCurrentQuote(hist.motivationalQuote || null);
                     }}
-                    className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-left flex items-center justify-between hover:border-orange-400 transition-all"
+                    className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-start flex items-center justify-between hover:border-orange-400 transition-all"
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">

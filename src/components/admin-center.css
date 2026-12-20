@@ -78,3 +78,12 @@
 .admin-news-diff del { background:#fae6e0; color:#752911; }
 .admin-news-diff ins { background:#dfefe6; color:#12482f; text-decoration:underline; }
 .admin-news-diff li + li { margin-block-start:.35rem; }
+
+.admin-reader-compare { align-items:start; grid-template-columns:minmax(0,1fr); }
+@media(min-width:1100px) {
+  .admin-reader-compare { grid-template-columns:minmax(10rem, .4fr) minmax(0,1fr); }
+}
+
+.admin-reader-scroll { min-width:0; max-width:100%; overflow-x:auto; }
+.admin-reader-scroll .admin-story-frame[data-reader-layout=desktop] { width:27rem; max-width:none; }
+.admin-reader-hint { font-size:.85rem; color:#415852; }

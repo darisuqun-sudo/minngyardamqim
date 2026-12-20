@@ -298,7 +298,7 @@ export function SupabaseAdminView() {
     </header>
     {loading ? <p role="status">يۈكلىنىۋاتىدۇ…</p> : !overview ? <section className="admin-card admin-login">
       <ShieldCheck size={32} aria-hidden="true" /><h2>باشقۇرغۇچى بولۇپ كىرىڭ</h2>
-      <p>بۇ يەردىكى تەڭشەك ۋە لايىھەلەر ئاممىغا كۆرۈنمەيدۇ.</p>
+      <p>بۇ كىرىش پەقەت باشقۇرغۇچى ئۈچۈن. زىيارەتچى ھېسابى بىلەن بۇ يەرگە كىرگىلى بولمايدۇ.</p>
       {note}
       {!ready && <p role="alert">باشقۇرۇش مۇلازىمىتى تېخى تەڭشەلمىگەن.</p>}
       <form onSubmit={login}>
@@ -397,7 +397,13 @@ export function SupabaseAdminView() {
             <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
           </div>
         </form>
-        {preview && <AdminNewsReaderPreview draft={preview} onDownload={downloadDraft}/>}
+        {preview && <div className="admin-compare admin-reader-compare">
+          <article className="admin-preview">
+            <h3>ئەسلى مەنبە</h3><p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى ماقالىنى ئېچىش</a></p>
+            <p><bdi>{preview.sourceDate}</bdi></p><p>تەرجىمىنى ئەسلى تېكىست بىلەن ئۆزىڭىز سېلىشتۇرۇڭ.</p>
+          </article>
+          <AdminNewsReaderPreview draft={preview} onDownload={downloadDraft}/>
+        </div>}
         <AdminNewsChanges before={storedDraft} after={draft}/>
         {storedDraft && editorial?.enabled && JSON.stringify(editorial.draft) === JSON.stringify(storedDraft) && <section className="admin-preview">
           <h3>تورغا چىقىرىش تەستىقى</h3>

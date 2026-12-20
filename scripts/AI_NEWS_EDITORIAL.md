@@ -54,7 +54,7 @@ in the built site, even when the change did not directly edit the archive.
 
 ## Admin workflow and release operation
 
-1. At `/admin`, save a draft and use the preview to compare the exact text with
+1. On the separate administrator sign-in page, save a draft and use the preview to compare the exact text with
    its official source. Saving a change invalidates any prior approval.
 2. Approve the exact saved revision. Approval does **not** publish.
 3. Select **Publish to website** and confirm that exact title and destination.

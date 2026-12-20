@@ -41,9 +41,6 @@ export const Footer: React.FC<FooterProps> = ({
             <p className="font-bold text-slate-900 dark:text-white">
               { { ug: 'مىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang] }
             </p>
-            <p className="text-[11px] text-slate-400">
-              { { ug: 'شەخسىي خىزمەت بوشلۇقى', en: 'Personal workspace', tr: 'Kişisel çalışma alanı', ar: 'مساحة عمل شخصية' }[lang] }
-            </p>
           </div>
         </div>
 
@@ -60,8 +57,8 @@ export const Footer: React.FC<FooterProps> = ({
           </span>
         </div>
 
-        {/* Right: Reset & Quick link */}
-        <div className="flex items-center gap-3">
+        {/* Right: Reset local sample data */}
+        <div className="flex flex-wrap items-center justify-center gap-3">
           {confirmingReset ? (
             <div className="flex items-center gap-2">
               <button

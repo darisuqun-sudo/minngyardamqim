@@ -67,7 +67,7 @@ const backupFields: Record<string, (item: Record<string, unknown>) => boolean> =
 // Validate before making any state changes; a bad section cannot overwrite a good one.
 export function isWorkspaceBackup(value: unknown): value is Record<string, unknown> {
   if (!record(value)) return false;
-  const keys = Object.keys(backupFields).filter(key => Object.hasOwn(value, key));
+  const keys = Object.keys(backupFields).filter(key => Object.prototype.hasOwnProperty.call(value, key));
   return keys.length > 0 && keys.every(key => {
     const items = value[key];
     return Array.isArray(items) && items.every(item => hasId(item) && backupFields[key](item));

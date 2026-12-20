@@ -10,10 +10,10 @@ import { isSiteTabEnabled, type PublicSiteConfig } from '../siteConfig';
 import { TRANSLATIONS } from '../data/translations';
 
 export const navigationLabels = {
-  ug: { menu: 'قوراللار تىزىملىكى', close: 'تىزىملىكنى تاقاش', groups: ['خىزمەت بوشلۇقى', 'AI قوراللىرى', 'پىلان ۋە تەھلىل', 'ھۆججەت ۋە تەڭشەك'] },
-  en: { menu: 'Navigation menu', close: 'Close navigation', groups: ['Workspace', 'AI tools', 'Planning and insights', 'Files and settings'] },
-  tr: { menu: 'Gezinme menüsü', close: 'Menüyü kapat', groups: ['Çalışma alanı', 'Yapay zekâ araçları', 'Planlama ve analiz', 'Dosyalar ve ayarlar'] },
-  ar: { menu: 'قائمة التنقل', close: 'إغلاق القائمة', groups: ['مساحة العمل', 'أدوات الذكاء الاصطناعي', 'التخطيط والتحليل', 'الملفات والإعدادات'] },
+  ug: { menu: 'قوراللار تىزىملىكى', close: 'تىزىملىكنى تاقاش', groups: ['ئاساسىي قوراللار', 'AI قوراللىرى', 'پىلان ۋە تەھلىل', 'ھۆججەت ۋە تەڭشەك'] },
+  en: { menu: 'Navigation menu', close: 'Close navigation', groups: ['Essential tools', 'AI tools', 'Planning and insights', 'Files and settings'] },
+  tr: { menu: 'Gezinme menüsü', close: 'Menüyü kapat', groups: ['Temel araçlar', 'Yapay zekâ araçları', 'Planlama ve analiz', 'Dosyalar ve ayarlar'] },
+  ar: { menu: 'قائمة التنقل', close: 'إغلاق القائمة', groups: ['الأدوات الأساسية', 'أدوات الذكاء الاصطناعي', 'التخطيط والتحليل', 'الملفات والإعدادات'] },
 } satisfies Record<AppLanguage, { menu: string; close: string; groups: [string, string, string, string] }>;
 
 interface SiteNavigationProps {

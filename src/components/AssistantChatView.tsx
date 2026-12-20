@@ -10,8 +10,6 @@ import {
   Check,
   Mic,
   MicOff,
-  ArrowRight,
-  ArrowLeft,
   Volume2,
   VolumeX,
   Paperclip,
@@ -26,10 +24,8 @@ import {
   Maximize2,
   StopCircle,
   Play,
-  Columns,
   SquareCode,
   LayoutTemplate,
-  History,
   Plus,
   Search,
   Pin,
@@ -73,7 +69,7 @@ import { LiveCanvasSandbox, CanvasDocument } from './LiveCanvasSandbox';
 import { GitHubExportModal } from './GitHubExportModal';
 import { ModelSelectorModal } from './ModelSelectorModal';
 import { GoogleDriveModal } from './GoogleDriveModal';
-import { getGeminiModelById, DEFAULT_GEMINI_MODEL_ID, GEMINI_MODELS } from '../data/geminiModels';
+import { getGeminiModelById, DEFAULT_GEMINI_MODEL_ID } from '../data/geminiModels';
 import { GeminiSideDrawer } from './GeminiSideDrawer';
 import {
   speakTextAi,
@@ -83,6 +79,13 @@ import {
 } from '../utils/aiVoiceService';
 import { latinOrPinyinToUyghurArabic } from '../utils/UyghurScriptConverter';
 
+const chatScreenCopy = {
+  ug: { persona: 'ياردەمچى رولى', history: 'سۆھبەت تارىخى', newChat: 'يېڭى سۆھبەت', more: 'باشقا تاللاشلار', menu: 'سۆھبەت قوراللىرى', offline: 'مۇلازىمېتىرغا ئۇلانمىدى.', messages: 'سۆھبەت ئۇچۇرلىرى', greeting: 'سىزگە قانداق ياردەم بېرەي؟', composer: 'ئۇچۇرىڭىزنى يېزىڭ…' },
+  en: { persona: 'Assistant role', history: 'Chat history', newChat: 'New chat', more: 'More options', menu: 'Chat tools', offline: 'The server is unavailable.', messages: 'Chat messages', greeting: 'How can I help?', composer: 'Write a message…' },
+  tr: { persona: 'Asistan rolü', history: 'Sohbet geçmişi', newChat: 'Yeni sohbet', more: 'Diğer seçenekler', menu: 'Sohbet araçları', offline: 'Sunucuya bağlanılamadı.', messages: 'Sohbet mesajları', greeting: 'Nasıl yardımcı olabilirim?', composer: 'Bir mesaj yazın…' },
+  ar: { persona: 'دور المساعد', history: 'سجل المحادثات', newChat: 'محادثة جديدة', more: 'المزيد من الخيارات', menu: 'أدوات المحادثة', offline: 'تعذر الاتصال بالخادم.', messages: 'رسائل المحادثة', greeting: 'كيف يمكنني مساعدتك؟', composer: 'اكتب رسالة…' },
+} as const;
+
 interface AssistantChatViewProps {
   lang: AppLanguage;
   messages: ChatMessage[];
@@ -91,7 +94,6 @@ interface AssistantChatViewProps {
   selectedModelId?: string;
   onSelectModel?: (modelId: string) => void;
   onSendMessage: (text: string, personaId: string, attachments?: ChatAttachment[], modelId?: string) => void;
-  onClearChat: () => void;
   onCreateNewSession?: () => void;
   onSelectSession?: (sessionId: string) => void;
   onDeleteSession?: (sessionId: string) => void;
@@ -112,7 +114,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   selectedModelId,
   onSelectModel,
   onSendMessage,
-  onClearChat,
   onCreateNewSession,
   onSelectSession,
   onDeleteSession,
@@ -125,11 +126,14 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   onSaveNote,
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
-  const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
   const [input, setInput] = useState('');
-  const [selectedPersonaId, setSelectedPersonaId] = useState<string>(LOCALIZED_PERSONAS[0].id);
+  const chatCopy = chatScreenCopy[lang];
+  const [personaOverride, setPersonaOverride] = useState<{sessionId?: string; id: string}>();
+  const requestedPersona = personaOverride?.sessionId === activeSessionId
+    ? personaOverride?.id : chatSessions.find(s => s.id === activeSessionId)?.personaId;
+  const selectedPersonaId = LOCALIZED_PERSONAS.find(p => p.id === requestedPersona)?.id ?? LOCALIZED_PERSONAS[0].id;
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [speakingMsgIdx, setSpeakingMsgIdx] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
@@ -170,10 +174,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [isDriveModalOpen, setIsDriveModalOpen] = useState(false);
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-
-  // Model Selection Popover Menu State & Ref (matching user's photo)
-  const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
-  const modelMenuRef = useRef<HTMLDivElement>(null);
 
   // Gemini Side Drawer State (matching user's photo: 3-line menu button -> Gemini menu)
   const [isGeminiDrawerOpen, setIsGeminiDrawerOpen] = useState(false);
@@ -262,12 +262,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         setIsAttachMenuOpen(false);
       }
       if (
-        modelMenuRef.current &&
-        !modelMenuRef.current.contains(e.target as Node)
-      ) {
-        setIsModelMenuOpen(false);
-      }
-      if (
         projectMenuRef.current &&
         !projectMenuRef.current.contains(e.target as Node)
       ) {
@@ -275,13 +269,13 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         setIsCreatingNewFolder(false);
       }
     };
-    if (isAttachMenuOpen || isModelMenuOpen || isProjectMenuOpen) {
+    if (isAttachMenuOpen || isProjectMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isAttachMenuOpen, isModelMenuOpen, isProjectMenuOpen]);
+  }, [isAttachMenuOpen, isProjectMenuOpen]);
 
   // Chat History & Session Management State
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -310,18 +304,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
   const voiceRecorderRef = useRef<{ stop: () => Promise<{ blob: Blob; base64: string; mimeType: string }> } | null>(null);
   const activeTtsStopRef = useRef<(() => void) | null>(null);
-
-  const activePersona =
-    LOCALIZED_PERSONAS.find((p) => p.id === selectedPersonaId) || LOCALIZED_PERSONAS[0];
-
-  const currentSession = chatSessions.find((s) => s.id === activeSessionId) || {
-    id: activeSessionId || 'default',
-    title: lang === 'ug' ? 'نۆۋەتتىكى پاراڭ' : lang === 'tr' ? 'Mevcut Sohbet' : lang === 'ar' ? 'المحادثة الحالية' : 'Current Chat',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    messages: messages,
-    personaId: selectedPersonaId,
-  };
 
   const filteredSessions = chatSessions.filter((s) => {
     if (!searchHistory.trim()) return true;
@@ -609,7 +591,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   // Auto-scroll to bottom of messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scroller = messagesEndRef.current?.parentElement;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }, [messages, isLoading, attachments]);
 
   // Adjust textarea height dynamically (grow down, never sideways)
@@ -1048,14 +1031,10 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit();
     }
-  };
-
-  const handlePromptClick = (prompt: string) => {
-    onSendMessage(prompt, selectedPersonaId, undefined, activeModelId);
   };
 
   // Robust clipboard copy with fallback
@@ -1177,7 +1156,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   };
 
   return (
-    <div id="assistant-chat-container" data-canvas-open={isCanvasOpen} className="space-y-4 pb-16 relative">
+    <div id="assistant-chat-container" className="chat-screen">
       {/* Hidden File Inputs */}
       <input
         ref={fileInputRef}
@@ -1215,64 +1194,10 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
 
 
-      {/* Personas Carousel / Selector Bar */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              {lang === 'ug'
-                ? 'مەخسۇس ياردەمچى خاراكتېرىنى تاللاڭ:'
-                : lang === 'tr'
-                ? 'Uzman Asistan Kimliğini Seçin:'
-                : lang === 'ar'
-                ? 'اختر شخصية الذكاء الاصطناعي المتخصصة:'
-                : 'Select Assistant Persona:'}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {LOCALIZED_PERSONAS.map((persona) => {
-            const isSelected = selectedPersonaId === persona.id;
-            return (
-              <button
-                key={persona.id}
-                onClick={() => setSelectedPersonaId(persona.id)}
-                className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 cursor-pointer ${
-                  isSelected
-                    ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-900 dark:text-indigo-200 ring-1 ring-indigo-500 shadow-xs'
-                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span className="font-bold text-xs">
-                    {persona.name[lang] || persona.name.en}
-                  </span>
-                  <span className="text-xs">
-                    {persona.id === 'universal'
-                      ? '✨'
-                      : persona.id === 'planner'
-                      ? '📐'
-                      : persona.id === 'coder'
-                      ? '💻'
-                      : '✍️'}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                  {persona.tagline[lang] || persona.tagline.en}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Workspace Layout (Single Chat vs Split Workspace Canvas) */}
-      <div className={isCanvasOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start w-full' : 'w-full'}>
+      {/* Chat and on-demand code preview */}
+      <div className="chat-layout">
         {/* Main Chat Stream Container with Drag & Drop */}
         <div
-          data-split-chat-window
           onDragOver={(e) => {
             e.preventDefault();
             setIsDraggingOver(true);
@@ -1288,80 +1213,43 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               handleFiles(e.dataTransfer.files);
             }
           }}
-          className={`relative rounded-3xl bg-white dark:bg-slate-900 border transition-all shadow-sm flex flex-col ${
-            isCanvasOpen
-              ? 'xl:col-span-5 h-[calc(100vh-140px)] min-h-[660px]'
-              : 'max-w-5xl mx-auto h-[calc(100vh-140px)] min-h-[660px]'
-          } ${
-            isDraggingOver
-              ? 'border-indigo-500 ring-2 ring-indigo-500/30'
-              : 'border-slate-200 dark:border-slate-800'
-          }`}
+          className={`chat-window relative flex flex-col border-0 ${isDraggingOver ? 'ring-2 ring-inset ring-indigo-500' : ''}`}
         >
-        {/* Chat Window Top Bar: Gemini Drawer, Active Session, Model Selector & Action Controls */}
-        <div className="px-3 sm:px-4 py-2 sm:py-2.5 border-b border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs rounded-t-3xl select-none z-20">
-          {/* Leading Side: Gemini ☰ Drawer & Current Chat Title */}
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              id="gemini-hamburger-menu-btn"
-              type="button"
-              onClick={() => setIsGeminiDrawerOpen((prev) => !prev)}
-              className="p-1.5 sm:p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center gap-2 group shadow-2xs border border-slate-200/70 dark:border-slate-800 shrink-0"
-              title={lang === 'ug' ? 'Gemini مېنۇسى (ئۈچ سىزىق)' : 'Gemini Menu'}
-            >
-              <Menu className="w-5 h-5 text-slate-700 dark:text-slate-200 group-hover:scale-110 transition-transform" />
-              <span className="text-sm font-bold tracking-wide text-slate-800 dark:text-slate-100 font-sans">
-                Gemini
-              </span>
-            </button>
-
-            {/* Current Active Chat Title with Inline Edit */}
-            {currentSession && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-300 max-w-[130px] sm:max-w-[200px] md:max-w-xs truncate">
-                <MessageSquare className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
-                <span className="truncate font-medium" title={currentSession.title}>
-                  {currentSession.title}
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => handleStartRename(currentSession, e)}
-                  className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-0.5 rounded cursor-pointer shrink-0"
-                  title={lang === 'ug' ? 'تېمىنى ئۆزگەرتىش' : 'Rename title'}
-                >
-                  <Edit3 className="w-3 h-3" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Trailing Side: Middle Section (Model Selector, Canvas, Voice, Mute, Export, Clear, Shortcuts) */}
-          <div className="flex items-center flex-wrap gap-1.5">
-            {/* Live Server Heartbeat Indicator */}
-            <div
-              className={`px-2 py-1 rounded-xl text-[11px] font-medium flex items-center gap-1.5 border transition-all ${
-                serverOnline === false
-                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900 animate-pulse'
-                  : 'bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-900/60'
-              }`}
-              title={
-                serverOnline === false
-                  ? (lang === 'ug' ? 'مۇلازىمېتىر ئۇلانمىدى - ئۈستەل يۈزىدىكى بېكەتنى قوزغىتىش كۇنۇپكىسىنى بېسىڭ' : 'Server Offline - Start server')
-                  : (lang === 'ug' ? 'مۇلازىمېتىر نۇرمال ئۇلاندى' : 'Server Connected')
-              }
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  serverOnline === false ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'
-                }`}
-              />
-              <span className="hidden sm:inline-block">
-                {serverOnline === false
-                  ? (lang === 'ug' ? 'ئۈزۈك' : 'Offline')
-                  : (lang === 'ug' ? 'نورمال' : 'Online')}
-              </span>
-            </div>
-
-            {/* Gemini Model Selector Pill */}
+        <header className="chat-toolbar">
+          <label className="chat-persona">
+            <span className="sr-only">{chatCopy.persona}</span>
+            <select value={selectedPersonaId} onChange={e => setPersonaOverride({sessionId: activeSessionId, id: e.target.value})}>
+              {LOCALIZED_PERSONAS.map(persona => <option key={persona.id} value={persona.id}>
+                {persona.name[lang] || persona.name.en}
+              </option>)}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </label>
+          <div className="chat-toolbar-actions">
+            <button type="button" id="header-history-drawer-btn" title={chatCopy.history} aria-label={chatCopy.history}
+              onClick={() => setIsHistoryOpen(true)}><Clock size={18} aria-hidden="true" /></button>
+            <button type="button" id="header-new-chat-btn" title={chatCopy.newChat} aria-label={chatCopy.newChat}
+              onClick={() => {
+                onCreateNewSession?.();
+                setInput('');
+                setAttachments([]);
+              }}><SquarePen size={18} aria-hidden="true" /></button>
+            <details className="chat-more" onKeyDown={e => {
+              if (e.key !== 'Escape' || !e.currentTarget.open) return;
+              e.currentTarget.open = false;
+              e.currentTarget.querySelector('summary')?.focus();
+            }}>
+              <summary title={chatCopy.more} aria-label={chatCopy.more}><MoreHorizontal size={20} aria-hidden="true" /></summary>
+              <div className="chat-more-actions" onClick={e => {
+                const button = (e.target as HTMLElement).closest('button');
+                if (!button || button.closest('[data-chat-project]')) return;
+                const details = e.currentTarget.closest('details');
+                if (details) {
+                  details.open = false;
+                  details.querySelector('summary')?.focus();
+                }
+              }}>
+                            {/* Gemini Model Selector Pill */}
             <button
               id="open-gemini-model-selector-btn"
               type="button"
@@ -1370,37 +1258,18 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               title={lang === 'ug' ? 'Gemini مودېلىنى تاللاش' : 'Select Gemini Model'}
             >
               <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>{currentModelInfo.name}</span>
+              <bdi dir="ltr">{currentModelInfo.name}</bdi>
               <span className="hidden lg:inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-200/60 dark:bg-indigo-900/80 text-indigo-800 dark:text-indigo-200">
                 {lang === 'ug' ? currentModelInfo.badgeUg : currentModelInfo.badgeEn}
               </span>
               <ChevronDown className="w-3 h-3 text-indigo-400" />
             </button>
 
-            {/* Live Split Canvas Workspace Toggle */}
-            <button
-              type="button"
-              onClick={() => setIsCanvasOpen(!isCanvasOpen)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                isCanvasOpen
-                  ? 'bg-indigo-600 text-white border-indigo-500 shadow-2xs'
-                  : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60'
-              }`}
-              title={lang === 'ug' ? 'خىزمەت بوشلۇقى تاختىسى' : 'Split Workspace Canvas'}
-            >
-              <Columns className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">
-                {lang === 'ug'
-                  ? 'خىزمەت تاختىسى'
-                  : lang === 'tr'
-                  ? 'Çalışma Tuvali'
-                  : lang === 'ar'
-                  ? 'لوحة العمل'
-                  : 'Split Canvas'}
-              </span>
-            </button>
 
-            {/* Voice Mode */}
+                <button type="button" onClick={() => setIsGeminiDrawerOpen(true)} className="chat-more-menu-button">
+                  <Menu size={16} aria-hidden="true" />{chatCopy.menu}
+                </button>
+                            {/* Voice Mode */}
             {onOpenVoiceModal && (
               <button
                 type="button"
@@ -1409,7 +1278,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 title={lang === 'ug' ? 'ئاۋازلىق پاراڭلىشىش ھالىتى' : 'Live Voice Mode'}
               >
                 <Radio className="w-3.5 h-3.5 text-indigo-600 animate-pulse" />
-                <span className="hidden md:inline">
+                <span>
                   {lang === 'ug' ? 'ئاۋازلىق پاراڭ' : lang === 'tr' ? 'Sesli Sohbet' : lang === 'ar' ? 'محادثة صوتية' : 'Voice Mode'}
                 </span>
               </button>
@@ -1443,7 +1312,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               ) : (
                 <VolumeX className="w-3.5 h-3.5" />
               )}
-              <span className="hidden md:inline">
+              <span>
                 {autoTTS
                   ? lang === 'ug'
                     ? 'ئاپتوماتىك ئاۋاز'
@@ -1465,59 +1334,271 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               <Download className="w-4 h-4" />
             </button>
 
-            {/* Clear Chat */}
-            <button
-              type="button"
-              onClick={onClearChat}
-              disabled={messages.length === 0}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-1 disabled:opacity-40 transition-colors cursor-pointer"
-              title={t.clearChat}
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
 
-            {/* Divider */}
-            <div className="h-4 w-px bg-slate-200 dark:border-slate-800 mx-0.5" />
+                <div data-chat-project>              <div className="relative" ref={projectMenuRef}>
+                <button
+                  id="chat-select-project-btn"
+                  type="button"
+                  onClick={() => {
+                    setIsProjectMenuOpen(!isProjectMenuOpen);
+                    setTimeout(() => projectSearchInputRef.current?.focus(), 50);
+                  }}
+                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                  title="Select Project"
+                >
+                  <Folder className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                  <span className="font-medium max-w-[150px] truncate">
+                    {selectedProject && selectedProject !== 'No Project'
+                      ? selectedProject
+                      : lang === 'ug'
+                      ? 'تۈر تاللاش'
+                      : 'Select Project'}
+                  </span>
+                  <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isProjectMenuOpen ? 'rotate-180 text-indigo-500' : ''}`} />
+                </button>
 
-            {/* Quick New Chat Button */}
-            <button
-              id="header-new-chat-btn"
-              type="button"
-              onClick={() => {
-                if (onCreateNewSession) {
-                  onCreateNewSession();
-                }
-                setInput('');
-              }}
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title={lang === 'ug' ? 'يېڭى سۆھبەت' : 'New Chat'}
-            >
-              <SquarePen className="w-4 h-4" />
-            </button>
+                {/* Dropdown Popover matching photo_2026-09-12_10-59-50 (2).jpg */}
+                {isProjectMenuOpen && (
+                  <div
+                    id="chat-select-project-popover"
+                    className={`mt-1 w-full p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl backdrop-blur-md space-y-1 animate-in fade-in zoom-in-95 duration-150`}
+                    style={{ direction: isRTL ? 'rtl' : 'ltr' }}
+                  >
+                    {/* Top Label: Select Project Ctrl+: */}
+                    <div className="px-2 py-1 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-medium select-none">
+                      <span>{lang === 'ug' ? 'تۈر تاللاش' : 'Select Project'}</span>
+                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                        Ctrl+:
+                      </span>
+                    </div>
 
-            {/* Quick Search Button */}
-            <button
-              id="header-search-chat-btn"
-              type="button"
-              onClick={() => setIsGeminiDrawerOpen(true)}
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title={lang === 'ug' ? 'سۆھبەتلەرنى ئىزدەش' : 'Search Chats'}
-            >
-              <Search className="w-4 h-4" />
-            </button>
+                    {/* Search Input Box */}
+                    <div className="p-0.5">
+                      <div className="relative flex items-center">
+                        <Search className={`w-3.5 h-3.5 absolute ${isRTL ? 'right-2.5' : 'left-2.5'} text-slate-400 pointer-events-none`} />
+                        <input
+                          ref={projectSearchInputRef}
+                          type="text"
+                          value={projectSearchQuery}
+                          onChange={(e) => setProjectSearchQuery(e.target.value)}
+                          placeholder={lang === 'ug' ? 'ئىزدەش...' : 'Search...'}
+                          className={`w-full ${isRTL ? 'pr-8 pl-7 text-right' : 'pl-8 pr-7 text-left'} py-1.5 text-xs rounded-lg bg-slate-100/90 dark:bg-slate-800/90 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300 dark:focus:ring-slate-600 border border-transparent`}
+                        />
+                        {projectSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setProjectSearchQuery('')}
+                            className={`absolute ${isRTL ? 'left-2' : 'right-2'} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-            {/* History Drawer Button */}
-            <button
-              id="header-history-drawer-btn"
-              type="button"
-              onClick={() => setIsHistoryOpen(true)}
-              className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title={lang === 'ug' ? 'سۆھبەت تارىخى' : 'History'}
-            >
-              <Clock className="w-4 h-4" />
-            </button>
+                    {/* Filtered Project & Folder Items List (6 dummy projects removed) */}
+                    {userProjects.length > 0 && (
+                      <div className="max-h-52 overflow-y-auto space-y-0.5 py-0.5 border-b border-slate-100 dark:border-slate-800/80">
+                        {userProjects
+                          .filter((p) =>
+                            p.toLowerCase().includes(projectSearchQuery.toLowerCase())
+                          )
+                          .map((proj) => {
+                            const isSelected = selectedProject === proj;
+                            return (
+                              <div
+                                key={proj}
+                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-slate-100 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white'
+                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectProject(proj)}
+                                  className="flex items-center gap-2 min-w-0 flex-1 text-inherit"
+                                >
+                                  <Folder className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="truncate">{proj}</span>
+                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {isSelected && (
+                                    <Check className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeleteProject(proj);
+                                    }}
+                                    className="p-0.5 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                    title={lang === 'ug' ? 'ئۆچۈرۈش' : 'Delete'}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+
+                    {/* Bottom Actions List Matching Screenshot (Retained items below 'يېڭى') */}
+                    <div className="pt-0.5 space-y-0.5">
+                      {/* New folder */}
+                      {isCreatingNewFolder ? (
+                        <div className="p-1.5 bg-slate-50 dark:bg-slate-800/50 rounded-lg space-y-1.5">
+                          <input
+                            type="text"
+                            value={newFolderNameInput}
+                            onChange={(e) => setNewFolderNameInput(e.target.value)}
+                            placeholder={lang === 'ug' ? 'قىسقۇچ نامى...' : 'Folder name...'}
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddNewFolder(newFolderNameInput);
+                              } else if (e.key === 'Escape') {
+                                setIsCreatingNewFolder(false);
+                              }
+                            }}
+                            className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                          />
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setIsCreatingNewFolder(false)}
+                              className="px-2 py-0.5 text-[11px] rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                            >
+                              {lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAddNewFolder(newFolderNameInput)}
+                              className="px-2 py-0.5 text-[11px] font-medium rounded bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
+                            >
+                              {lang === 'ug' ? 'قۇرۇش' : 'Create'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsCreatingNewFolder(true)}
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
+                        >
+                          <Folder className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>New folder</span>
+                        </button>
+                      )}
+
+                      {/* New Project */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onCreateNewSession) {
+                            onCreateNewSession();
+                          }
+                          const newProj = `project-${Math.floor(1000 + Math.random() * 9000)}`;
+                          handleAddNewFolder(newProj);
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
+                      >
+                        <FolderPlus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>New Project</span>
+                      </button>
+
+                      {/* Quick Start */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onCreateNewSession) {
+                            onCreateNewSession();
+                          }
+                          handleSelectProject('Quick Start');
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>Quick Start</span>
+                      </button>
+
+                      {/* Open Unzipped Folder / Project Directory (ھۆججەت قىسقۇچ ئېچىش) */}
+                      <button
+                        type="button"
+                        onClick={handleOpenProjectDirectory}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 cursor-pointer transition-colors font-medium text-start"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <FolderOpen className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                          <span className="truncate">
+                            {lang === 'ug' ? 'ھۆججەت قىسقۇچ ئېچىش (يېشىلگەن ZIP)' : 'Open Folder / Unzipped Project...'}
+                          </span>
+                        </div>
+                        <span className="text-[9px] px-1 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 font-semibold shrink-0">
+                          Folder
+                        </span>
+                      </button>
+
+                      {/* Select Any Files (رەسىم، سىن، ئاۋاز، ZIP، بارلىق ھۆججەتلەر) */}
+                      <button
+                        type="button"
+                        onClick={() => projectFilesInputRef.current?.click()}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors font-medium text-start"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <Upload className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <span className="truncate">
+                            {lang === 'ug' ? 'ھەرقانداق ھۆججەت تاللاش (سىن، ئاۋاز، رەسىم، ZIP...)' : 'Open Any Files (Media, Audio, ZIP...)'}
+                          </span>
+                        </div>
+                        <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 font-semibold shrink-0">
+                          All Files
+                        </span>
+                      </button>
+
+                      {/* No Project */}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectProject('No Project')}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
+                      >
+                        <Ban className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>No Project</span>
+                      </button>
+                    </div>
+
+                    {/* Hidden Native Directory Input (with webkitdirectory for folders) */}
+                    <input
+                      ref={projectFolderInputRef}
+                      type="file"
+                      // @ts-ignore
+                      webkitdirectory=""
+                      multiple
+                      onChange={handleProjectDirectorySelected}
+                      className="hidden"
+                    />
+
+                    {/* Hidden Native Universal File Input (accept all file types) */}
+                    <input
+                      ref={projectFilesInputRef}
+                      type="file"
+                      multiple
+                      accept="*/*"
+                      onChange={handleUniversalFilesSelected}
+                      className="hidden"
+                    />
+                  </div>
+                )}
+              </div>
+
+</div>
+              </div>
+            </details>
           </div>
-        </div>
+        </header>
+        {serverOnline === false && <p className="chat-connection" role="status">{chatCopy.offline}</p>}
 
         {/* Drag & Drop Visual Overlay */}
         {isDraggingOver && (
@@ -1540,101 +1621,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           </div>
         )}
 
-        {/* Messages Scroll Area */}
-        <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
-          {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4 p-4">
-              <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <Bot className="w-7 h-7" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                  {activePersona.name[lang] || activePersona.name.en}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {activePersona.description[lang] || activePersona.description.en}
-                </p>
-              </div>
-
-              {/* Multimodal Feature Badges */}
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium border border-emerald-200 dark:border-emerald-800/50 flex items-center gap-1">
-                  <Mic className="w-3 h-3" />
-                  {lang === 'ug' ? 'ئاۋازلىق سۆزلەش' : 'Voice Input'}
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-medium border border-indigo-200 dark:border-indigo-800/50 flex items-center gap-1">
-                  <ImageIcon className="w-3 h-3" />
-                  {lang === 'ug' ? 'رەسىم تەھلىلى' : 'Vision AI'}
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] font-medium border border-amber-200 dark:border-amber-800/50 flex items-center gap-1">
-                  <FileText className="w-3 h-3" />
-                  {lang === 'ug' ? 'ھۆججەت ۋە كود' : 'Docs & Code'}
-                </span>
-              </div>
-
-              {/* Persona Quick Prompt Chips */}
-              <div className="w-full space-y-2 pt-3 text-left">
-                <span className="text-[11px] font-bold text-slate-400 block text-center">
-                  {t.quickSuggestions}
-                </span>
-                <div className="space-y-1.5">
-                  {(
-                    activePersona.promptSuggestions[lang] || activePersona.promptSuggestions.en
-                  ).map((sug, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handlePromptClick(sug)}
-                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-300 text-xs text-left transition-colors flex items-center justify-between group cursor-pointer"
-                    >
-                      <span className="line-clamp-1">{sug}</span>
-                      <ArrowIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 flex-shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Past Chats Quick-Launch on Welcome View */}
-              {chatSessions.length > 0 && (
-                <div className="w-full space-y-2 pt-2 text-left border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <History className="w-3.5 h-3.5 text-indigo-500" />
-                      <span>{lang === 'ug' ? 'ساقلانغان سۆھبەتلەرنى داۋاملاشتۇرۇش' : 'Resume Saved Chats'}</span>
-                    </span>
-                    <button
-                      onClick={() => setIsHistoryOpen(true)}
-                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                    >
-                      {lang === 'ug' ? 'ھەممىسىنى كۆرۈش' : 'View all'}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {chatSessions.slice(0, 4).map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => {
-                          if (onSelectSession) onSelectSession(s.id);
-                        }}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/50 border border-slate-200 dark:border-slate-700 text-left flex flex-col gap-1 transition-all cursor-pointer group"
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover:text-indigo-600 truncate max-w-[150px]">
-                            {s.title}
-                          </span>
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                            {s.messages.length} msgs
-                          </span>
-                        </div>
-                        {s.messages[s.messages.length - 1] && (
-                          <p className="text-[10px] text-slate-400 line-clamp-1">
-                            {s.messages[s.messages.length - 1].content.slice(0, 50)}
-                          </p>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+        <div className="chat-message-scroll" role="region" aria-label={chatCopy.messages} tabIndex={0}>
+          <div className="chat-message-content">
+          {!messages.length ? (
+            <div className="chat-empty">
+              <Bot size={25} aria-hidden="true" />
+              <h1>{chatCopy.greeting}</h1>
             </div>
           ) : (
             messages.map((msg, idx) => {
@@ -1839,7 +1831,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                       </div>
                                     </div>
                                     {/* Code Body */}
-                                    <pre className="p-3.5 overflow-x-auto text-xs font-mono leading-relaxed bg-slate-950 text-slate-200">
+                                    <pre dir="ltr" className="p-3.5 overflow-x-auto text-xs font-mono leading-relaxed bg-slate-950 text-slate-200">
                                       <code>{codeContent}</code>
                                     </pre>
                                   </div>
@@ -1861,7 +1853,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                         </ReactMarkdown>
                       </div>
                     ) : (
-                      <p className="whitespace-pre-wrap break-words break-all">{msg.content}</p>
+                      <p dir="auto" className="text-start whitespace-pre-wrap break-words break-all">{msg.content}</p>
                     )}
 
                     <div
@@ -1872,7 +1864,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span>{msg.timestamp}</span>
+                        <bdi>{msg.timestamp}</bdi>
                         {!isUser && (
                           <button
                             type="button"
@@ -1982,12 +1974,13 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               </div>
             </div>
           )}
+          </div>
           <div ref={messagesEndRef} />
         </div>
 
         {/* Attachment Previews Bar (Above Input) */}
         {attachments.length > 0 && (
-          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 min-w-0 px-3 py-1 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700/80 flex flex-nowrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 overflow-x-auto max-w-full py-0.5">
               {attachments.map((att) => (
                 <div
@@ -2005,7 +1998,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       {getFileIcon(att)}
                     </div>
                   )}
-                  <div className="text-left">
+                  <div className="text-start">
                     <div className="flex items-center gap-1">
                       <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[120px]">
                         {att.name}
@@ -2183,287 +2176,11 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         )}
 
         {/* Bottom Input Area Styled Exactly Matching User Photo */}
-        <div className="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+        <div className="chat-composer">
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 hover:border-slate-300 dark:hover:border-slate-700 focus-within:border-slate-400 dark:focus-within:border-slate-600 transition-all p-3 shadow-xs space-y-2.5"
+            className="chat-form"
           >
-            {/* Top Workspace / Session Context Pill (Matching User Photo: [ 📁 tor v ] with Select Project dropdown) */}
-            <div className="flex items-center justify-between px-0.5">
-              <div className="relative" ref={projectMenuRef}>
-                <button
-                  id="chat-select-project-btn"
-                  type="button"
-                  onClick={() => {
-                    setIsProjectMenuOpen(!isProjectMenuOpen);
-                    setTimeout(() => projectSearchInputRef.current?.focus(), 50);
-                  }}
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
-                  title="Select Project"
-                >
-                  <Folder className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                  <span className="font-medium max-w-[150px] truncate">
-                    {selectedProject && selectedProject !== 'No Project'
-                      ? selectedProject
-                      : lang === 'ug'
-                      ? 'تۈر تاللاش'
-                      : 'Select Project'}
-                  </span>
-                  <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isProjectMenuOpen ? 'rotate-180 text-indigo-500' : ''}`} />
-                </button>
-
-                {/* Dropdown Popover matching photo_2026-09-12_10-59-50 (2).jpg */}
-                {isProjectMenuOpen && (
-                  <div
-                    id="chat-select-project-popover"
-                    className={`absolute top-full mt-1 ${isRTL ? 'right-0' : 'left-0'} z-50 w-64 sm:w-72 max-w-[calc(100vw-2rem)] p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl backdrop-blur-md space-y-1 animate-in fade-in zoom-in-95 duration-150`}
-                    style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-                  >
-                    {/* Top Label: Select Project Ctrl+: */}
-                    <div className="px-2 py-1 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 font-medium select-none">
-                      <span>{lang === 'ug' ? 'تۈر تاللاش' : 'Select Project'}</span>
-                      <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                        Ctrl+:
-                      </span>
-                    </div>
-
-                    {/* Search Input Box */}
-                    <div className="p-0.5">
-                      <div className="relative flex items-center">
-                        <Search className={`w-3.5 h-3.5 absolute ${isRTL ? 'right-2.5' : 'left-2.5'} text-slate-400 pointer-events-none`} />
-                        <input
-                          ref={projectSearchInputRef}
-                          type="text"
-                          value={projectSearchQuery}
-                          onChange={(e) => setProjectSearchQuery(e.target.value)}
-                          placeholder={lang === 'ug' ? 'ئىزدەش...' : 'Search...'}
-                          className={`w-full ${isRTL ? 'pr-8 pl-7 text-right' : 'pl-8 pr-7 text-left'} py-1.5 text-xs rounded-lg bg-slate-100/90 dark:bg-slate-800/90 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-300 dark:focus:ring-slate-600 border border-transparent`}
-                        />
-                        {projectSearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setProjectSearchQuery('')}
-                            className={`absolute ${isRTL ? 'left-2' : 'right-2'} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer`}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Filtered Project & Folder Items List (6 dummy projects removed) */}
-                    {userProjects.length > 0 && (
-                      <div className="max-h-52 overflow-y-auto space-y-0.5 py-0.5 border-b border-slate-100 dark:border-slate-800/80">
-                        {userProjects
-                          .filter((p) =>
-                            p.toLowerCase().includes(projectSearchQuery.toLowerCase())
-                          )
-                          .map((proj) => {
-                            const isSelected = selectedProject === proj;
-                            return (
-                              <div
-                                key={proj}
-                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-slate-100 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white'
-                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelectProject(proj)}
-                                  className="flex items-center gap-2 min-w-0 flex-1 text-inherit"
-                                >
-                                  <Folder className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                  <span className="truncate">{proj}</span>
-                                </button>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {isSelected && (
-                                    <Check className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDeleteProject(proj);
-                                    }}
-                                    className="p-0.5 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
-                                    title={lang === 'ug' ? 'ئۆچۈرۈش' : 'Delete'}
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                      </div>
-                    )}
-
-                    {/* Bottom Actions List Matching Screenshot (Retained items below 'يېڭى') */}
-                    <div className="pt-0.5 space-y-0.5">
-                      {/* New folder */}
-                      {isCreatingNewFolder ? (
-                        <div className="p-1.5 bg-slate-50 dark:bg-slate-800/50 rounded-lg space-y-1.5">
-                          <input
-                            type="text"
-                            value={newFolderNameInput}
-                            onChange={(e) => setNewFolderNameInput(e.target.value)}
-                            placeholder={lang === 'ug' ? 'قىسقۇچ نامى...' : 'Folder name...'}
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddNewFolder(newFolderNameInput);
-                              } else if (e.key === 'Escape') {
-                                setIsCreatingNewFolder(false);
-                              }
-                            }}
-                            className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-900 dark:text-white"
-                          />
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setIsCreatingNewFolder(false)}
-                              className="px-2 py-0.5 text-[11px] rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-                            >
-                              {lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddNewFolder(newFolderNameInput)}
-                              className="px-2 py-0.5 text-[11px] font-medium rounded bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
-                            >
-                              {lang === 'ug' ? 'قۇرۇش' : 'Create'}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setIsCreatingNewFolder(true)}
-                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
-                        >
-                          <Folder className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>New folder</span>
-                        </button>
-                      )}
-
-                      {/* New Project */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onCreateNewSession) {
-                            onCreateNewSession();
-                          }
-                          const newProj = `project-${Math.floor(1000 + Math.random() * 9000)}`;
-                          handleAddNewFolder(newProj);
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
-                      >
-                        <FolderPlus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>New Project</span>
-                      </button>
-
-                      {/* Quick Start */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onCreateNewSession) {
-                            onCreateNewSession();
-                          }
-                          handleSelectProject('Quick Start');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white cursor-pointer transition-colors"
-                      >
-                        <Zap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>Quick Start</span>
-                      </button>
-
-                      {/* Open Unzipped Folder / Project Directory (ھۆججەت قىسقۇچ ئېچىش) */}
-                      <button
-                        type="button"
-                        onClick={handleOpenProjectDirectory}
-                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 cursor-pointer transition-colors font-medium text-left"
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <FolderOpen className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                          <span className="truncate">
-                            {lang === 'ug' ? 'ھۆججەت قىسقۇچ ئېچىش (يېشىلگەن ZIP)' : 'Open Folder / Unzipped Project...'}
-                          </span>
-                        </div>
-                        <span className="text-[9px] px-1 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 font-semibold shrink-0">
-                          Folder
-                        </span>
-                      </button>
-
-                      {/* Select Any Files (رەسىم، سىن، ئاۋاز، ZIP، بارلىق ھۆججەتلەر) */}
-                      <button
-                        type="button"
-                        onClick={() => projectFilesInputRef.current?.click()}
-                        className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors font-medium text-left"
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <Upload className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span className="truncate">
-                            {lang === 'ug' ? 'ھەرقانداق ھۆججەت تاللاش (سىن، ئاۋاز، رەسىم، ZIP...)' : 'Open Any Files (Media, Audio, ZIP...)'}
-                          </span>
-                        </div>
-                        <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 font-semibold shrink-0">
-                          All Files
-                        </span>
-                      </button>
-
-                      {/* No Project */}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectProject('No Project')}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
-                      >
-                        <Ban className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>No Project</span>
-                      </button>
-                    </div>
-
-                    {/* Hidden Native Directory Input (with webkitdirectory for folders) */}
-                    <input
-                      ref={projectFolderInputRef}
-                      type="file"
-                      // @ts-ignore
-                      webkitdirectory=""
-                      multiple
-                      onChange={handleProjectDirectorySelected}
-                      className="hidden"
-                    />
-
-                    {/* Hidden Native Universal File Input (accept all file types) */}
-                    <input
-                      ref={projectFilesInputRef}
-                      type="file"
-                      multiple
-                      accept="*/*"
-                      onChange={handleUniversalFilesSelected}
-                      className="hidden"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Right side info (e.g. Chat History button + Context window) */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsHistoryOpen(true)}
-                  className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer"
-                  title={lang === 'ug' ? 'پاراڭ تارىخى' : 'Chat History'}
-                >
-                  <History className="w-3.5 h-3.5" />
-                </button>
-                <div className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-                  {currentModelInfo.contextWindow}
-                </div>
-              </div>
-            </div>
-
             {/* Main Textarea with RTL format for Uyghur script */}
             <div className="relative">
               <textarea
@@ -2471,25 +2188,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 id="chat-user-input-textarea"
                 rows={1}
                 value={input}
-                dir={lang === 'ug' || lang === 'ar' || /[\u0600-\u06FF]/.test(input) ? 'rtl' : 'auto'}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  adjustTextareaHeight();
-                }}
+                dir={input ? 'auto' : isRTL ? 'rtl' : 'ltr'}
+                aria-label={chatCopy.composer}
+                onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={
-                  isRecording
-                    ? t.voiceInputListening
-                    : lang === 'ug'
-                    ? "بۇ يەرگە سۈئالىڭىزنى يېزىڭ ياكى سۆزلەڭ، @ ۋە / ئارقىلىق تاللاڭ..."
-                    : "Ask anything, @ to mention, / for actions"
-                }
-                className={`w-full resize-none bg-transparent text-sm sm:text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none whitespace-pre-wrap break-words break-all overflow-y-auto overflow-x-hidden leading-relaxed block transition-all px-0.5 py-1 ${
-                  lang === 'ug' || lang === 'ar' || /[\u0600-\u06FF]/.test(input)
-                    ? 'text-right font-medium'
-                    : 'text-left'
-                }`}
-                style={{ minHeight: '44px', maxHeight: '180px' }}
+                placeholder={isRecording ? t.voiceInputListening : chatCopy.composer}
+                className="chat-textarea"
               />
 
               {/* Quick Uyghur Transliteration Helper when Latin phonetics detected in input */}
@@ -2652,101 +2356,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                   )}
                 </div>
 
-                {/* 2. Gemini Model Selector (Matching User Photo: [ Gemini 3.7 Flash Medium v ]) */}
-                <div className="relative" ref={modelMenuRef}>
-                  <button
-                    id="chat-inline-model-selector-btn"
-                    type="button"
-                    onClick={() => setIsModelMenuOpen(!isModelMenuOpen)}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs group"
-                    title={lang === 'ug' ? 'Gemini مودېلىنى تاللاش' : 'Select Gemini Model'}
-                  >
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                      {currentModelInfo.name}
-                    </span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isModelMenuOpen ? 'rotate-180 text-indigo-500' : ''}`} />
-                  </button>
-
-                  {/* Upward Floating Popover for Gemini Models */}
-                  {isModelMenuOpen && (
-                    <div
-                      id="chat-inline-model-popover"
-                      className={`absolute bottom-full mb-2 ${isRTL ? 'right-0' : 'left-0'} z-50 w-64 sm:w-72 max-w-[calc(100vw-2rem)] p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl backdrop-blur-md space-y-1 animate-in fade-in zoom-in-95 duration-150`}
-                      style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-                    >
-                      <div className="px-2.5 py-1 flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                        <span>{lang === 'ug' ? 'Gemini ھەقسىز مودېللىرى' : 'Gemini Free Models'}</span>
-                        <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-semibold px-1.5 py-0.5 rounded">
-                          {GEMINI_MODELS.length} {lang === 'ug' ? 'نۇسخا' : 'Free'}
-                        </span>
-                      </div>
-                      <div className="max-h-72 overflow-y-auto space-y-1 p-0.5">
-                        {GEMINI_MODELS.map((model) => {
-                          const isSelected = model.id === activeModelId;
-                          return (
-                            <button
-                              key={model.id}
-                              type="button"
-                              onClick={() => {
-                                if (onSelectModel) {
-                                  onSelectModel(model.id);
-                                }
-                                setIsModelMenuOpen(false);
-                              }}
-                              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
-                                isSelected
-                                  ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200/80 dark:border-indigo-800/80 shadow-2xs'
-                                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                              }`}
-                            >
-                              <div className="flex flex-col text-left min-w-0 pr-1.5">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs font-semibold truncate">{model.name}</span>
-                                  {model.isFreeTier && (
-                                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300">
-                                      {lang === 'ug' ? 'ھەقسىز' : 'Free'}
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                                  {lang === 'ug' ? model.badgeUg : model.badgeEn}
-                                </span>
-                              </div>
-                              {isSelected && (
-                                <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 ml-1" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsModelMenuOpen(false);
-                            setIsModelSelectorOpen(true);
-                          }}
-                          className="w-full text-center py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                        >
-                          {lang === 'ug' ? 'بارلىق مودېللارنى تەپسىلىي كۆرۈش...' : 'View all models & details...'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. [ 📁 Local v ] (Matching User Photo) */}
-                <button
-                  type="button"
-                  onClick={() => setIsCanvasOpen(!isCanvasOpen)}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all cursor-pointer shadow-2xs"
-                  title={lang === 'ug' ? 'خىزمەت مۇھىتى: Local' : 'Execution Environment: Local'}
-                >
-                  <Folder className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Local</span>
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
-                </button>
               </div>
 
               {/* Right Side: Voice Dictation & Send Button */}
@@ -2754,6 +2363,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 {/* Voice Recording Button */}
                 <button
                   type="button"
+                  data-chat-mic
                   onClick={toggleRecording}
                   disabled={isTranscribingVoice}
                   className={`w-7 h-7 rounded-lg transition-all cursor-pointer flex items-center justify-center border shadow-xs ${
@@ -2800,7 +2410,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
       {/* Live Canvas Workspace in Split Mode (Google AI Studio style) */}
       {isCanvasOpen && (
-        <div className="xl:col-span-7 w-full h-[calc(100vh-140px)] min-h-[660px] sticky top-4">
+        <div className="chat-canvas">
           <LiveCanvasSandbox
             lang={lang}
             activeDoc={canvasDoc}
@@ -3104,7 +2714,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                     onTogglePinSession(session.id);
                                     setActiveItemMenuId(null);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
+                                  className="w-full text-start px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
                                 >
                                   <PinOff className="w-3 h-3 text-amber-500" />
                                   <span>{lang === 'ug' ? 'سانجىشنى بىكار قىلىش' : 'Unpin'}</span>
@@ -3116,7 +2726,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                     handleStartRename(session, e);
                                     setActiveItemMenuId(null);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
+                                  className="w-full text-start px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
                                 >
                                   <Edit3 className="w-3 h-3 text-indigo-500" />
                                   <span>{lang === 'ug' ? 'تېمىنى ئۆزگەرتىش' : 'Rename'}</span>
@@ -3128,7 +2738,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                     if (onDeleteSession) onDeleteSession(session.id);
                                     setActiveItemMenuId(null);
                                   }}
-                                  className="w-full text-left px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 flex items-center gap-2"
+                                  className="w-full text-start px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 flex items-center gap-2"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   <span>{lang === 'ug' ? 'ئۆچۈرۈش' : 'Delete'}</span>
@@ -3251,7 +2861,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                       onTogglePinSession(session.id);
                                       setActiveItemMenuId(null);
                                     }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
+                                    className="w-full text-start px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
                                   >
                                     <Pin className="w-3 h-3 text-amber-500" />
                                     <span>
@@ -3265,7 +2875,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                       handleStartRename(session, e);
                                       setActiveItemMenuId(null);
                                     }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
+                                    className="w-full text-start px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2"
                                   >
                                     <Edit3 className="w-3 h-3 text-indigo-500" />
                                     <span>{lang === 'ug' ? 'تېمىنى ئۆزگەرتىش' : 'Rename'}</span>
@@ -3277,7 +2887,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                                       if (onDeleteSession) onDeleteSession(session.id);
                                       setActiveItemMenuId(null);
                                     }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 flex items-center gap-2"
+                                    className="w-full text-start px-3 py-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 flex items-center gap-2"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                     <span>{lang === 'ug' ? 'ئۆچۈرۈش' : 'Delete'}</span>
@@ -3294,7 +2904,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                     {unpinnedSessions.length > 8 && (
                       <button
                         onClick={() => setShowAllRecent(!showAllRecent)}
-                        className="w-full text-left px-3 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center justify-between cursor-pointer"
+                        className="w-full text-start px-3 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center justify-between cursor-pointer"
                       >
                         <span>
                           {showAllRecent

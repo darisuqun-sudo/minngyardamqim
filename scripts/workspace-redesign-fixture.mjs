@@ -52,7 +52,11 @@ for (const lang of ['ug', 'en', 'tr', 'ar']) {
   assert.match(html, /id="hero-quick-ai-input"/);
   assert.match(html, /id="hero-quick-ai-submit-btn"/);
   assert.doesNotMatch(html, /A saved task|A saved note|Do not expose the body|studio-today|metrics-overview-grid|blueprint-pillars-preview-section/);
-  for (const section of ['ai-news','ai-videos','ai-library']) assert.ok(html.includes('id="'+section+'"'));
+  for (const section of ['ai-news','ai-videos','ai-library']) {
+    assert.ok(html.includes('id="'+section+'"'));
+    assert.ok(html.includes('aria-controls="'+section+'"'));
+  }
+  assert.match(html, /class="ai-resource-count"/);
   assert.match(html, /href="\/ustaz\/learn"/);
   assert.match(html, /https:\/\/openai.com\/news\//);
   assert.match(html, /https:\/\/www.youtube.com\/watch\?v=JP7ITIXGpHk/);
