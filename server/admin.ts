@@ -8,6 +8,7 @@ import { readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '
 import { historyEntries, isWithdrawn, readWithdrawals, WITHDRAWAL_LIMIT, type NewsWithdrawal } from './newsHistory';
 import { readSettingsHistory, recordSettingsChange, settingsSnapshot, findRestoreSnapshot } from './settingsHistory';
 import { validateAdminResourceDraft } from '../src/adminResourceDraft';
+import { checkPublicResourceSource } from './adminSourceCheck';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -279,6 +280,14 @@ export function createSiteAdmin(options: {
     res.clearCookie(SESSION, cookieOptions());
     res.sendStatus(204);
   }));
+
+  // Explicit admin-only source checks are read-only; never follow arbitrary or redirected URLs.
+  router.post('/source-check', async (req,res) => {
+    const source=req.body?.source;
+    if(typeof source!=='string'||source.length>600||Object.keys(req.body??{}).length!==1)
+      return res.status(400).json({error:'Invalid source check'});
+    res.json({status:await checkPublicResourceSource(source)});
+  });
 
   router.get('/overview', storageRoute(async (_req, res) => {
     const overview: AdminOverview = {

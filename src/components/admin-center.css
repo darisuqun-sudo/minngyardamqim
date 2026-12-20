@@ -87,3 +87,15 @@
 .admin-reader-scroll { min-width:0; max-width:100%; overflow-x:auto; }
 .admin-reader-scroll .admin-story-frame[data-reader-layout=desktop] { width:27rem; max-width:none; }
 .admin-reader-hint { font-size:.85rem; color:#415852; }
+
+.admin-content-row { display:grid; gap:.6rem; min-width:0; border:1px solid #d4e0db; border-radius:12px; padding:.8rem; background:white; }
+.admin-content-row header { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.admin-content-row header small { background:#e4efea; border-radius:6px; padding:.15rem .45rem; }
+.admin-content-row dl { display:grid; gap:.35rem; margin:0; }
+.admin-content-row dl div { display:grid; grid-template-columns:minmax(7rem,1fr) minmax(0,2fr); align-items:start; gap:.5rem; border-block-start:1px solid #ebf0ed; padding:.35rem 0; }
+.admin-content-row dt { font-weight:650; }
+.admin-content-row dd { margin:0; overflow-wrap:anywhere; border-radius:6px; padding:.15rem .35rem; }
+.admin-content-row dd[data-state=pass] { color:#134a31; background:#e4f2e9; }
+.admin-content-row dd[data-state=issue] { color:#852c18; background:#fde9df; }
+.admin-content-row dd[data-state=unknown] { color:#6a5015; background:#fff4d6; }
+@media(max-width:420px){.admin-content-row dl div{grid-template-columns:minmax(0,1fr);gap:.1rem;}}
