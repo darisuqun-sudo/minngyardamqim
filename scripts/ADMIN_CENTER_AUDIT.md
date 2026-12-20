@@ -15,3 +15,5 @@
 
 ### News reader preview
 The private article preview uses the same story renderer as the published news panel and can switch between a narrow phone column and a wider desktop column. It has no publication timestamp and does not post, save, or approve a draft. The sentence comparison shows only additions and removals relative to the last saved draft; separate metadata changes (ID, source, URL and date) remain visible. If no draft has been saved yet, there is no comparison baseline.
+
+Content checklist is read-only and covers saved drafts. Duplicate news URLs/IDs and video IDs, lesson bounds and rights-note presence are local checks; a rights note is never proof of translation rights. The explicit authenticated source-check request only probes narrowly allowed official public paths (YouTube video ID via oEmbed, official news sites and D2L), never follows redirects, returns only status, and does not mark unknown responses as reachable. Other sources require manual review. No automatic publication or draft mutation.

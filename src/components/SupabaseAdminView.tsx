@@ -4,6 +4,8 @@ import { managedModules, type SiteConfig, type AdminOverview } from '../siteConf
 import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
 import { AdminNewsChanges, AdminNewsReaderPreview } from './AdminNewsReaderPreview';
+import { AdminContentChecklist } from './AdminContentChecklist';
+import { reviewRows, type SourceReachability } from '../adminContentReview';
 import { AdminSettingsHistory } from './AdminSettingsHistory';
 import { AdminCourseWorkspace } from './AdminCourseWorkspace';
 import { AdminResourceWorkspace } from './AdminResourceWorkspace';
@@ -86,6 +88,12 @@ export function SupabaseAdminView() {
   const signedIn = Boolean(overview);
   const storedDraft = overview?.config.editorialDraft;
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
+  const checklistRows=reviewRows([...(storedDraft?[storedDraft]:[]),...(editorial?.queue??[]).map(item=>item.draft)],
+    privateWorkspace?.resources??[],archive,catalog?[...catalog.videos.map(v=>v.id),'LPZh9BOjkQs','JP7ITIXGpHk','aircAruvnKk']:undefined);
+  async function checkSource(source:string):Promise<SourceReachability>{
+    const response=await adminRequest<{status:SourceReachability}>('source-check','POST',{source});
+    return ['reachable','missing','unknown','manual'].includes(response.status)?response.status:'unknown';
+  }
   const settingsChanged = JSON.stringify(settings) !== JSON.stringify(overview?.config);
 
   function hydrate(data: AdminOverview) {
@@ -324,7 +332,7 @@ export function SupabaseAdminView() {
             <strong>{recent ? 'خەۋەر ئارخىپى' : '—'}</strong><span>يېقىندا ئېلان قىلىندى</span>
           </button>
           <button type="button" onClick={()=>{setPanel('health');setNotice(emptyNotice);}}>
-            <strong>{newsError||catalogError||workspaceError ? 'ئاگاھلاندۇرۇش بار' : 'بوت تەكشۈرۈلمىدى'}</strong><span>تەكشۈرۈش كېرەك</span>
+            <strong>{newsError||catalogError||workspaceError ? 'ئاگاھلاندۇرۇش بار' : checklistRows.length || 'بوت تەكشۈرۈلمىدى'}</strong><span>تەكشۈرۈش كېرەك</span>
           </button>
         </div>
         {recent && <p>ئەڭ يېڭى تور خەۋىرى: <strong>{recent.title}</strong></p>}
@@ -335,6 +343,8 @@ export function SupabaseAdminView() {
         <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey?'تەڭشەلگەن':'تەڭشەلمىگەن'}</strong>. بۇ مودېل سىنىقى ئەمەس.</p>
+        <AdminContentChecklist rows={checklistRows} newsLoaded={Boolean(archive&&editorial)} resourcesLoaded={Boolean(privateWorkspace&&catalog)}
+          onOpen={row=>{setPanel(row.kind);setNotice(emptyNotice);}} onCheck={checkSource}/>
       </section>}
       {panel === 'settings' && settings && <form className="admin-card" onSubmit={event => {
         event.preventDefault();
