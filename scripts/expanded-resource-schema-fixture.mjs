@@ -6,7 +6,8 @@ import { readPublishedResources, RESOURCE_ARCHIVE_LIMIT } from '../src/aiResourc
 const news=JSON.parse(await readFile(new URL('../public/assets/ai-news/published.json',import.meta.url),'utf8'));
 const resources=JSON.parse(await readFile(new URL('../public/assets/ai-resources/published.json',import.meta.url),'utf8'));
 assert.equal(readPublishedNews(news).length,news.articles.length);
-assert.equal(readPublishedResources(resources).books.length,0);
+assert.equal(readPublishedResources(resources).books.length,resources.books?.length??0);
+assert.equal(readPublishedResources({version:1,videos:resources.videos,translations:resources.translations}).books.length,0);
 assert.deepEqual(Object.keys(articleHosts).sort(),Object.keys(newsSourceNames).sort());
 const article={id:'news-expanded-example',title:'يېڭى مەنبە سىنىقى',summary:'سىناق ئۇچۇرى',why:'سىناق سەۋەبى',source:'anthropic',href:'https://www.anthropic.com/news/fixture/',sourceDate:'2026-12-18',publishedAt:'2026-12-20T10:00:00Z',lesson:4};
 assert.deepEqual(readPublishedNews({version:1,articles:[article]})[0],article);
