@@ -1,3 +1,4 @@
+import type { DurableAiReadiness } from './durableAiRate';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
@@ -90,6 +91,7 @@ export function createSiteAdmin(options: {
   hasGeminiKey: () => boolean;
   testModel: (model: string) => Promise<void>;
   storage?: SupabaseStore;
+  probeAiGuard?: (req: Request) => Promise<DurableAiReadiness>;
 }) {
   const router = Router();
   const storage = options.storage;
@@ -287,6 +289,15 @@ export function createSiteAdmin(options: {
     else if (id) sessions.delete(id);
     res.clearCookie(SESSION, cookieOptions());
     res.sendStatus(204);
+  }));
+
+  // Explicit authenticated preflight; zero-limit counter probe, no Gemini call.
+  router.post('/ai-guard-readiness', storageRoute(async (req, res) => {
+    if (!req.is('application/json') || !req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).length !== 0) {
+      return res.status(400).json({ error: 'Invalid readiness request' });
+    }
+    if (!options.probeAiGuard) return res.status(503).json({ error: 'AI guard readiness is unavailable' });
+    res.json(await options.probeAiGuard(req));
   }));
 
   // Explicit admin-only source checks are read-only; never follow arbitrary or redirected URLs.

@@ -15,6 +15,7 @@ import { AdminCourseWorkspace } from './AdminCourseWorkspace';
 import { AdminResourceWorkspace } from './AdminResourceWorkspace';
 import type { AdminCourseDraft } from '../adminCourseCatalog';
 import type { AdminResourceDraft } from '../adminResourceDraft';
+import type { DurableAiReadiness } from '../../server/durableAiRate';
 import './admin-center.css';
 
 const moduleLabels = {
@@ -89,6 +90,13 @@ export function SupabaseAdminView() {
   const [workspaceError, setWorkspaceError] = useState(false);
   const [botEvidence,setBotEvidence]=useState<BotEvidenceState>();
   const [botEvidenceError,setBotEvidenceError]=useState(false);
+  const [aiGuard,setAiGuard]=useState<DurableAiReadiness>();
+  const [aiGuardBusy,setAiGuardBusy]=useState(false);
+  async function checkAiGuard(){
+    setAiGuard(undefined);setAiGuardBusy(true);
+    try{setAiGuard(await adminRequest<DurableAiReadiness>('ai-guard-readiness','POST',{}));}
+    catch(error){fail(error,'other');}finally{setAiGuardBusy(false);}
+  }
   const [batches,setBatches]=useState<BatchState>();
   const [batchesError,setBatchesError]=useState(false);
   async function loadBatches(){try{const value=await adminRequest<BatchState>('batches');setBatches({...value,batches:readSavedBatches(value.batches)});setBatchesError(false);}catch(error){setBatchesError(true);fail(error,'other');}}
@@ -119,7 +127,7 @@ export function SupabaseAdminView() {
     setOverview(data); setSettings(data.config); setDraft(data.config.editorialDraft ?? { ...emptyDraft });
   }
   function forgetSession() {
-    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined);setBotEvidence(undefined);setBotEvidenceError(false); setBatches(undefined);setBatchesError(false); setCompared(undefined); setSettingsAudit(undefined);
+    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined);setBotEvidence(undefined);setBotEvidenceError(false);setAiGuard(undefined); setBatches(undefined);setBatchesError(false); setCompared(undefined); setSettingsAudit(undefined);
     setEditorial(undefined); setConfirmPublish(false); setHistory(undefined); setConfirmWithdrawal(undefined); setPreview(undefined); setPassword(''); setPanel('overview');
   }
   function fail(error: unknown, action: 'login' | 'other') {
@@ -367,6 +375,14 @@ export function SupabaseAdminView() {
         <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey?'تەڭشەلگەن':'تەڭشەلمىگەن'}</strong>. بۇ مودېل سىنىقى ئەمەس.</p>
+        <h3>AI ئىشلىتىش چەكلىمىسى</h3>
+        <button type="button" className="admin-secondary" disabled={aiGuardBusy} onClick={()=>void checkAiGuard()}>دوكلاتنى تەكشۈرۈش</button>
+        <p>بۇ تەكشۈرۈش AI مودېلىنى قوزغاتمايدۇ ۋە ئىشلىتىش سانىنى ئاشۇرمايدۇ.</p>
+        {aiGuardBusy ? <p role="status">تەكشۈرۈۋاتىدۇ…</p> : aiGuard && <div className="admin-preview" role="status">
+          <p><strong>{aiGuard.mode==='durable-enforced'?'ئورتاق چەكلىمە قوزغىتىلغان، سىناقتىن ئۆتتى':aiGuard.mode==='durable-unavailable'?'ئورتاق چەكلىمە قوزغىتىلغان، مۇلازىمەت تەييار ئەمەس':aiGuard.mode==='no-provider'?'AI مۇلازىمىتى تەڭشەلمىگەن':'ۋاقىتلىق چەكلىمە ئىشلەۋاتىدۇ؛ ئورتاق چەكلىمە تېخى قوزغىتىلمىغان'}</strong></p>
+          <p>ئورتاق ساناش مۇلازىمىتى: {aiGuard.ready?'تەييار':'تەييار ئەمەس'}</p>
+          <p>قوزغىتىلغاندىكى چەك: بىر مىنۇتتا تېكىست {aiGuard.limits.text}، رەسىم {aiGuard.limits.image}، ئاۋاز {aiGuard.limits.audio}؛ پۈتۈن تور بېكەتتە كۈنىگە {aiGuard.limits.daily} تەلەپ (UTC).</p>
+        </div>}
         <AdminContentChecklist rows={checklistRows} newsLoaded={Boolean(archive&&editorial)} resourcesLoaded={Boolean(privateWorkspace&&catalog)}
           onOpen={row=>{setPanel(row.kind);setNotice(emptyNotice);}} onCheck={checkSource}/>
       </section>}

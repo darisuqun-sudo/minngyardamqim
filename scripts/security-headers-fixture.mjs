@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+const config=JSON.parse(await fs.readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+const all=config.headers.find(h=>h.source==='/(.*)');
+const admin=config.headers.find(h=>h.source==='/yusuf');
+const values=rule=>Object.fromEntries(rule.headers.map(h=>[h.key.toLowerCase(),h.value]));
+const a=values(all), owner=values(admin);
+assert.equal(a['x-content-type-options'],'nosniff'); assert.equal(a['x-frame-options'],'DENY'); assert.equal(a['referrer-policy'],'strict-origin-when-cross-origin');
+assert.equal(a['permissions-policy'],'geolocation=(), payment=(), usb=()');assert.doesNotMatch(a['permissions-policy'],/microphone|camera/);
+assert.equal(a['content-security-policy'],"base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+assert.equal(owner['cache-control'],'no-store');assert.equal(owner['x-robots-tag'],'noindex, nofollow');
+for(const s of ["default-src 'self'","script-src 'self'","connect-src 'self'","object-src 'none'","base-uri 'self'","form-action 'self'","frame-ancestors 'none'","frame-src 'none'"])assert.ok(owner['content-security-policy'].split('; ').includes(s));
+assert.doesNotMatch(owner['content-security-policy'],/script-src[^;]*(unsafe-inline|unsafe-eval)/);
+assert.ok(config.headers.indexOf(all)<config.headers.indexOf(admin));
+assert.ok(config.headers.some(h=>h.source==='/ustaz/sw.js'&&values(h)['cache-control']==='no-cache'));
+assert.ok(config.rewrites.some(h=>h.source==='/ustaz/learn'));assert.ok(config.rewrites.some(h=>h.source==='/api/(.*)'));
+console.log('PASS static security headers: nosniff, clickjacking prevention, referrer controls, minimal feature permissions, stricter private-admin CSP, course and API routing preserved');
