@@ -31,6 +31,14 @@ export function sourceCheckTarget(raw:string): {href:string;method:'HEAD'|'GET'}
     (u.hostname==='openai.com' && /^\/index\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
     (u.hostname==='blog.google' && /^\/innovation-and-ai\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
     (u.hostname==='huggingface.co' && /^\/blog\/(?:[A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='research.google' && /^\/blog\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='deepmind.google' && /^\/blog\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='www.anthropic.com' && /^\/news\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='www.microsoft.com' && /^\/en-us\/research\/blog\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='ai.meta.com' && /^\/blog\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='developer.nvidia.com' && /^\/blog\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='news.stanford.edu' && /^\/stories\/20[0-9]{2}\/[0-9]{2}\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
+    (u.hostname==='news.mit.edu' && /^\/20[0-9]{2}\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) ||
     (u.hostname==='d2l.ai' && /^\/chapter_[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.html$/.test(u.pathname));
   if (!allowed)return;
   u.hash='';

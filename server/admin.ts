@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Router, json, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import publishedNews from '../public/assets/ai-news/published.json';
-import { readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../src/aiNews';
+import { NEWS_ARCHIVE_LIMIT, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../src/aiNews';
 import { historyEntries, isWithdrawn, readWithdrawals, WITHDRAWAL_LIMIT, type NewsWithdrawal } from './newsHistory';
 import { readSettingsHistory, recordSettingsChange, settingsSnapshot, findRestoreSnapshot } from './settingsHistory';
 import { validateAdminResourceDraft } from '../src/adminResourceDraft';
 import { checkPublicResourceSource } from './adminSourceCheck';
 import { emptyBotEvidence,readBotEvidence,mergeBotEvidence } from '../src/adminBotEvidence';
+import publishedResources from '../public/assets/ai-resources/published.json';
+import { readPublishedResources } from '../src/aiResourcesEditorial';
+import { readEditorialBatch,readSavedBatches,readBatchItem,assertNoBatchDuplicates,existingIdentity,batchIdentity,BATCH_LIMIT,type SavedBatch } from '../src/adminEditorialBatch';
 import { writeJsonAtomically } from './jsonFile';
 import type { SupabaseStore } from './supabaseStore';
 import {
@@ -115,6 +118,7 @@ export function createSiteAdmin(options: {
     resourceDrafts?: unknown;
     settingsHistory?: unknown;
     botEvidence?: unknown;
+    editorialBatches?: unknown;
   };
 
   async function readStored() {
@@ -147,7 +151,7 @@ export function createSiteAdmin(options: {
       if (usedIds.has(article.id) || usedUrls.has(key) || isWithdrawn(article, withdrawals)) continue;
       usedIds.add(article.id); usedUrls.add(key); merged.push(article);
     }
-    return { version: 1 as const, articles: merged.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 31) };
+    return { version: 1 as const, articles: merged.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)) };
   }
 
   const publicNews = async () => archive(storage ? (await readStored()).value : undefined);
@@ -217,7 +221,9 @@ export function createSiteAdmin(options: {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  router.use(json({ limit: '16kb' }));
+  const smallJson = json({ limit: '16kb' });
+  // Larger batch payloads are parsed only inside the authenticated, origin-checked route.
+  router.use((req,res,next)=>req.path==='/batches'&&req.method==='POST'?next():smallJson(req,res,next));
   router.get('/session', storageRoute(async (req, res) => res.json({ configured: !!adminDigest, authenticated: await authenticated(req) })));
 
   router.use((req, res, next) => {
@@ -313,6 +319,82 @@ export function createSiteAdmin(options: {
     if(JSON.stringify(report)===JSON.stringify(current))return res.json({revision:row??0,report});
     if(!await writeStored(row,{...value,botEvidence:report}))return res.status(409).json({error:'Evidence changed; reload'});
     res.json({revision:(row??0)+1,report});
+  }));
+
+  function batchReservations(value:StoredConfig):string[] {
+    const reserved = new Set<string>();
+    const add = (item:Parameters<typeof existingIdentity>[0])=>existingIdentity(item).forEach(key=>reserved.add(key));
+    // Include the raw seed/hosted history and withdrawals, not just the window shown publicly.
+    const news = [...readPublishedNews(publishedNews), ...readPublishedNews({version:1, articles:value.hostedNews??[]}),
+      ...readWithdrawals(value.newsWithdrawals).map(x=>x.article), ...queuedNews(value).map(x=>x.draft)];
+    const active = normalizeConfig(value).editorialDraft;
+    if(active)news.push(active);
+    news.forEach(x=>add({id:x.id,href:x.href}));
+    const resources=readPublishedResources(publishedResources);
+    for(const v of resources.videos as ((typeof resources.videos)[number]&{source?:string})[])add(v.source?{href:v.source,videoId:/^[A-Za-z0-9_-]{11}$/.test(v.id)?v.id:undefined}:{videoId:v.id});
+    const addedBooks=(resources as typeof resources&{books?:{id:string;title:string;author:string;source:string;edition?:string;isbn?:string}[]}).books??[];
+    for(const book of addedBooks)add({id:book.id,href:book.source,originalTitle:book.title,author:book.author,edition:book.edition,isbn:book.isbn});
+    for(const book of resources.translations)add({id:book.id,href:book.source,originalTitle:book.work,author:book.author});
+    // Legacy homepage resources have no manifest record; they still participate in duplicate prevention.
+    for(const id of ['LPZh9BOjkQs','JP7ITIXGpHk','aircAruvnKk'])add({videoId:id});
+    for(const book of [
+      {href:'https://www.statlearning.com/',originalTitle:'An Introduction to Statistical Learning',author:'James, Witten, Hastie, Tibshirani & Taylor (Python edition)'},
+      {href:'https://d2l.ai/',originalTitle:'Dive into Deep Learning',author:'Aston Zhang et al.'},
+      {href:'https://www.deeplearningbook.org/',originalTitle:'Deep Learning',author:'Ian Goodfellow, Yoshua Bengio & Aaron Courville'}])add(book);
+    if(value.resourceDrafts!==undefined){
+      if(!Array.isArray(value.resourceDrafts))throw Error('Invalid legacy resources');
+      for(const raw of value.resourceDrafts){const item=validateAdminResourceDraft(raw);if(!item)throw Error('Invalid legacy resource');add({id:item.id,href:item.source});}
+    }
+    return [...reserved];
+  }
+  const batchEnabled=()=>!hostedFunction||process.env.VERCEL_ENV!=='preview';
+  router.get('/batches',storageRoute(async(_req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted editorial storage required'});
+    const {value,row}=await readStored();
+    res.json({revision:row??0,batches:readSavedBatches(value.editorialBatches),enabled:batchEnabled()});
+  }));
+  router.post('/batches',json({limit:'192kb'}),storageRoute(async(req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted editorial storage required'});
+    if(!batchEnabled())return res.status(403).json({error:'Preview editorial writes are disabled'});
+    const body=req.body;
+    if(!body||typeof body!=='object'||Array.isArray(body)||body.confirm!==true||!Number.isSafeInteger(body.revision)||body.revision<0)
+      return res.status(400).json({error:'Explicit batch confirmation and revision required'});
+    const fields:Record<string,string[]>={import:['action','confirm','revision','batch'],approve:['action','confirm','revision','batchId','ids'],edit:['action','confirm','revision','batchId','item']};
+    const keys=typeof body.action==='string'&&Object.prototype.hasOwnProperty.call(fields,body.action)?fields[body.action]:undefined;
+    if(!keys||Object.keys(body).length!==keys.length||!keys.every(k=>Object.prototype.hasOwnProperty.call(body,k)))return res.status(400).json({error:'Invalid batch action'});
+    const {value,row}=await readStored();
+    if(body.revision!==(row??0))return res.status(409).json({error:'Batch changed; reload and review again'});
+    const current=readSavedBatches(value.editorialBatches);
+    let batches:SavedBatch[];
+    if(body.action==='import'){
+      let batch;try{batch=readEditorialBatch(body.batch);}catch{return res.status(400).json({error:'Invalid batch'});}
+      if(current.length>=BATCH_LIMIT||current.some(x=>x.batch.batchId===batch.batchId))return res.status(409).json({error:'Batch already exists or catalog capacity reached'});
+      try{assertNoBatchDuplicates(batch.items,[...batchReservations(value),...current.flatMap(x=>x.batch.items.flatMap(batchIdentity))]);}
+      catch{return res.status(409).json({error:'Batch conflicts with an existing draft or published resource'});}
+      batches=[{batch,approvedIds:[]},...current];
+    } else {
+      const target=current.find(x=>x.batch.batchId===body.batchId);
+      if(!target)return res.status(409).json({error:'Batch not found'});
+      if(body.action==='approve'){
+        if(!Array.isArray(body.ids)||!body.ids.length||body.ids.length>30||new Set(body.ids).size!==body.ids.length||body.ids.some((id:unknown)=>!target.batch.items.some(x=>x.id===id)))return res.status(400).json({error:'Invalid selected draft IDs'});
+        const selected=target.batch.items.filter(x=>body.ids.includes(x.id));
+        try{assertNoBatchDuplicates(selected,batchReservations(value));}catch{return res.status(409).json({error:'Selected draft conflicts with an existing draft or publication'});}
+        const approved=new Set([...target.approvedIds,...body.ids]);
+        batches=current.map(x=>x===target?{...x,approvedIds:x.batch.items.filter(i=>approved.has(i.id)).map(i=>i.id)}:x);
+      } else {
+        let item;try{item=readBatchItem(body.item);}catch{return res.status(400).json({error:'Invalid edited draft'});}
+        const previous=target.batch.items.find(x=>x.id===item.id);
+        if(!previous||previous.kind!==item.kind)return res.status(409).json({error:'Stable draft ID or category changed'});
+        try{assertNoBatchDuplicates([item],[...batchReservations(value),...current.flatMap(x=>x.batch.items.filter(i=>i.id!==item.id).flatMap(batchIdentity))]);}
+        catch{return res.status(409).json({error:'Edited draft conflicts with an existing draft or publication'});}
+        const changed=JSON.stringify(item)!==JSON.stringify(previous);
+        batches=current.map(x=>x===target?{batch:{...x.batch,items:x.batch.items.map(i=>i.id===item.id?item:i)},approvedIds:changed?x.approvedIds.filter(id=>id!==item.id):x.approvedIds}:x);
+      }
+    }
+    try{batches=readSavedBatches(batches);}catch{return res.status(409).json({error:'Batch catalog capacity or validation exceeded'});}
+    if(JSON.stringify(batches)===JSON.stringify(current))return res.json({revision:row??0,batches,enabled:true});
+    if(!await writeStored(row,{...value,editorialBatches:batches}))return res.status(409).json({error:'Batch changed; reload and review again'});
+    res.json({revision:(row??0)+1,batches,enabled:true});
   }));
 
   router.get('/overview', storageRoute(async (_req, res) => {
@@ -552,7 +634,7 @@ export function createSiteAdmin(options: {
       next.draftRevision = revision;
       next.approvalRevision = revision;
     } else {
-      if (published.articles.length >= 31 || (value.hostedNews?.length ?? 0) >= 31) {
+      if (published.articles.length >= NEWS_ARCHIVE_LIMIT || (value.hostedNews?.length ?? 0) >= NEWS_ARCHIVE_LIMIT) {
         return res.status(409).json({ error: 'Public archive is full' });
       }
       const publishedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');

@@ -28,7 +28,7 @@ const tr={id:'demo-translation',title:'سىناق تەرجىمە',work:'Fixture'
  source:'https://d2l.ai/chapter_linear-regression/generalization.html#validation-sets',
  license:'CC BY-SA 4.0',scope:'سىناق بۆلىكى',paragraphs:['تېكىست بىرىنچى','تېكىست ئىككىنچى'],lesson:17};
 const resourceCase={version:1,videos:[clip],translations:[tr]};
-assert.deepEqual(readPublishedResources(resourceCase),{videos:[clip],translations:[tr]});
+assert.deepEqual(readPublishedResources(resourceCase),{videos:[clip],translations:[tr],books:[]});
 for(const v of [
  {...resourceCase,videos:[clip,clip]},
  {...resourceCase,videos:[{...clip,id:'wrong/path!'}]},

@@ -19,7 +19,7 @@ export const splitCopy = {
 } as const;
 
 export function ThreePageNavigation({lang, active, navigate, account}: {lang: AppLanguage;active: NavTab;navigate:(tab: NavTab)=>void;account?:ReactNode}) {
-  const current = active === 'dashboard' || active === 'assistant' ? active : 'tools';
+  const current = active === 'resourceArchive' ? 'dashboard' : active === 'dashboard' || active === 'assistant' ? active : 'tools';
   return <div className="split-topbar">
     <nav aria-label={splitCopy[lang].nav} className="split-nav">
       {workspacePages.map(({id,icon:Icon,labels}) => <a key={id} href={workspaceHash(id)}

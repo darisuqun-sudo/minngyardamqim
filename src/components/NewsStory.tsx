@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
-import type { NewsDraft } from '../aiNews';
+import { newsSourceNames, type NewsDraft } from '../aiNews';
 
-export const newsSourceName = { google:'Google AI', openai:'OpenAI News', huggingface:'Hugging Face Blog' } as const;
+export const newsSourceName = newsSourceNames;
 export type StoryLabels = { why: string; sourceDate: string; publishedDate: string; source: string; unpublished?: string };
 
 export function NewsStory({ article, labels, open, publishedAt, children,onDisclosure }: {

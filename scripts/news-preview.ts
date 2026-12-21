@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { readPublishedNews, type Article } from '../src/aiNews.ts';
+import { NEWS_ARCHIVE_LIMIT, readPublishedNews, type Article } from '../src/aiNews.ts';
 
 type Draft = Omit<Article, 'publishedAt'>;
 const draftKeys = ['id', 'title', 'summary', 'why', 'source', 'href', 'sourceDate'] as const;
@@ -16,7 +16,7 @@ export function checkNewsArchive(value: unknown, now = new Date()): Article[] {
 
 export function previewNewsDraft(value: unknown, archive: unknown, now = new Date()) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)
-    || Object.keys(value).length !== draftKeys.length || !draftKeys.every(key => Object.hasOwn(value, key))) {
+    || !draftKeys.every(key => Object.hasOwn(value, key)) || Object.keys(value).some(key => !(draftKeys as readonly string[]).includes(key) && key !== 'lesson')) {
     throw new Error('Review draft fields must be exact, with no publication timestamp or extra metadata');
   }
   const published = checkNewsArchive(archive, now);
@@ -27,7 +27,7 @@ export function previewNewsDraft(value: unknown, archive: unknown, now = new Dat
   if (published.some(article => article.id === draft.id || key(article.href) === key(draft.href))) {
     throw new Error('Draft already published: matching identifier or source URL');
   }
-  if (published.length >= 31) throw new Error('Archive is full; prepare retention separately before publishing');
+  if (published.length >= NEWS_ARCHIVE_LIMIT) throw new Error('Archive is full; prepare retention separately before publishing');
   const reviewHash = createHash('sha256').update(JSON.stringify(draft)).digest('hex');
   return { publication: false, reviewHash, archiveCount: published.length, draft };
 }

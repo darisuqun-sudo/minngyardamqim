@@ -6,7 +6,7 @@ import { NewsStory } from './NewsStory';
 const labels = { why:'نېمىشقا مۇھىم؟', sourceDate:'ئەسلى ئېلان ۋاقتى', publishedDate:'بۇ تور بەتتە ئېلان قىلىنغان ۋاقىت',
   source:'ئەسلى مەنبە', unpublished:'تېخى ئېلان قىلىنمىدى' };
 const fieldLabels = { title:'ماۋزۇ', summary:'قىسقىچە مەزمۇن', why:'نېمىشقا مۇھىم؟' };
-const metadataLabels = { id:'خەۋەر نومۇرى', source:'مەنبە', href:'مەنبە ئۇلانمىسى', sourceDate:'ئەسلى ئېلان چېسلاسى' };
+const metadataLabels = { id:'خەۋەر نومۇرى', source:'مەنبە', href:'مەنبە ئۇلانمىسى', sourceDate:'ئەسلى ئېلان چېسلاسى',lesson:'مۇناسىۋەتلىك دەرس' };
 
 export function AdminNewsChanges({ before, after }: { before?: NewsDraft; after: NewsDraft }) {
   if (!before) return null;

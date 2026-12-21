@@ -2,6 +2,7 @@ export type AppLanguage = 'ug' | 'en' | 'tr' | 'ar';
 
 export type NavTab =
   | 'dashboard'
+  | 'resourceArchive'
   | 'tools'
   | 'codingStudio'
   | 'codeStudio'

@@ -99,3 +99,13 @@
 .admin-content-row dd[data-state=issue] { color:#852c18; background:#fde9df; }
 .admin-content-row dd[data-state=unknown] { color:#6a5015; background:#fff4d6; }
 @media(max-width:420px){.admin-content-row dl div{grid-template-columns:minmax(0,1fr);gap:.1rem;}}
+
+.admin-batches { overflow-wrap:anywhere; }
+.admin-batches details { min-width:0; }
+.admin-batches summary { cursor:pointer; padding-block:.35rem; font-weight:650; }
+.admin-batch-details { display:grid; gap:.45rem; padding-block:.6rem; }
+.admin-batch-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.admin-batches .admin-batch-row label { display:flex; align-items:center; gap:.5rem; }
+.admin-batch-row input[type=checkbox] { flex:none; width:1.25rem; height:1.25rem; accent-color:#17584c; }
+.admin-batch-row span { font-size:.8rem; color:#19574a; }
+.admin-batches small { display:block; overflow-wrap:anywhere; }
