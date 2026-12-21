@@ -53,6 +53,7 @@ import { ThreePageNavigation, ToolDirectory, splitCopy } from './components/Spli
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { isChatMessage, isWorkspaceBackup, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
 import { OverviewDashboard } from './components/OverviewDashboard';
+import { AiResources } from './components/AiResources';
 import { BlueprintView } from './components/BlueprintView';
 import { AssistantChatView } from './components/AssistantChatView';
 import { CalendarView } from './components/CalendarView';
@@ -1224,7 +1225,7 @@ function WorkspaceApp() {
           }</p>}
           <ModuleErrorBoundary key={activeTab} uyghur={lang === 'ug'}>
           <Suspense fallback={<p role="status" className="py-6 text-center">{lang === 'ug' ? 'يۈكلىنىۋاتىدۇ…' : 'Loading…'}</p>}>
-        {activeTab !== 'dashboard' && activeTab !== 'assistant' && activeTab !== 'tools' && (
+        {activeTab !== 'dashboard' && activeTab !== 'assistant' && activeTab !== 'tools' && activeTab !== 'resourceArchive' && (
           <div className="split-tool-back"><button type="button" className="studio-text-button" onClick={() => setActiveTab('tools')}>{splitCopy[lang].back}</button></div>
         )}
         {activeTab === 'tools' && <ToolDirectory lang={lang} navigate={setActiveTab} modules={siteConfig?.modules} />}
@@ -1236,6 +1237,8 @@ function WorkspaceApp() {
             onQuickAsk={handleQuickAsk}
           />
         )}
+
+        {activeTab === 'resourceArchive' && <AiResources lang={lang} archive />}
 
         {activeTab === 'voicememos' && (
           <VoiceMemosView

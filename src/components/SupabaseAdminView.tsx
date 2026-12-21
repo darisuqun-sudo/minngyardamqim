@@ -1,8 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
-import { AI_NEWS_MANIFEST, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
+import { AI_NEWS_MANIFEST, newsSourceNames, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
+import { AdminNewsChanges, AdminNewsReaderPreview } from './AdminNewsReaderPreview';
+import { AdminContentChecklist } from './AdminContentChecklist';
+import { AdminEditorialBatches,type BatchAction } from './AdminEditorialBatches';
+import {readSavedBatches,type BatchState} from '../adminEditorialBatch';
+import { AdminBotEvidence,type BotEvidenceState } from './AdminBotEvidence';
+import {readBotEvidence,type BotEvidence} from '../adminBotEvidence';
+import { reviewRows, type SourceReachability } from '../adminContentReview';
 import { AdminSettingsHistory } from './AdminSettingsHistory';
 import { AdminCourseWorkspace } from './AdminCourseWorkspace';
 import { AdminResourceWorkspace } from './AdminResourceWorkspace';
@@ -21,6 +28,7 @@ const panels = [
   { id: 'overview', title: 'بۈگۈنكى ئىشلار', Icon: CircleGauge },
   { id: 'settings', title: 'تور بېكەت تەڭشىكى', Icon: Settings2 },
   { id: 'news', title: 'خەۋەر لايىھىسى', Icon: Newspaper },
+  { id: 'batches', title: 'مەزمۇن توپلىمى', Icon: BookOpen },
   { id: 'history', title: 'ئېلان تارىخى', Icon: History },
   { id: 'video', title: 'سىن لايىھىسى', Icon: BookOpen },
   { id: 'book', title: 'كىتاب لايىھىسى', Icon: BookOpen },
@@ -79,19 +87,39 @@ export function SupabaseAdminView() {
   const [privateWorkspace, setPrivateWorkspace] = useState<AdminWorkspace>();
   const [settingsAudit, setSettingsAudit] = useState<SettingsAuditState>();
   const [workspaceError, setWorkspaceError] = useState(false);
+  const [botEvidence,setBotEvidence]=useState<BotEvidenceState>();
+  const [botEvidenceError,setBotEvidenceError]=useState(false);
+  const [batches,setBatches]=useState<BatchState>();
+  const [batchesError,setBatchesError]=useState(false);
+  async function loadBatches(){try{const value=await adminRequest<BatchState>('batches');setBatches({...value,batches:readSavedBatches(value.batches)});setBatchesError(false);}catch(error){setBatchesError(true);fail(error,'other');}}
+  async function batchAction(action:BatchAction,revision:number):Promise<BatchState>{setBusy(true);try{const value=await adminRequest<BatchState>('batches','POST',{...action,revision,confirm:true});const checked={...value,batches:readSavedBatches(value.batches)};setBatches(checked);setBatchesError(false);return checked;}catch(error){fail(error,'other');throw error;}finally{setBusy(false);}}
   const [compared, setCompared] = useState<{ id: string; draft: NewsDraft }>();
   const awaiting = editorial ? Number(Boolean(editorial.draft) && !editorial.approved) + (editorial.queue ?? []).filter(item=>!item.approved).length : undefined;
   const recent = archive?.[0];
   const signedIn = Boolean(overview);
   const storedDraft = overview?.config.editorialDraft;
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(storedDraft ?? emptyDraft);
+  const checklistRows=reviewRows([...(storedDraft?[storedDraft]:[]),...(editorial?.queue??[]).map(item=>item.draft)],
+    privateWorkspace?.resources??[],archive,catalog?[...catalog.videos.map(v=>v.id),'LPZh9BOjkQs','JP7ITIXGpHk','aircAruvnKk']:undefined);
+  async function loadBotEvidence(){
+    try{const state=await adminRequest<BotEvidenceState>('bot-evidence');setBotEvidence({...state,report:readBotEvidence(state.report)});setBotEvidenceError(false);}
+    catch{setBotEvidenceError(true);}
+  }
+  async function saveBotEvidence(report:BotEvidence,revision:number){
+    const state=await adminRequest<BotEvidenceState>('bot-evidence','POST',{report,revision,confirm:true});
+    setBotEvidence({...state,report:readBotEvidence(state.report)});
+  }
+  async function checkSource(source:string):Promise<SourceReachability>{
+    const response=await adminRequest<{status:SourceReachability}>('source-check','POST',{source});
+    return ['reachable','missing','unknown','manual'].includes(response.status)?response.status:'unknown';
+  }
   const settingsChanged = JSON.stringify(settings) !== JSON.stringify(overview?.config);
 
   function hydrate(data: AdminOverview) {
     setOverview(data); setSettings(data.config); setDraft(data.config.editorialDraft ?? { ...emptyDraft });
   }
   function forgetSession() {
-    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined); setCompared(undefined); setSettingsAudit(undefined);
+    setOverview(undefined); setSettings(undefined); setDraft({ ...emptyDraft }); setPrivateWorkspace(undefined);setBotEvidence(undefined);setBotEvidenceError(false); setBatches(undefined);setBatchesError(false); setCompared(undefined); setSettingsAudit(undefined);
     setEditorial(undefined); setConfirmPublish(false); setHistory(undefined); setConfirmWithdrawal(undefined); setPreview(undefined); setPassword(''); setPanel('overview');
   }
   function fail(error: unknown, action: 'login' | 'other') {
@@ -126,10 +154,13 @@ export function SupabaseAdminView() {
     const timer = window.setTimeout(() => req.abort(), 10000);
     let active = true;
     void Promise.allSettled([
+      adminRequest<BatchState>('batches').then(value=>{if(active){setBatches({...value,batches:readSavedBatches(value.batches)});setBatchesError(false);}}).catch(()=>{if(active)setBatchesError(true);}),
       adminRequest<Editorial>('editorial').then(value => { if (active) setEditorial(value); }),
       adminRequest<AdminWorkspace>('workspace').then(value => { if (active) setPrivateWorkspace(value); })
         .catch(() => { if(active)setWorkspaceError(true); }),
       adminRequest<SettingsAuditState>('settings/history').then(value => { if (active) setSettingsAudit(value); }),
+      adminRequest<BotEvidenceState>('bot-evidence').then(value=>{if(active){setBotEvidence({...value,report:readBotEvidence(value.report)});setBotEvidenceError(false);}})
+        .catch(()=>{if(active)setBotEvidenceError(true);}),
 
       fetchManifest(AI_NEWS_MANIFEST, req.signal).then(readPublishedNews)
         .then(value => { if (active) setArchive(value); }).catch(() => { if (active) setNewsError(true); }),
@@ -262,7 +293,7 @@ export function SupabaseAdminView() {
       return;
     }
     try {
-      const clean = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, value.trim()]));
+      const clean = Object.fromEntries(Object.entries(draft).filter(([,value])=>value!==undefined).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]));
       return readNewsDraft(clean, { version: 1, articles: archive });
     } catch {
       setNotice({ error: true, text: 'مەزمۇن، چېسلا ۋە مەنبە ئۇلانمىسىنى تەكشۈرۈڭ. بۇ نومۇر ياكى ئۇلانما بۇرۇن ئېلان قىلىنغان بولۇشىمۇ مۇمكىن.' });
@@ -309,7 +340,7 @@ export function SupabaseAdminView() {
       <div className={'admin-shell'+(panel==='overview'?' admin-shell-today':'')}><nav className="admin-nav" aria-label="باشقۇرۇش بۆلەكلىرى">{panels.map(({ id, title, Icon }) =>
         <button key={id} type="button" aria-current={panel === id ? 'page' : undefined}
           disabled={busy || historyLoading}
-          onClick={() => { setPanel(id); setNotice(emptyNotice); setConfirmWithdrawal(undefined); if (id === 'history') void loadHistory(); if(id==='settings')void loadSettingsHistory(); }}><Icon size={18} aria-hidden="true" />{title}</button>
+          onClick={() => { setPanel(id); setNotice(emptyNotice); setConfirmWithdrawal(undefined); if (id === 'history') void loadHistory(); if(id==='settings')void loadSettingsHistory(); if(id==='batches')void loadBatches(); }}><Icon size={18} aria-hidden="true" />{title}</button>
       )}</nav>
       <div className="admin-work">
       {note}
@@ -323,17 +354,21 @@ export function SupabaseAdminView() {
             <strong>{recent ? 'خەۋەر ئارخىپى' : '—'}</strong><span>يېقىندا ئېلان قىلىندى</span>
           </button>
           <button type="button" onClick={()=>{setPanel('health');setNotice(emptyNotice);}}>
-            <strong>{newsError||catalogError||workspaceError ? 'ئاگاھلاندۇرۇش بار' : 'بوت تەكشۈرۈلمىدى'}</strong><span>تەكشۈرۈش كېرەك</span>
+            <strong>{newsError||catalogError||workspaceError ? 'ئاگاھلاندۇرۇش بار' : checklistRows.length || 'بوت تەكشۈرۈلمىدى'}</strong><span>تەكشۈرۈش كېرەك</span>
           </button>
         </div>
         {recent && <p>ئەڭ يېڭى تور خەۋىرى: <strong>{recent.title}</strong></p>}
+        <button type="button" className="admin-secondary" onClick={()=>{setPanel('batches');void loadBatches();}}>مەزمۇن توپلىمى ({batches?.batches.reduce((n,x)=>n+x.batch.items.length-x.approvedIds.length,0)??'—'} تەستىق كۈتۈۋاتىدۇ)</button>
         <p>ئېلان قىلىش ھەر دائىم تەستىقتىن كېيىن ئايرىم جەزملەشنى تەلەپ قىلىدۇ.</p>
       </section>}
+      {panel === 'batches' && <AdminEditorialBatches state={batches} loadError={batchesError} busy={busy} onRefresh={()=>void loadBatches()} onAction={batchAction}/>}
       {panel === 'health' && <section className="admin-card"><h2>تەكشۈرۈش كېرەك</h2>
-        <p>تېلېگرام بوتى: <strong>تەكشۈرۈلمىدى</strong>. بۇ بەت بوتنىڭ ئاخىرقى سىنىقىنى بىۋاسىتە ئوقۇمايدۇ.</p>
+        <AdminBotEvidence saved={botEvidenceError?undefined:botEvidence} loadError={botEvidenceError} canSave={Boolean(editorial?.enabled)} onSave={saveBotEvidence} onRefresh={()=>void loadBotEvidence()}/>
         <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>Gemini ئاچقۇچى: <strong>{overview.hasGeminiKey?'تەڭشەلگەن':'تەڭشەلمىگەن'}</strong>. بۇ مودېل سىنىقى ئەمەس.</p>
+        <AdminContentChecklist rows={checklistRows} newsLoaded={Boolean(archive&&editorial)} resourcesLoaded={Boolean(privateWorkspace&&catalog)}
+          onOpen={row=>{setPanel(row.kind);setNotice(emptyNotice);}} onCheck={checkSource}/>
       </section>}
       {panel === 'settings' && settings && <form className="admin-card" onSubmit={event => {
         event.preventDefault();
@@ -383,10 +418,11 @@ export function SupabaseAdminView() {
           <div className="admin-fields">
             <label>خەۋەر نومۇرى<input dir="ltr" required placeholder="news-..." maxLength={maxFields.id} value={draft.id} onChange={e => updateDraft('id', e.target.value)} /></label>
             <label>مەنبە<select value={draft.source} onChange={e => updateDraft('source', e.target.value as NewsDraft['source'])}>
-              <option value="openai">OpenAI News</option><option value="google">Google AI</option><option value="huggingface">Hugging Face</option>
+              {Object.entries(newsSourceNames).map(([key,label])=><option key={key} value={key}>{label}</option>)}
             </select></label>
             <label>مەنبە ئۇلانمىسى<input dir="ltr" type="url" required maxLength={maxFields.href} value={draft.href} onChange={e => updateDraft('href', e.target.value)} /></label>
             <label>ئەسلى ئېلان چېسلاسى<input dir="ltr" type="date" required value={draft.sourceDate} onChange={e => updateDraft('sourceDate', e.target.value)} /></label>
+            <label>مۇناسىۋەتلىك دەرس<select value={draft.lesson??''} onChange={e=>updateDraft('lesson', e.target.value ? Number(e.target.value) : undefined)}><option value="">تاللانمىدى</option>{Array.from({length:32},(_,i)=><option key={i+1} value={i+1}>{i+1}-دەرس</option>)}</select></label>
           </div>
           <label>ماۋزۇ<input required maxLength={maxFields.title} value={draft.title} onChange={e => updateDraft('title', e.target.value)} /></label>
           <label>قىسقىچە مەزمۇن<textarea required rows={4} maxLength={maxFields.summary} value={draft.summary} onChange={e => updateDraft('summary', e.target.value)} /></label>
@@ -396,12 +432,14 @@ export function SupabaseAdminView() {
             <button type="button" className="admin-secondary" disabled={busy || !archive} onClick={formatDraft}>ئالدىن كۆرۈش</button>
           </div>
         </form>
-        {preview && <div className="admin-compare"><article className="admin-preview">
-          <h3>ئەسلى مەنبە</h3><p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى ماقالىنى ئېچىش</a></p>
-          <p><bdi>{preview.sourceDate}</bdi></p><p>تەرجىمىنى ئەسلى تېكىست بىلەن ئۆزىڭىز سېلىشتۇرۇڭ.</p>
-        </article><article className="admin-preview"><p>ئۇيغۇرچە لايىھە · ئېلان قىلىنمىدى</p><h3>{preview.title}</h3><p>{preview.summary}</p><p><strong>نېمىشقا مۇھىم؟</strong> {preview.why}</p>
-          <button type="button" className="admin-secondary" onClick={downloadDraft}>لايىھىنى JSON قىلىپ چۈشۈرۈش</button>
-        </article></div>}
+        {preview && <div className="admin-compare admin-reader-compare">
+          <article className="admin-preview">
+            <h3>ئەسلى مەنبە</h3><p><a href={preview.href} target="_blank" rel="noopener noreferrer">ئەسلى ماقالىنى ئېچىش</a></p>
+            <p><bdi>{preview.sourceDate}</bdi></p><p>تەرجىمىنى ئەسلى تېكىست بىلەن ئۆزىڭىز سېلىشتۇرۇڭ.</p>
+          </article>
+          <AdminNewsReaderPreview draft={preview} onDownload={downloadDraft}/>
+        </div>}
+        <AdminNewsChanges before={storedDraft} after={draft}/>
         {storedDraft && editorial?.enabled && JSON.stringify(editorial.draft) === JSON.stringify(storedDraft) && <section className="admin-preview">
           <h3>تورغا چىقىرىش تەستىقى</h3>
           <p><strong>{storedDraft.title}</strong> · {editorial.approved ? 'تەستىقلانغان' : 'تەستىق كۈتۈۋاتىدۇ'}</p>

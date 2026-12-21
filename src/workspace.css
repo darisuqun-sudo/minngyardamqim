@@ -814,3 +814,24 @@ html[lang="ug"] .workspace-shell, html[lang="ar"] .workspace-shell {
 @media(max-width:560px){
   .ai-resource-hub .ai-resource-panel > ul > li:last-child { padding-block-end:.72rem; }
 }
+
+/* A compact home preview and an independent, searchable resource archive. */
+.ai-resource-hub .ai-archive-action {
+ display:inline-flex;align-items:center;justify-content:center;gap:.4rem;
+ min-block-size:44px;padding:.4rem .75rem;border:1px solid var(--workspace-border);border-radius:.6rem;
+ background:var(--workspace-surface);color:var(--workspace-accent);font-weight:750;line-height:1.5;
+ text-decoration:none;overflow-wrap:anywhere;
+}
+.ai-resource-hub .ai-archive-action:hover {background:var(--workspace-tint)}
+.ai-resource-hub :is(.ai-archive-action,.ai-archive-search input,.ai-archive-back):focus-visible {
+ outline:3px solid var(--workspace-accent);outline-offset:3px;
+}
+.ai-archive-entry {margin-block:.25rem .5rem}
+.ai-archive-back {display:inline-flex;min-block-size:44px;align-items:center;margin-block-end:.4rem}
+.ai-resource-heading h1 {font-size:clamp(1.4rem,3vw,2rem);font-weight:800;line-height:1.4}
+.ai-archive-search {display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-block:.8rem}
+.ai-archive-search .split-search {flex:1 1 16rem;min-inline-size:0;max-inline-size:100%;margin:0}
+.ai-archive-search .split-search input {min-inline-size:0;inline-size:100%}
+.ai-resource-footer {display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;justify-content:space-between;margin-block-start:1rem;
+ color:var(--workspace-muted);font-size:.88rem}
+.ai-resource-name time {font-size:.8rem;text-align:start}

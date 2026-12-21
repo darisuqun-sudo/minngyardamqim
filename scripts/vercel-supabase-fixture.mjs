@@ -21,10 +21,17 @@ let config = { ...defaultSiteConfig, announcement: 'fixture-public', chatInstruc
 let visitor;
 let adminActive = false;
 let storageAvailable = true;
+let sourceChecks=0;
 const reads = [];
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = async (input, options) => {
   const url = new URL(String(input));
+  if(url.href==='https://openai.com/index/source-check-fixture'){
+    sourceChecks++;
+    assert.equal(options.method,'HEAD'); assert.equal(options.redirect,'manual'); assert.equal(options.credentials,'omit');
+    assert.equal(options.headers,undefined);
+    return new Response(null,{status:404});
+  }
   assert.equal(url.origin, process.env.SUPABASE_URL);
   assert.equal(new Headers(options.headers).get('apikey'), process.env.SUPABASE_SECRET_KEY);
   const method = options.method ?? 'GET';
@@ -100,10 +107,37 @@ try {
   assert.equal((await req('site-config')).status, 503);
   storageAvailable = true;
   assert.equal((await req('admin/overview')).status, 401);
+  assert.equal((await req('admin/source-check','POST',{source:'https://openai.com/index/source-check-fixture'})).status,401);
+  assert.equal((await req('admin/bot-evidence')).status,401);
   const signedIn = await req('admin/login', 'POST', { password: process.env.ADMIN_PASSWORD });
   assert.equal(signedIn.status, 200);
   const admin = cookieFrom(signedIn);
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 200);
+  const beforeCheck=JSON.stringify(config);
+  assert.deepEqual(await (await req('admin/source-check','POST',{source:'https://example.org/book'},admin)).json(),{status:'manual'});
+  assert.equal(sourceChecks,0);
+  const checked=await req('admin/source-check','POST',{source:'https://openai.com/index/source-check-fixture'},admin);
+  assert.equal(checked.status,200);assert.equal(checked.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await checked.json(),{status:'missing'});
+  assert.equal(sourceChecks,1);assert.equal(JSON.stringify(config),beforeCheck);
+  const evidence=await (await req('admin/bot-evidence','GET',undefined,admin)).json();
+  assert.deepEqual(evidence.report,{version:1,records:[]});
+  const report={version:1,records:[{run_date:'2026-01-01',observed_at:'2026-01-01T08:20:00+03:00',started_at:'2026-01-01T08:00:00+03:00',finished_at:null,trigger:'unknown',outcome:'draft_created',private_delivery:'yes',source:'legacy_sqlite_log'}]};
+  assert.equal((await req('admin/bot-evidence','POST',{revision:evidence.revision,report,confirm:true})).status,401);
+  assert.equal((await req('admin/bot-evidence','POST',{revision:evidence.revision,report,confirm:false},admin)).status,400);
+  process.env.VERCEL_ENV='preview';
+  assert.equal((await req('admin/bot-evidence','POST',{revision:evidence.revision,report,confirm:true},admin)).status,403);
+  process.env.VERCEL_ENV='fixture';
+  const importResult=await req('admin/bot-evidence','POST',{revision:evidence.revision,report,confirm:true},admin);
+  assert.equal(importResult.status,200);
+  const imported=await importResult.json();assert.deepEqual(imported.report,report);
+  assert.equal((await req('admin/bot-evidence','POST',{revision:evidence.revision,report,confirm:true},admin)).status,409);
+  assert.deepEqual((await (await req('admin/bot-evidence','GET',undefined,admin)).json()).report,report);
+  assert.equal('botEvidence' in (await (await req('site-config')).json()),false);
+  assert.equal('botEvidence' in (await (await req('admin/overview','GET',undefined,admin)).json()).config,false);
+  assert.equal('botEvidence' in (await (await req('public-news')).json()),false);
+
+
   assert.equal((await req('admin/config', 'PUT', { ...config, announcement: 'fixture-updated' }, admin)).status, 200);
   assert.equal((await (await req('site-config')).json()).announcement, 'fixture-updated');
   const editorialDraft = { id: 'news-private-fixture', source: 'openai',
