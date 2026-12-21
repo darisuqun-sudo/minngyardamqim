@@ -5,6 +5,7 @@ import { createSiteAdmin } from "./server/admin";
 import { createUstazTutor } from "./server/ustazTutor";
 import { createVisitorAccounts } from "./server/visitorAccounts";
 import { createSupabaseStore } from "./server/supabaseStore";
+import { createDurableAiRateGuard, probeDurableAiRate } from "./server/durableAiRate";
 import publicNewsSeed from "./public/assets/ai-news/published.json";
 import { latinOrPinyinToUyghurArabic } from "./src/utils/UyghurScriptConverter";
 
@@ -61,12 +62,21 @@ app.get("/api/health", (req, res) => {
 });
 
 const useSupabase = process.env.APP_RUNTIME === "vercel-supabase";
-if (useSupabase) {
-  if (process.env.VERCEL === "1" || process.env.VERCEL === "true") app.set("trust proxy", 1);
-  const expectedProjectRef = process.env.VERCEL_ENV === "production" ? "trghtfmqycuyiedaxkpp" : undefined;
-  const storage = createSupabaseStore(expectedProjectRef);
+const directVercel = process.env.VERCEL === "1" || process.env.VERCEL === "true";
+const expectedProjectRef = process.env.VERCEL_ENV === "production" ? "trghtfmqycuyiedaxkpp" : undefined;
+const storage = useSupabase ? createSupabaseStore(expectedProjectRef) : undefined;
+const durableAiOptions = {
+  enabled: process.env.GEMINI_DURABLE_LIMITS === "1",
+  directVercel,
+  identityKey: process.env.VISITOR_IDENTITY_KEY?.trim(),
+  storage,
+  modelConfigured: () => Boolean(process.env.GEMINI_API_KEY?.trim()),
+};
+if (storage) {
+  if (directVercel) app.set("trust proxy", 1);
   const siteAdmin = createSiteAdmin({
     storage,
+    probeAiGuard: (req) => probeDurableAiRate(durableAiOptions, req),
     hasGeminiKey: () => Boolean(process.env.GEMINI_API_KEY?.trim()),
     testModel: async (model) => {
       const ai = getGeminiClient();
@@ -125,6 +135,10 @@ if (useSupabase) {
     res.json(publicNewsSeed);
   });
 }
+
+// Activation is explicit; confirm the deployed RPC before switching this on.
+// Register after module checks but before all public Gemini routes/body parsers.
+app.use(createDurableAiRateGuard(durableAiOptions));
 
 app.use("/api/ustaz/tutor", createUstazTutor(async ({ contents, systemInstruction }) => {
   const ai = getGeminiClient();
