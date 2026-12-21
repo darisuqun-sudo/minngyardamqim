@@ -66,10 +66,10 @@ const categoryLabels = {
  ar: {news:'الأخبار',videos:'دروس الفيديو',books:'المكتبة'},
 } satisfies Record<AppLanguage, Record<'news'|'videos'|'books',string>>;
 const archiveCopy = {
- ug: { title:'AI مەنبە ئارخىپى', intro:'تەستىقلانغان خەۋەر، سىن دەرسى، كىتاب ۋە تەرجىمىلەرنى بىر يەردىن ئىزدەڭ.', homeIntro:'ھەر بۆلەكتىكى يېڭى ۋە مۇھىم ئۈچ مەنبە. قالغان مەزمۇنلار ئارخىپتا.', open:'تولۇق ئارخىپنى ئېچىش', back:'باش بەتكە قايتىش', search:'بارلىق مەنبەلەرنى ئىزدەش', placeholder:'ماۋزۇ، ئاپتور، دەرس ياكى تېما…', clear:'ئىزدەشنى تازىلاش', count:'{n} / {total} مەزمۇن كۆرسىتىلدى', none:'بۇ بۆلەكتە ماس مەزمۇن تېپىلمىدى.', more:'يەنە كۆرسىتىش', access:'ئىشلىتىش ۋە نەشر ھوقۇقى', date:'مەنبە ۋاقتى' },
- en: { title:'AI resource archive', intro:'Search approved news, video lessons, books and excerpts in one place.', homeIntro:'Three recent or important resources per category. Explore the archive for more.', open:'Open full archive', back:'Back to home', search:'Search all resources', placeholder:'Title, author, lesson or topic…', clear:'Clear search', count:'Showing {n} of {total}', none:'No matching resources in this category.', more:'Show more', access:'Access and rights', date:'Source date' },
- tr: { title:'Yapay zekâ kaynak arşivi', intro:'Onaylanan haberleri, video derslerini, kitapları ve çevirileri tek yerde arayın.', homeIntro:'Her kategoride en yeni veya önemli üç kaynak. Diğerleri arşivde.', open:'Tüm arşivi aç', back:'Ana sayfaya dön', search:'Tüm kaynaklarda ara', placeholder:'Başlık, yazar, ders veya konu…', clear:'Aramayı temizle', count:'{n} / {total} içerik gösteriliyor', none:'Bu kategoride eşleşen kaynak yok.', more:'Daha fazla göster', access:'Erişim ve haklar', date:'Kaynak tarihi' },
- ar: { title:'أرشيف مصادر الذكاء الاصطناعي', intro:'ابحث عن الأخبار المعتمدة ودروس الفيديو والكتب والمقتطفات في مكان واحد.', homeIntro:'ثلاثة مصادر حديثة أو مهمة في كل فئة؛ تصفّح الأرشيف للمزيد.', open:'افتح الأرشيف الكامل', back:'العودة إلى الرئيسية', search:'ابحث في جميع المصادر', placeholder:'العنوان أو المؤلف أو الدرس أو الموضوع…', clear:'امسح البحث', count:'عرض {n} من {total}', none:'لا توجد مصادر مطابقة في هذه الفئة.', more:'عرض المزيد', access:'الوصول والحقوق', date:'تاريخ المصدر' },
+ ug: { title:'AI مەنبە ئارخىپى', intro:'تەستىقلانغان خەۋەر، سىن دەرسى، كىتاب ۋە تەرجىمىلەرنى بىر يەردىن ئىزدەڭ.', homeIntro:'ھەر بۆلەكتىكى يېڭى ۋە مۇھىم ئالتە مەنبە. قالغان مەزمۇنلار ئارخىپتا.', open:'تولۇق ئارخىپنى ئېچىش', back:'باش بەتكە قايتىش', search:'بارلىق مەنبەلەرنى ئىزدەش', placeholder:'ماۋزۇ، ئاپتور، دەرس ياكى تېما…', clear:'ئىزدەشنى تازىلاش', count:'{n} / {total} مەزمۇن كۆرسىتىلدى', none:'بۇ بۆلەكتە ماس مەزمۇن تېپىلمىدى.', more:'يەنە كۆرسىتىش', access:'ئىشلىتىش ۋە نەشر ھوقۇقى', date:'مەنبە ۋاقتى' },
+ en: { title:'AI resource archive', intro:'Search approved news, video lessons, books and excerpts in one place.', homeIntro:'Up to six recent or important resources per category. Explore the archive for more.', open:'Open full archive', back:'Back to home', search:'Search all resources', placeholder:'Title, author, lesson or topic…', clear:'Clear search', count:'Showing {n} of {total}', none:'No matching resources in this category.', more:'Show more', access:'Access and rights', date:'Source date' },
+ tr: { title:'Yapay zekâ kaynak arşivi', intro:'Onaylanan haberleri, video derslerini, kitapları ve çevirileri tek yerde arayın.', homeIntro:'Her kategoride en yeni veya önemli altıya kadar kaynak. Diğerleri arşivde.', open:'Tüm arşivi aç', back:'Ana sayfaya dön', search:'Tüm kaynaklarda ara', placeholder:'Başlık, yazar, ders veya konu…', clear:'Aramayı temizle', count:'{n} / {total} içerik gösteriliyor', none:'Bu kategoride eşleşen kaynak yok.', more:'Daha fazla göster', access:'Erişim ve haklar', date:'Kaynak tarihi' },
+ ar: { title:'أرشيف مصادر الذكاء الاصطناعي', intro:'ابحث عن الأخبار المعتمدة ودروس الفيديو والكتب والمقتطفات في مكان واحد.', homeIntro:'ستة مصادر حديثة أو مهمة كحد أقصى في كل فئة؛ تصفّح الأرشيف للمزيد.', open:'افتح الأرشيف الكامل', back:'العودة إلى الرئيسية', search:'ابحث في جميع المصادر', placeholder:'العنوان أو المؤلف أو الدرس أو الموضوع…', clear:'امسح البحث', count:'عرض {n} من {total}', none:'لا توجد مصادر مطابقة في هذه الفئة.', more:'عرض المزيد', access:'الوصول والحقوق', date:'تاريخ المصدر' },
 } satisfies Record<AppLanguage, Record<string,string>>;
 
 const jumpSections = [
@@ -120,8 +120,8 @@ function SourceLink({ href, label, name }: {href:string;label:string;name:string
  </a>;
 }
 
-const homeLimit = 3;
-const archivePageSize = 12;
+export const homeLimit = 6;
+export const archivePageSize = 6;
 const sectionId = {news:'ai-news', videos:'ai-videos', books:'ai-library'} as const;
 type Section = (typeof jumpSections)[number]['id'];
 const sectionCategory: Record<Section, ResourceCategory> = {'ai-news':'news','ai-videos':'videos','ai-library':'books'};

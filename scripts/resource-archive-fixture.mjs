@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {AiResources, matchesResourceQuery} from '../src/components/AiResources.tsx';
+import {AiResources, matchesResourceQuery, homeLimit, archivePageSize} from '../src/components/AiResources.tsx';
 import {resourceArchiveHash, resourceArchiveCategory, tabFromHash, workspaceHash} from '../src/workspaceRoutes.ts';
 
+assert.equal(homeLimit,6);
+assert.equal(archivePageSize,6);
 assert.equal(workspaceHash('resourceArchive'),'#/resources');
 for(const category of ['news','videos','books']){
  assert.equal(resourceArchiveCategory(resourceArchiveHash(category)), category);
