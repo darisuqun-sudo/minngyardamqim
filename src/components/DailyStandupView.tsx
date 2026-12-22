@@ -44,6 +44,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   const [mood, setMood] = useState<'great' | 'good' | 'neutral' | 'tired' | 'stressed'>('great');
   const [energyLevel, setEnergyLevel] = useState<number>(5);
   const [userNotes, setUserNotes] = useState<string>('');
+  const [reportError, setReportError] = useState(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [currentReport, setCurrentReport] = useState<string | null>(
     standupHistory[0]?.reportMarkdown || null
@@ -61,6 +62,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
 
   const handleGenerateStandup = async () => {
     setIsGenerating(true);
+    setReportError(false);
     try {
       const res = await fetch('/api/generate-standup', {
         method: 'POST',
@@ -77,7 +79,9 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
         }),
       });
 
+      if (!res.ok) throw new Error("AI report unavailable");
       const data = await res.json();
+      if (typeof data.reportMarkdown !== "string" || !data.reportMarkdown.trim() || typeof data.motivationalQuote !== "string") throw new Error("Invalid AI report");
       const reportMarkdown = data.reportMarkdown || '';
       const quote = data.motivationalQuote || '';
 
@@ -100,7 +104,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
 
       onSaveStandup(newRecord);
     } catch (e) {
-      console.error('Failed to generate standup report:', e);
+      setReportError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -163,6 +167,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
         </div>
       </div>
 
+      {reportError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{lang === 'ug' ? 'AI دوكلاتى ئېلىنمىدى. بۇرۇنقى خاتىرىلەر ئۆزگەرمىدى. كېيىن قايتا سىناڭ.' : 'AI report unavailable. Previous records are unchanged. Try again later.'}</p>}
       {/* Two Column Layout: Daily Stats & Reflection Controls + Generated Standup Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Input and Today Metrics */}
