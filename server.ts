@@ -1971,7 +1971,7 @@ app.post("/api/image/generate", async (req, res) => {
     return res.status(503).json({error:"Free image generation is not configured",code:"image_not_configured"});
   const result=await generateFluxImage(config,prompt,style,aspectRatio);
   if(result.ok===false)return res.status(result.status).json({error:"Image generation unavailable",code:result.code});
-  return res.json({success:true,provider:"cloudflare-flux",imageUrl:result.imageUrl,prompt:prompt.trim(),style,requestedAspectRatio:aspectRatio,createdAt:new Date().toISOString()});
+  return res.json({success:true,provider:"cloudflare-flux",imageUrl:result.imageUrl,prompt:prompt.trim(),...(result.revisedPrompt?{revisedPrompt:result.revisedPrompt}:{}),style,requestedAspectRatio:aspectRatio,createdAt:new Date().toISOString()});
 });
 
 // Explicit JSON 404 handler for all unmatched API routes (prevents Vite middleware from serving HTML index.html)

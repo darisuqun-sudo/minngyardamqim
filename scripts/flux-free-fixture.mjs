@@ -48,3 +48,40 @@ assert.deepEqual(cropRect(1024,1024,'9:16'),{x:224,y:0,width:576,height:1024});
 assert.deepEqual(cropRect(1024,1024,'4:3'),{x:0,y:128,width:1024,height:768});
 assert.ok(!safeRasterDataUrl('javascript:alert(1)'));
 console.log('PASS free-only FLUX config, fixed outbound model, one request, quota errors, raster validation and output framing.');
+
+// Uyghur image prompts are translated before image inference, retaining the
+// original description and the actual English description. No image request
+// is spent on a failed or untranslated result.
+const ug='مېھىرلىك كۆزلىرى چاقناپ تۇرغان، نېئون نۇرلار بىلەن بېزەلگەن ئاق ۋە خروم مېتاللىق سايبېرپانك ياردەمچى روبوت';
+const english='A friendly cyberpunk assistant robot made of white and chrome metal, with glowing eyes and neon lights.';
+let seen=[];
+const translated=await generateFluxImage(cfg,ug,'cyberpunk','1:1',async(url,opts)=>{
+ seen.push({url,body:JSON.parse(opts.body)});
+ assert.equal(new Headers(opts.headers).get('authorization'),'Bearer '+env.CLOUDFLARE_WORKERS_AI_TOKEN);
+ if(seen.length===1){
+   assert.match(url,/\/ai\/run\/@cf\/qwen\/qwen3\.8-27b$/);
+   assert.equal(seen[0].body.messages[1].content,ug);
+   assert.equal(seen[0].body.store,false);
+   assert.equal(seen[0].body.stream,false);
+   return Response.json({success:true,result:{choices:[{message:{content:english},finish_reason:'stop'}]}});
+ }
+ assert.match(url,/\/ai\/run\/@cf\/black-forest-labs\/flux-1-schnell$/);
+ assert.equal(seen[1].body.steps,4);
+ assert.ok(seen[1].body.prompt.includes(english));
+ assert.ok(!seen[1].body.prompt.includes(ug));
+ return Response.json({success:true,result:{image:raster}});
+});
+assert.equal(seen.length,2);assert.equal(translated.ok,true);assert.equal(translated.revisedPrompt,english);
+for(const [reply,status,code] of [
+ [Response.json({success:true,result:{choices:[{message:{content:ug},finish_reason:'stop'}]}}),502,'image_translation_failed'],
+ [Response.json({success:true,result:{response:'TRANSLATION_UNAVAILABLE'}}),502,'image_translation_failed'],
+ [Response.json({success:true,result:{choices:[{message:{content:english},finish_reason:'length'}]}}),502,'image_translation_failed'],
+ [Response.json({success:true,result:{response:'<think>guess</think>'+english}}),502,'image_translation_failed'],
+ [new Response('private provider details',{status:429}),429,'image_quota'],
+ [new Response('private provider details',{status:403}),503,'image_provider_access'],
+]){
+ let count=0;
+ const result=await generateFluxImage(cfg,ug,'cyberpunk','1:1',async()=>{count++;return reply;});
+ assert.equal(count,1);assert.deepEqual(result,{ok:false,status,code});
+}
+console.log('PASS Uyghur prompts translated before FLUX, English bypass, original retained, invalid or refused translation fails closed, and no wasted image call.');
