@@ -1,5 +1,6 @@
 import express from "express";
 import { requireToolResult } from "./src/utils/toolResults";
+import { fluxConfig, generateFluxImage, validFluxInput } from "./server/fluxImage";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { safeTextModel, providerErrorDetails, sendProviderError } from "./server/providerSafety";
@@ -72,7 +73,7 @@ const durableAiOptions = {
   directVercel,
   identityKey: process.env.VISITOR_IDENTITY_KEY?.trim(),
   storage,
-  modelConfigured: () => Boolean(process.env.GEMINI_API_KEY?.trim()),
+  modelConfigured: () => Boolean(process.env.GEMINI_API_KEY?.trim()) || Boolean(fluxConfig()),
 };
 if (storage) {
   if (directVercel) app.set("trust proxy", 1);
@@ -1961,43 +1962,16 @@ Return ONLY a valid JSON object matching this schema:
   }
 });
 
-// Return success only when Gemini actually generated a raster image.
-const ratios = new Set(["1:1", "16:9", "9:16", "4:3", "3:2"]);
+// Cloudflare Workers AI: only the operator-confirmed Free account is enabled.
 app.post("/api/image/generate", async (req, res) => {
-  const { prompt, style = "digital-art", aspectRatio = "1:1" } = req.body ?? {};
-  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 4000
-    || typeof style !== "string" || style.length > 60 || !ratios.has(aspectRatio)) {
-    return res.status(400).json({ error: "Invalid image prompt or aspect ratio." });
-  }
-
-  const ai = getGeminiClient();
-  if (!ai) return res.status(503).json({ error: "Image generation is not configured." });
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-image",
-      contents: `Create one image in this style: ${style}. Image brief: ${prompt.trim()}`,
-      config: {
-        responseModalities: ["IMAGE"],
-        imageConfig: { aspectRatio, imageSize: "1K" },
-        abortSignal: AbortSignal.timeout(25000),
-      },
-    });
-    const image = response.candidates?.flatMap(candidate => candidate.content?.parts ?? [])
-      .map(part => part.inlineData)
-      .find(item => item?.data && /^image\/(png|jpeg|webp)$/.test(item.mimeType ?? ""));
-    if (!image) return res.status(422).json({ error: "No image was generated. Try a different prompt." });
-    if (image.data!.length > 3_500_000) {
-      return res.status(502).json({ error: "The generated image was too large to return." });
-    }
-    return res.json({
-      success: true, imageUrl: `data:${image.mimeType};base64,${image.data}`,
-      prompt: prompt.trim(), style, aspectRatio, createdAt: new Date().toISOString(),
-    });
-  } catch (error: unknown) {
-    const status = (error as { status?: number })?.status;
-    if (status === 429) return res.status(429).json({ error: "Image generation quota is temporarily unavailable." });
-    return res.status(502).json({ error: "Image generation is temporarily unavailable." });
-  }
+  const {prompt,style="digital-art",aspectRatio="1:1"}=req.body??{};
+  if(!validFluxInput(prompt,style,aspectRatio))return res.status(400).json({error:"Invalid image prompt or ratio",code:"image_invalid_request"});
+  const config=fluxConfig();
+  if(!config||!durableAiOptions.enabled||!directVercel||!storage?.configured)
+    return res.status(503).json({error:"Free image generation is not configured",code:"image_not_configured"});
+  const result=await generateFluxImage(config,prompt,style,aspectRatio);
+  if(result.ok===false)return res.status(result.status).json({error:"Image generation unavailable",code:result.code});
+  return res.json({success:true,provider:"cloudflare-flux",imageUrl:result.imageUrl,prompt:prompt.trim(),style,requestedAspectRatio:aspectRatio,createdAt:new Date().toISOString()});
 });
 
 // Explicit JSON 404 handler for all unmatched API routes (prevents Vite middleware from serving HTML index.html)

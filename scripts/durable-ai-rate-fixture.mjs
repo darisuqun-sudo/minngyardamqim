@@ -22,6 +22,7 @@ Object.assign(process.env, {
   APP_RUNTIME: 'vercel-supabase', SUPABASE_URL: 'http://127.0.0.1:43103',
   SUPABASE_SECRET_KEY: 'sb_secret_fixture_local_only', VISITOR_IDENTITY_KEY: 'b'.repeat(64),
   ADMIN_PASSWORD: 'fixture-only-long-password', GEMINI_DURABLE_LIMITS:'1',
+  CLOUDFLARE_AI_FREE_ONLY:'1',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_WORKERS_AI_TOKEN:'fixture_only_never_real_token',
 });
 const nativeFetch = globalThis.fetch;
 const rpcRequests = [];
@@ -59,6 +60,13 @@ globalThis.fetch = async (input, options) => {
     }
   }
   // All provider traffic is intercepted. No real API calls can leave this fixture.
+  if(url.hostname==='api.cloudflare.com'){
+    modelCalls++;
+    assert.equal(url.pathname,'/client/v4/accounts/'+'a'.repeat(32)+'/ai/run/@cf/black-forest-labs/flux-1-schnell');
+    assert.equal(new Headers(options.headers).get('authorization'),'Bearer fixture_only_never_real_token');
+    assert.equal(JSON.parse(options.body).steps,4);
+    return Response.json({success:true,result:{image:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0c8AAAAASUVORK5CYII='}});
+  }
   if (url.hostname==='generativelanguage.googleapis.com') {
     modelCalls++;
     let parts=[{text:'بۇ سىناق جاۋابى ھەقىقىي مودېلغا ئۇلانمىدى.'}];
