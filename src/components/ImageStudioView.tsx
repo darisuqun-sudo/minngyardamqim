@@ -190,7 +190,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         const newItem: GeneratedImageItem = {
           id: `img-${Date.now()}`,
           prompt: data.prompt || textToGen,
-          revisedPrompt: data.revisedPrompt,
+          revisedPrompt: typeof data.revisedPrompt==='string'&&data.revisedPrompt.length<=1800 ? data.revisedPrompt : undefined,
           style: data.style || styleToUse,
           aspectRatio: ratioToUse,
           imageUrl: framedImage,
@@ -403,7 +403,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                 {isGenerating ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>{lang === 'ug' ? 'سۈنئىي ئىدراك رەسىم سىزىۋاتىدۇ...' : 'Neural Canvas Rendering...'}</span>
+                    <span>{lang === 'ug' ? 'تەلەپ تەييارلىنىۋاتىدۇ ۋە رەسىم سىزىلىۋاتىدۇ...' : 'Preparing prompt and rendering...'}</span>
                   </>
                 ) : (
                   <>
@@ -412,11 +412,12 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   </>
                 )}
               </button>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'FLUX · Cloudflare ھەقسىز پىلانى. رەسىم تەلىپىڭىز Cloudflare غا يوللىنىدۇ؛ نىسبەت تور كۆرگۈچتە كېسىپ تەڭشىلىدۇ.':'FLUX · Cloudflare Free plan. Your prompt is sent to Cloudflare; the chosen aspect ratio is applied by cropping in the browser.'}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'FLUX · Cloudflare ھەقسىز پىلانى. ئۇيغۇرچە تەلەپ Cloudflare دا ئىنگلىزچىغا تەرجىمە قىلىنىپ رەسىم سىزىلىدۇ؛ نىسبەت تور كۆرگۈچتە كېسىپ تەڭشىلىدۇ.':'FLUX · Cloudflare Free plan. Arabic-script prompts are translated to English by Cloudflare before generation; the chosen ratio is applied by browser cropping.'}</p>
               {generationError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
                 {generationError==='image_not_configured' ? (lang==='ug'?'ھەقسىز رەسىم مۇلازىمىتى تېخى ئۇلانمىدى.':'Free image service has not been configured yet.')
                   : generationError==='image_quota' ? (lang==='ug'?'ھەقسىز چەككە يەتتى ياكى مۇلازىمەت ئالدىراش. كېيىن قايتا سىناڭ.':'Free quota reached or provider busy. Try again later.')
                   : generationError==='image_provider_access' ? (lang==='ug'?'Cloudflare رۇخسىتىنى تەكشۈرۈش كېرەك.':'Cloudflare access needs checking.')
+                  : generationError==='image_translation_failed' ? (lang==='ug'?'تەلەپنى ئىنگلىزچىغا تەرجىمە قىلىش مۇۋەپپەقىيەتلىك بولمىدى. رەسىم سىزىلمىدى. قايتا سىناڭ ياكى ئىنگلىزچە تەلەپ كىرگۈزۈڭ.':'Could not translate the prompt. No image was generated. Try again or enter an English description.')
                   : generationError==='image_invalid_request' ? (lang==='ug'?'تەلەپنى 1800 ھەرپ ئىچىدە قايتا يېزىڭ.':'Enter a prompt of at most 1800 characters.')
                   : generationError==='image_timeout' ? (lang==='ug'?'رەسىم تەييارلاش ۋاقتى ئېشىپ كەتتى.':'Image request timed out.')
                   : lang==='ug'?'رەسىم ھاسىل بولمىدى. سەل تۇرۇپ قايتا سىناڭ.':'No image was generated. Try again shortly.'}
@@ -526,6 +527,15 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       <p className="text-xs text-white line-clamp-2">{currentImage.prompt}</p>
                     </div>
                   </div>
+                  {currentImage.revisedPrompt && (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{lang==='ug'?'FLUX قا يوللانغان ئىنگلىزچە تەلەپ':'English prompt sent to FLUX'}</span>
+                        <button type="button" onClick={()=>handleCopyPrompt(currentImage.revisedPrompt!)} title={lang==='ug'?'ئىنگلىزچە تەلەپنى كۆچۈرۈش':'Copy English prompt'} className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800"><Copy className="w-4 h-4"/></button>
+                      </div>
+                      <p dir="ltr" className="text-left text-xs text-slate-600 dark:text-slate-400 break-words whitespace-pre-wrap">{currentImage.revisedPrompt}</p>
+                    </div>
+                  )}
 
                 </>
               ) : (
