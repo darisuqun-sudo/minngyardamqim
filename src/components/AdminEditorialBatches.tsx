@@ -7,6 +7,7 @@ export function AdminEditorialBatches({state,loadError,busy,onRefresh,onAction}:
   const [pending,setPending]=useState<EditorialBatch>();
   const [active,setActive]=useState('');
   const [selected,setSelected]=useState<string[]>([]);
+  const [archive,setArchive]=useState(false);
   const [filter,setFilter]=useState<'all'|BatchItem['kind']>('all');
   const [confirmation,setConfirmation]=useState<{batchId:string;ids:string[];revision:number}>();
   const [editing,setEditing]=useState<BatchItem>();
@@ -14,7 +15,7 @@ export function AdminEditorialBatches({state,loadError,busy,onRefresh,onAction}:
   const [fileBusy,setFileBusy]=useState(false);
   const current=state?.batches.find(x=>x.batch.batchId===active)??state?.batches[0];
   const currentId=current?.batch.batchId??'';
-  const visible=current?.batch.items.filter(i=>filter==='all'||i.kind===filter)??[];
+  const visible=current?.batch.items.filter(i=>(archive?!current.approvedIds.includes(i.id):current.approvedIds.includes(i.id))&&(filter==='all'||i.kind===filter))??[];
   const unapproved=current?.batch.items.filter(i=>!current.approvedIds.includes(i.id))??[];
   const capacity=state?batchStorageBytes(state.batches):0;
   const atCapacity=Boolean(state&&(state.batches.length>=BATCH_LIMIT||capacity>=BATCH_STORE_BYTES));
@@ -45,7 +46,7 @@ export function AdminEditorialBatches({state,loadError,busy,onRefresh,onAction}:
   }
   const editText=(field: keyof Pick<BatchItem,'title'|'originalTitle'|'author'|'sourceDate'|'href'|'summary'|'why'|'access'|'exercise'|'edition'|'isbn'>,heading:string,long=false)=>editing&&<label>{heading}{long?<textarea rows={3} value={editing[field]} onChange={e=>setEditing({...editing,[field]:e.target.value})}/>:<input dir={['href','sourceDate','isbn'].includes(field)?'ltr':'auto'} value={editing[field]} onChange={e=>setEditing({...editing,[field]:e.target.value})}/>}</label>;
   return <section className="admin-card admin-batches" aria-labelledby="batch-heading"><h2 id="batch-heading">مەزمۇن توپلىمىنى تەكشۈرۈش</h2>
-    <p>ھەر توپلامدا 10 خەۋەر، 10 كىتاب ۋە 10 سىنغىچە. ئىمپورت تەستىق ئەمەس. تەستىقلانغان نۇسخىنى ئايرىم چىقىرىۋالالايسىز؛ بۇ بەتتىن ئاممىۋى تورغا بىۋاسىتە ئېلان قىلىنمايدۇ.</p>
+    <p>تېلېگراممىدا تەستىقلانغان مەزمۇنلار بۇ يەردە كۆرۈنىدۇ. بۇرۇنقى تەستىقلانمىغانلىرى ئايرىم ئارخىپتا ساقلىنىدۇ. ئاممىۋى ئېلان يەنىلا ئايرىم تەستىق تەلەپ قىلىدۇ.</p>
     <div className="admin-actions"><button type="button" className="admin-secondary" disabled={busy||fileBusy} onClick={()=>{setPending(undefined);setConfirmation(undefined);setEditing(undefined);onRefresh();}}>توپلامنى يېڭىلاش</button></div>
     {loadError?<p role="alert">شەخسىي توپلامنى ئوقۇغىلى بولمىدى. يېڭىلاپ قايتا سىناڭ.</p>:!state?<p role="status">يۈكلىنىۋاتىدۇ…</p>:null}
     {state&&<p>شەخسىي توپلام سىغىمى: <bdi>{state.batches.length} / {BATCH_LIMIT}</bdi> · <bdi>{Math.ceil(capacity/1024)} / {BATCH_STORE_BYTES/1024} KiB</bdi>. بۇرۇنقى توپلاملار ئۆزلۈكىدىن ئۆچۈرۈلمەيدۇ.</p>}
@@ -57,17 +58,19 @@ export function AdminEditorialBatches({state,loadError,busy,onRefresh,onAction}:
       <ul className="admin-history">{pending.items.map(item=><li key={item.id}><details><summary>{labels[item.kind]} · {item.title}</summary>{preview(item)}</details></li>)}</ul>
       {!pendingFits&&<p role="alert">بۇ توپلامنى ساقلاشقا يېتەرلىك بوش سىغىم يوق ياكى ساقلانغان توپلاملار تېخى يۈكلەنمىدى.</p>}
       <p>ساقلىغاندا يېڭى، تېخى تەستىقلانمىغان شەخسىي لايىھە قۇرۇلىدۇ. بۇرۇنقى توپلاملار ئۆزگەرمەيدۇ.</p>
-      <div className="admin-actions"><button className="admin-primary" type="button" disabled={disabled||!pendingFits} onClick={()=>{if(!state)return;void run({action:'import',batch:pending},state.revision,'توپلام شەخسىي لايىھە سۈپىتىدە ساقلاندى.').then(result=>{if(result){setActive(pending.batchId);setPending(undefined);}});}}>توپلامنى لايىھە قىلىپ ساقلاش</button>
+      <div className="admin-actions"><button className="admin-primary" type="button" disabled={disabled||!pendingFits} onClick={()=>{if(!state)return;void run({action:'import',batch:pending},state.revision,'توپلام شەخسىي لايىھە سۈپىتىدە ساقلاندى.').then(result=>{if(result){setActive(pending.batchId);setArchive(true);setPending(undefined);}});}}>توپلامنى لايىھە قىلىپ ساقلاش</button>
       <button className="admin-secondary" type="button" disabled={busy} onClick={()=>setPending(undefined)}>ۋاز كېچىش</button></div></section>}
     {!!state?.batches.length&&<>
-      <label>ساقلانغان توپلاملار<select dir="ltr" value={currentId} disabled={busy||!!editing} onChange={e=>{setActive(e.target.value);setFilter('all');}}>{state.batches.map(x=><option key={x.batch.batchId} value={x.batch.batchId}>{x.batch.batchId} ({x.approvedIds.length}/{x.batch.items.length})</option>)}</select></label>
+      <label>ساقلانغان توپلاملار<select dir="ltr" value={currentId} disabled={busy||!!editing} onChange={e=>{setActive(e.target.value);setFilter('all');setArchive(false);}}>{state.batches.map(x=><option key={x.batch.batchId} value={x.batch.batchId}>{x.batch.batchId} ({x.approvedIds.length}/{x.batch.items.length})</option>)}</select></label>
       {current&&<>
         <p>{current.approvedIds.length} تەستىقلانغان · {unapproved.length} تەستىق كۈتۈۋاتىدۇ</p>
+        <div className="admin-actions"><button type="button" className="admin-secondary" aria-pressed={!archive} onClick={()=>{setArchive(false);setSelected([]);setConfirmation(undefined);setEditing(undefined);}}>تەستىقلانغان مەزمۇنلار</button><button type="button" className="admin-secondary" aria-pressed={archive} onClick={()=>{setArchive(true);setSelected([]);setConfirmation(undefined);setEditing(undefined);}}>كونا تەستىقلانمىغان ئارخىپ ({unapproved.length})</button></div>
+        {!visible.length&&<p>{archive?'بۇ ئارخىپتا مەزمۇن يوق.':'ھازىر بۇ توپلامدا تەستىقلانغان مەزمۇن يوق.'}</p>}
         <label>مەزمۇن تۈرى<select value={filter} disabled={busy||!!editing} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">ھەممىسى</option>{batchKinds.map(k=><option value={k} key={k}>{labels[k]}</option>)}</select></label>
-        <div className="admin-actions"><button type="button" className="admin-secondary" disabled={disabled||!!editing||!unapproved.length} onClick={()=>setSelected([...new Set([...selected,...visible.filter(i=>!current.approvedIds.includes(i.id)).map(i=>i.id)])])}>كۆرۈنگەنلىرىنى تاللاش</button>
-          <button type="button" className="admin-secondary" disabled={disabled||!!editing||!selected.length} onClick={()=>{setSelected([]);setConfirmation(undefined);}}>تاللاشنى بىكار قىلىش</button>
-          <button type="button" className="admin-primary" disabled={disabled||!!editing||!selected.length} onClick={()=>setConfirmation({batchId:currentId,ids:selected,revision:state.revision})}>تاللانغان {selected.length} تۈرنى تەستىقلاش</button>
-          <button type="button" className="admin-secondary" disabled={disabled||!!editing||!unapproved.length} onClick={()=>setConfirmation({batchId:currentId,ids:unapproved.map(i=>i.id),revision:state.revision})}>پۈتۈن توپلامنى تەستىقلاش</button>
+        <div className="admin-actions"><button type="button" className="admin-secondary" disabled={disabled||!!editing||!archive||!unapproved.length} onClick={()=>setSelected([...new Set([...selected,...visible.filter(i=>!current.approvedIds.includes(i.id)).map(i=>i.id)])])}>كۆرۈنگەنلىرىنى تاللاش</button>
+          <button type="button" className="admin-secondary" disabled={disabled||!!editing||!archive||!selected.length} onClick={()=>{setSelected([]);setConfirmation(undefined);}}>تاللاشنى بىكار قىلىش</button>
+          <button type="button" className="admin-primary" disabled={disabled||!!editing||!archive||!selected.length} onClick={()=>setConfirmation({batchId:currentId,ids:selected,revision:state.revision})}>تاللانغان {selected.length} تۈرنى تەستىقلاش</button>
+          <button type="button" className="admin-secondary" disabled={disabled||!!editing||!archive||!unapproved.length} onClick={()=>setConfirmation({batchId:currentId,ids:unapproved.map(i=>i.id),revision:state.revision})}>پۈتۈن توپلامنى تەستىقلاش</button>
           <button type="button" className="admin-secondary" disabled={!current.approvedIds.length} onClick={download}>تەستىقلانغانلىرىنى JSON چىقىرىش</button></div>
         {confirmation&&<section aria-label="توپلام تەستىقىنى جەزملەش" className="admin-preview"><p>تۆۋەندىكى {confirmation.ids.length} ساقلانغان تۈرنى تەستىقلامسىز؟ بۇ ئېلان قىلىش ئەمەس.</p>
           <ul>{current.batch.items.filter(i=>confirmation.ids.includes(i.id)).map(i=><li key={i.id}>{i.title}</li>)}</ul>

@@ -366,7 +366,7 @@ export function SupabaseAdminView() {
           </button>
         </div>
         {recent && <p>ئەڭ يېڭى تور خەۋىرى: <strong>{recent.title}</strong></p>}
-        <button type="button" className="admin-secondary" onClick={()=>{setPanel('batches');void loadBatches();}}>مەزمۇن توپلىمى ({batches?.batches.reduce((n,x)=>n+x.batch.items.length-x.approvedIds.length,0)??'—'} تەستىق كۈتۈۋاتىدۇ)</button>
+        <button type="button" className="admin-secondary" onClick={()=>{setPanel('batches');void loadBatches();}}>مەزمۇن توپلىمى ({batches?.batches.reduce((n,x)=>n+x.approvedIds.length,0)??'—'} تەستىقلانغان)</button>
         <p>ئېلان قىلىش ھەر دائىم تەستىقتىن كېيىن ئايرىم جەزملەشنى تەلەپ قىلىدۇ.</p>
       </section>}
       {panel === 'batches' && <AdminEditorialBatches state={batches} loadError={batchesError} busy={busy} onRefresh={()=>void loadBatches()} onAction={batchAction}/>}

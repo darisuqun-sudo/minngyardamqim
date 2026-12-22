@@ -73,5 +73,37 @@ try{
  assert.match(html,/مەزمۇن توپلىمىنى تەكشۈرۈش/);assert.match(html,/پۈتۈن توپلامنى تەستىقلاش/);assert.match(html,/29 تەستىقلانغان/);assert.match(html,/تەستىقلانغانلىرىنى JSON/);
  const full={...state,batches:Array.from({length:16},(_,i)=>({...state.batches[0],batch:{...state.batches[0].batch,batchId:`batch-20260102-capacity-${i}`}}))};
  const fullHtml=renderToStaticMarkup(createElement(AdminEditorialBatches,{state:full,loadError:false,busy:false,onRefresh:()=>{},onAction:()=>{throw Error('SSR action');}}));assert.match(fullHtml,/توپلام سىغىمى توشتى/);
+ // Machine-only Telegram import: no read/edit/publish capability, no reapproval.
+ const machine='/api/admin/telegram-approved-batch', key='ab'.repeat(32);
+ const approvedBatch=batch([item('news',40),item('book',41)],'batch-20260102-telegram-selected');
+ const auth={authorization:'Bearer '+key};
+ delete process.env.TELEGRAM_EDITORIAL_IMPORT_KEY;
+ assert.equal((await req(machine,'POST',approvedBatch)).status,404);
+ process.env.TELEGRAM_EDITORIAL_IMPORT_KEY=key;
+ assert.equal((await req(machine,'POST',approvedBatch)).status,401);
+ assert.equal((await req(machine,'POST',approvedBatch,undefined,{authorization:'Bearer '+'bb'.repeat(32)})).status,401);
+ assert.equal((await req(machine,'POST',approvedBatch,cookie,auth)).status,403);
+ assert.equal((await req(machine,'POST',approvedBatch,undefined,{...auth,origin:origin})).status,403);
+ process.env.VERCEL_ENV='preview';assert.equal((await req(machine,'POST',approvedBatch,undefined,auth)).status,404);process.env.VERCEL_ENV='fixture';
+ assert.equal((await req(machine,'POST',{...approvedBatch,unapprovedIds:['other']},undefined,auth)).status,400);
+ assert.equal((await req(endpoint,'GET',undefined,undefined,auth)).status,401);
+ assert.equal((await req(endpoint,'POST',{action:'import',revision:stored.rowRevision,confirm:true,batch:approvedBatch},undefined,auth)).status,401);
+ assert.equal((await req('/api/admin/overview','GET',undefined,undefined,auth)).status,401);
+ failCas=true;assert.equal((await req(machine,'POST',approvedBatch,undefined,auth)).status,409);failCas=false;
+ const importResult=await req(machine,'POST',approvedBatch,undefined,auth);assert.equal(importResult.status,200);
+ assert.equal(importResult.headers.get('cache-control'),'no-store');
+ assert.deepEqual(await importResult.json(),{batchId:approvedBatch.batchId,accepted:2,publication:false});
+ const revisionAfterMachine=stored.rowRevision;
+ const storedMachine=(await get()).batches.find(x=>x.batch.batchId===approvedBatch.batchId);
+ assert.deepEqual(storedMachine,{batch:approvedBatch,approvedIds:approvedBatch.items.map(x=>x.id)});
+ assert.equal((await req(machine,'POST',approvedBatch,undefined,auth)).status,200);
+ assert.equal(stored.rowRevision,revisionAfterMachine);
+ assert.equal((await req(machine,'POST',{...approvedBatch,items:[approvedBatch.items[0]]},undefined,auth)).status,409);
+ assert.equal((await req(machine,'POST',{...approvedBatch,batchId:'batch-20260102-telegram-duplicate'},undefined,auth)).status,409);
+ assert.deepEqual(await (await req('/public-news')).json(),before);
+ const machineHtml=renderToStaticMarkup(createElement(AdminEditorialBatches,{state:await get(),loadError:false,busy:false,onRefresh:()=>{},onAction:()=>{throw Error('SSR action');}}));
+ assert.match(machineHtml,/كونا تەستىقلانمىغان ئارخىپ/);assert.match(machineHtml,/سىناق مەزمۇنى 40/);
+ delete process.env.TELEGRAM_EDITORIAL_IMPORT_KEY;
+ console.log('PASS Telegram machine import: isolated key, production-only, approved-only, CAS, idempotent, no public writes');
  console.log('PASS private authenticated batch routes, strict 30-item validation, normalized duplicate protection, transactional CAS, confirmation, edit invalidation, prior drafts intact and no publication');
 }finally{server.close();}

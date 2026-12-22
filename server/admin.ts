@@ -278,6 +278,48 @@ export function createSiteAdmin(options: {
     res.json({ authenticated: true });
   }));
 
+  // A separate, write-only capability for the private Telegram editorial worker.
+  // It cannot authenticate as an administrator, read records, modify existing
+  // drafts, or publish. Disabling the key disables this endpoint immediately.
+  router.post('/telegram-approved-batch', (req,res,next) => {
+    res.set('Cache-Control','no-store');
+    const key=process.env.TELEGRAM_EDITORIAL_IMPORT_KEY??'';
+    if(process.env.VERCEL_ENV!=='production' && process.env.VERCEL_ENV!=='fixture')
+      return res.status(404).json({error:'Unavailable'});
+    if(!/^[a-f0-9]{64}$/.test(key))return res.status(404).json({error:'Unavailable'});
+    const authorization=req.get('authorization')??'';
+    const supplied=authorization.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+    if(!supplied||!timingSafeEqual(passwordDigest(key),passwordDigest(supplied)))
+      return res.status(401).json({error:'Import authorization required'});
+    if(req.get('origin')||req.get('cookie')||!req.is('application/json'))
+      return res.status(403).json({error:'Machine-only import'});
+    next();
+  },json({limit:'192kb'}),storageRoute(async(req,res)=>{
+    if(!storage?.configured)return res.status(503).json({error:'Private storage unavailable'});
+    let batch;
+    try{batch=readEditorialBatch(req.body);}catch{return res.status(400).json({error:'Invalid approved batch'});}
+    const {value,row}=await readStored();
+    const current=readSavedBatches(value.editorialBatches);
+    const matching=current.find(x=>x.batch.batchId===batch.batchId);
+    const ids=batch.items.map(i=>i.id);
+    // Same exact payload is retry-safe, even after publication. An edit or
+    // changed selection is a conflict, not permission to replace a draft.
+    if(matching){
+      if(JSON.stringify(matching.batch)!==JSON.stringify(batch)||JSON.stringify(matching.approvedIds)!==JSON.stringify(ids))
+        return res.status(409).json({error:'Conflicting batch; manual review required'});
+      return res.json({batchId:batch.batchId,accepted:ids.length,publication:false});
+    }
+    if(current.length>=BATCH_LIMIT)return res.status(409).json({error:'Private batch capacity reached'});
+    try{assertNoBatchDuplicates(batch.items,[...batchReservations(value),...current.flatMap(x=>x.batch.items.flatMap(batchIdentity))]);}
+    catch{return res.status(409).json({error:'Duplicate resource; manual review required'});}
+    let batches;
+    try{batches=readSavedBatches([{batch,approvedIds:ids},...current]);}
+    catch{return res.status(409).json({error:'Private batch capacity reached'});}
+    if(!await writeStored(row,{...value,editorialBatches:batches}))
+      return res.status(409).json({error:'Concurrent update; retry exact batch'});
+    return res.json({batchId:batch.batchId,accepted:ids.length,publication:false});
+  }));
+
   router.use(storageRoute(async (req, res, next) => {
     if (!await authenticated(req)) return res.status(401).json({ error: 'Administrator session required' });
     next();
