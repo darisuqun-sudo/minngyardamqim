@@ -70,7 +70,7 @@ globalThis.fetch=async(input,options)=>{
  assert.equal(p,'/auth/v1/user');
  if(extraTokens.has(token)){
    const user=extraTokens.get(token);
-   if(method==='PUT'){passwords.set(user.email,body.password);return Response.json(user)}
+   if(method==='PUT'){if(passwords.get(user.email)===body.password)return Response.json({error_code:'same_password'},{status:422});if(body.password==='weak-fixture-password')return Response.json({error_code:'weak_password'},{status:422});passwords.set(user.email,body.password);return Response.json(user)}
    return Response.json(user);
  }
  const idx=tokens.indexOf(token);
@@ -107,6 +107,11 @@ try{
  const newVault=await (await original(url,{headers:{cookie}})).json();assert.equal(newVault.account.email,addr);assert.notEqual(newVault.vault.key,A.vault.key);
  assert.equal((await post('recover',{email:addr})).status,202);
  assert.equal((await post('reset',{email:addr,code:'00000000',password:'new-fixture-password'})).status,400);
+ const reusedPassword=await post('reset',{email:addr,code:'65432109',password:pw});assert.equal(reusedPassword.status,400);assert.equal((await reusedPassword.json()).code,'same_password');assert.equal(reusedPassword.headers.get('set-cookie'),null);
+ assert.equal((await post('reset',{email:addr,code:'65432109',password:'new-fixture-password'})).status,400);
+ assert.equal((await post('recover',{email:addr})).status,202);
+ const weak=await post('reset',{email:addr,code:'65432109',password:'weak-fixture-password'});assert.equal(weak.status,400);assert.equal((await weak.json()).code,'reset_weak_password');assert.equal(weak.headers.get('set-cookie'),null);
+ assert.equal((await post('recover',{email:addr})).status,202);
  const reset=await post('reset',{email:addr,code:'65432109',password:'new-fixture-password'});assert.equal(reset.status,200);assert.equal(reset.headers.get('set-cookie'),null);
  assert.equal((await post('login',{email:addr,password:pw})).status,401);
  const afterReset=await post('login',{email:addr,password:'new-fixture-password'});assert.equal(afterReset.status,200);

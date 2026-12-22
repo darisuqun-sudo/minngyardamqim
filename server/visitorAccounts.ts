@@ -238,7 +238,13 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     if('code' in proof)return res.status(proof.code==='rate_limited'?429:400).json({code:proof.code});
     try{
       const updated=await provider('user',req,{password:input.password},proof.token,'PUT');
-      if(!updated.response.ok)return res.status(updated.code==='weak_password'?400:503).json({code:updated.code==='weak_password'?'weak_password':'unavailable'});
+      if(!updated.response.ok){
+        // The recovery OTP was consumed by verification even if the password
+        // update fails. Require a fresh recovery code, not a reused code.
+        if(updated.code==='same_password')return res.status(400).json({code:'same_password'});
+        if(updated.code==='weak_password')return res.status(400).json({code:'reset_weak_password'});
+        return res.status(503).json({code:'reset_retry'});
+      }
       // Verified recovery can also finish enrollment if a prior confirmation
       // marker update failed. It cannot enroll a legacy synthetic account.
       await markVerifiedVisitor(req,proof.user,proof.token);

@@ -16,7 +16,8 @@ verified UUID, password and encrypted local vault. The old-account sign-in
 link is compatibility only; no new username registration. New email accounts
 have separate immutable UUIDs. Password recovery requires provider-confirmed
 OTP before updating a password; old legacy synthetic accounts are not accepted
-for email recovery. A verified recovery can finish enrollment if the initial
+for email recovery. A rejected password update consumes its OTP: request a
+fresh recovery code and choose a different, strong password. A verified recovery can finish enrollment if the initial
 marker update failed. No unverified email is treated as verified.
 
 Production gates (in order):

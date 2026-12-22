@@ -18,6 +18,9 @@ const accountErrors = {
   email_unconfirmed:'Confirm your email before signing in.',
   email_unavailable:'Email delivery is unavailable. Try again later.',
   weak_password:'Choose a stronger password.',
+  same_password:'Choose a different password and request a new recovery code.',
+  reset_weak_password:'Choose a stronger password and request a new recovery code.',
+  reset_retry:'The password update could not be completed. Request a new recovery code.',
   rate_limited:'Too many attempts. Try again later.',
   unavailable:'The account service is temporarily unavailable.',
   logout_unconfirmed:'Sign-out could not be confirmed. Reconnect and try again.',
@@ -75,6 +78,7 @@ export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sid
       if(!response.ok){
         const key=data?.code;
         if(key==='email_unconfirmed'&&action==='login'&&!legacyLogin){changeMode('confirm');setError('email_unconfirmed');return}
+        if(action==='reset'&&(key==='same_password'||key==='reset_weak_password'||key==='reset_retry')){changeMode('recover');setError(key);return}
         setError(typeof key==='string'&&Object.prototype.hasOwnProperty.call(accountErrors,key)?key as keyof typeof accountErrors:'unavailable');return
       }
       if(action==='register'||action==='resend'){
