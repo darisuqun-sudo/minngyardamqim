@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure, validTime } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   Calendar as CalendarIcon,
@@ -38,6 +39,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
+  const [timeError, setTimeError] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     return new Date().toISOString().slice(0, 10);
   });
@@ -58,6 +61,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (!validTime(startTime)||!validTime(endTime)||startTime>=endTime) {setTimeError(true);return;}
+    setTimeError(false);
 
     onAddEvent({
       title,
@@ -76,6 +81,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleAiOptimize = async () => {
+    setToolError(false);
     setIsOptimizing(true);
     try {
       const res = await fetch('/api/optimize-schedule', {
@@ -87,12 +93,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           language: lang,
         }),
       });
-      const data = await res.json();
-      if (data.schedule && Array.isArray(data.schedule) && data.schedule.length > 0) {
-        onBulkSetEvents([...events, ...data.schedule]);
-      }
+      const data = await readToolResult(res, 'optimize-schedule');
+      if (!data.schedule.every((e: CalendarEvent)=>e.date===selectedDate)) throw Error('Invalid schedule date');
+      onBulkSetEvents([...events,...data.schedule.map((e:CalendarEvent,i:number)=>({...e,id:'ai-event-'+Date.now()+'-'+i,completed:false}))]);
     } catch (e) {
-      console.error('Failed to optimize schedule:', e);
+      setToolError(true);
     } finally {
       setIsOptimizing(false);
     }
@@ -125,6 +130,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   return (
     <div id="calendar-view-container" className="space-y-6 pb-12">
+      {toolError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]}</p>}
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="space-y-1">
@@ -472,6 +478,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 >
                   Cancel
                 </button>
+                {timeError && <p role="alert" className="text-red-700 text-xs">{lang==='ug'?'ئاخىرلىشىش ۋاقتى باشلىنىش ۋاقتىدىن كېيىن بولۇشى كېرەك.':'End time must be after start time.'}</p>}
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-all"

@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   Layout,
@@ -135,6 +136,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
+  const [toolError, setToolError] = useState(false);
   const [activeTab, setActiveTab] = useState<'pillars' | 'roadmap' | 'templates' | 'ai-plan'>('pillars');
   const [selectedPillarId, setSelectedPillarId] = useState<string>(LOCALIZED_PILLARS[0].id);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(ARCHITECTURE_TEMPLATES[0].id);
@@ -166,6 +168,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
     e.preventDefault();
     if (!projectIdea.trim() || isGeneratingPlan) return;
 
+    setToolError(false);
     setIsGeneratingPlan(true);
     setGeneratedPlan(null);
 
@@ -188,24 +191,9 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
           language: langName,
         }),
       });
-      const data = await res.json();
-      if (data.planMarkdown) {
-        setGeneratedPlan(data.planMarkdown);
-      } else if (data.plan) {
-        setGeneratedPlan(data.plan);
-      } else if (data.error) {
-        setGeneratedPlan(`Error: ${data.error}`);
-      }
-    } catch (err: any) {
-      setGeneratedPlan(
-        lang === 'ug'
-          ? 'پىلان ھاسىل قىلىشتا خاتالىق كۆرۈلدى. قايتا سىناڭ.'
-          : lang === 'tr'
-          ? 'Plan oluşturulurken hata oluştu. Lütfen tekrar deneyin.'
-          : lang === 'ar'
-          ? 'حدث خطأ أثناء توليد المخطط. يرجى المحاولة مرة أخرى.'
-          : 'Failed to generate blueprint. Please try again.'
-      );
+      const data = await readToolResult(res, 'generate-plan');
+      setGeneratedPlan(data.planMarkdown || data.plan);
+    } catch { setToolError(true);
     } finally {
       setIsGeneratingPlan(false);
     }
@@ -227,6 +215,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
 
   return (
     <div id="blueprint-view-container" className="space-y-8 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Header Card */}
       <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

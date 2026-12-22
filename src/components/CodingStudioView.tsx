@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import { runIsolatedJavaScript } from '../utils/isolatedRunner';
 import React, { useState } from 'react';
 import {
@@ -47,6 +48,7 @@ export const CodingStudioView: React.FC<CodingStudioViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<StudioTab>('generate');
 
   // Generator State
@@ -161,6 +163,8 @@ result;`);
   // Handler: Generate Code
   const handleGenerateCode = async () => {
     if (!genPrompt.trim()) return;
+    setToolError(false);
+    setGenResult(null);
     setIsGenerating(true);
     try {
       const res = await fetch('/api/code/generate', {
@@ -176,10 +180,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/generate');
       setGenResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -188,6 +192,8 @@ result;`);
   // Handler: Debug Code
   const handleDebugCode = async () => {
     if (!debugCode.trim()) return;
+    setToolError(false);
+    setDebugResult(null);
     setIsDebugging(true);
     try {
       const res = await fetch('/api/code/debug', {
@@ -200,10 +206,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/debug');
       setDebugResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsDebugging(false);
     }
@@ -212,6 +218,8 @@ result;`);
   // Handler: Explain Code
   const handleExplainCode = async () => {
     if (!explainCode.trim()) return;
+    setToolError(false);
+    setExplainResult(null);
     setIsExplaining(true);
     try {
       const res = await fetch('/api/code/explain', {
@@ -223,10 +231,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/explain');
       setExplainResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsExplaining(false);
     }
@@ -235,6 +243,8 @@ result;`);
   // Handler: Convert Code
   const handleConvertCode = async () => {
     if (!convertCode.trim()) return;
+    setToolError(false);
+    setConvertResult(null);
     setIsConverting(true);
     try {
       const res = await fetch('/api/code/convert', {
@@ -247,10 +257,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/convert');
       setConvertResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsConverting(false);
     }
@@ -259,6 +269,8 @@ result;`);
   // Handler: Database Builder
   const handleBuildDatabase = async () => {
     if (!dbPrompt.trim()) return;
+    setToolError(false);
+    setDbResult(null);
     setIsBuildingDb(true);
     try {
       const res = await fetch('/api/code/sql-builder', {
@@ -270,10 +282,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/sql-builder');
       setDbResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsBuildingDb(false);
     }
@@ -317,6 +329,7 @@ result;`);
   // Handler: Regex Studio
   const handleBuildRegex = async () => {
     if (!regexPrompt.trim()) return;
+    setToolError(false); setRegexResult(null);
     setIsBuildingRegex(true);
     try {
       const res = await fetch('/api/code/regex', {
@@ -328,10 +341,10 @@ result;`);
           targetLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'code/regex');
       setRegexResult(data);
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsBuildingRegex(false);
     }
@@ -373,6 +386,7 @@ result;`);
 
   return (
     <div id="coding-studio-view" className="space-y-6 pb-12">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl">
         <div className="space-y-1">

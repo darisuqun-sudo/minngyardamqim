@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect } from 'react';
 import {
   Timer,
@@ -35,6 +36,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
   // Pomodoro State
+  const [toolError, setToolError] = useState(false);
   const [timerMode, setTimerMode] = useState<'focus' | 'shortBreak' | 'longBreak'>('focus');
   const [timeLeft, setTimeLeft] = useState(25 * 60);
   const [isRunning, setIsRunning] = useState(false);
@@ -113,6 +115,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
   // AI Tool Execution
   const handleExecuteTool = async () => {
     if (!toolInput.trim() || isToolLoading) return;
+    setToolError(false);
     setIsToolLoading(true);
     setToolOutput(null);
     setSavedToNotes(false);
@@ -126,22 +129,9 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
           targetLang: selectedTool.actionType === 'translate' ? targetLang : undefined,
         }),
       });
-      const data = await res.json();
-      if (data.result) {
-        setToolOutput(data.result);
-      } else if (data.error) {
-        setToolOutput(`Error: ${data.error}`);
-      }
-    } catch (e: any) {
-      setToolOutput(
-        lang === 'ug'
-          ? 'مەشغۇلاتتا خاتالىق كۆرۈلدى.'
-          : lang === 'tr'
-          ? 'İşlem sırasında hata oluştu.'
-          : lang === 'ar'
-          ? 'حدث خطأ أثناء تنفيذ العملية.'
-          : 'Operation failed.'
-      );
+      const data = await readToolResult(res, 'ai-tool');
+      setToolOutput(data.result);
+    } catch { setToolError(true);
     } finally {
       setIsToolLoading(false);
     }
@@ -171,6 +161,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
 
   return (
     <div id="focus-tools-container" className="space-y-8 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Header */}
       <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">

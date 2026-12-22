@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect } from 'react';
 import {
   Globe,
@@ -29,6 +30,7 @@ interface LanguageTutorViewProps {
 export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
   const [targetLang, setTargetLang] = useState<'en' | 'tr' | 'ar'>('en');
   const [level, setLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [topic, setTopic] = useState<string>('Daily Tech & Work Conversation');
@@ -58,6 +60,8 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
 
   // Fetch or generate lesson
   const fetchLesson = async (chosenTopic = topic, chosenLang = targetLang, chosenLevel = level) => {
+    setToolError(false);
+    setLesson(null);
     setIsLoadingLesson(true);
     try {
       const res = await fetch('/api/language-tutor/generate-lesson', {
@@ -70,14 +74,14 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
           userLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'language-tutor/generate-lesson');
       setLesson(data);
       // Reset quiz
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setQuizScore(0);
     } catch (err) {
-      console.error('Error fetching lesson:', err);
+      setToolError(true);
     } finally {
       setIsLoadingLesson(false);
     }
@@ -102,6 +106,8 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
 
   const handleCheckGrammar = async () => {
     if (!userGrammarInput.trim()) return;
+    setToolError(false);
+    setGrammarResult(null);
     setIsCheckingGrammar(true);
     try {
       const res = await fetch('/api/language-tutor/check-grammar', {
@@ -113,10 +119,10 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
           userLang: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'language-tutor/check-grammar');
       setGrammarResult(data);
     } catch (e) {
-      console.error('Grammar check failed:', e);
+      setToolError(true);
     } finally {
       setIsCheckingGrammar(false);
     }
@@ -130,6 +136,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-500/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">

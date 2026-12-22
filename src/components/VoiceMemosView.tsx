@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Mic,
@@ -46,6 +47,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   language,
   isRTL,
 }) => {
+  const [toolError, setToolError] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
@@ -150,12 +152,14 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       mediaRecorderRef.current.stop();
     }
 
+    setToolError(false);
     setIsProcessing(true);
+    const actualDuration = isRecording ? recordingSeconds : 0;
 
     let transcriptToProcess = liveTranscript.trim() || manualNoteInput.trim();
 
     // Fallback: If browser speech recognition failed or was empty, transcribe recorded audio via Gemini
-    if (!transcriptToProcess && audioChunksRef.current.length > 0) {
+    if (!transcriptToProcess && isRecording && audioChunksRef.current.length > 0) {
       try {
         const audioBlob = new Blob(audioChunksRef.current, { type: audioChunksRef.current[0]?.type || 'audio/webm' });
         const reader = new FileReader();
@@ -179,7 +183,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     }
 
     if (!transcriptToProcess) {
-      transcriptToProcess = language === 'ug' ? 'تېز ئاۋازلىق كىرگۈزۈش خاتىرىسى' : 'Quick voice note';
+      setToolError(true); setIsProcessing(false); setRecordingSeconds(0); audioChunksRef.current = []; return;
     }
 
     try {
@@ -192,17 +196,16 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
         }),
       });
 
-      if (!res.ok) throw new Error('Processing failed');
-      const data = await res.json();
+      const data = await readToolResult(res, 'process-voice-memo');
 
       const newMemo: VoiceMemo = {
         id: `memo-${Date.now()}`,
         title: data.title || (language === 'ug' ? 'يېڭى ئاۋازلىق خاتىرە' : 'New Voice Memo'),
-        transcript: data.transcript || transcriptToProcess,
-        durationSec: recordingSeconds || 15,
+        transcript: transcriptToProcess,
+        durationSec: actualDuration,
         createdAt: new Date().toISOString(),
-        summary: data.summary || (language === 'ug' ? 'مەزمۇن خۇلاسىسى ئېلىندى.' : 'Summary generated.'),
-        actionItems: data.actionItems || [],
+        summary: data.summary,
+        actionItems: data.actionItems,
         tags: data.tags || ['VoiceAI', 'Productivity'],
         category: data.category || 'idea',
       };
@@ -212,25 +215,27 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       setLiveTranscript('');
       setManualNoteInput('');
     } catch (err) {
-      console.error('Error processing memo with AI:', err);
+      setToolError(true);
       // Fallback local memo
       const fallbackMemo: VoiceMemo = {
         id: `memo-${Date.now()}`,
         title: transcriptToProcess.slice(0, 30) || (language === 'ug' ? 'ئاۋازلىق خاتىرە' : 'Voice Memo'),
         transcript: transcriptToProcess,
-        durationSec: recordingSeconds || 10,
+        durationSec: actualDuration,
         createdAt: new Date().toISOString(),
-        summary: language === 'ug' ? 'ئاۋازلىق خاتىرە ساقلاندى.' : 'Voice memo saved.',
-        actionItems: [language === 'ug' ? 'خاتىرىنى قايتا رەتلەش' : 'Review transcript'],
+        summary: language === 'ug' ? 'ئەسلى تېكىست ساقلاندى؛ AI خۇلاسىسى ئېلىنمىدى.' : 'Original text saved; AI summary unavailable.',
+        actionItems: [],
         tags: ['Voice', 'QuickNote'],
         category: 'idea',
       };
       onAddVoiceMemo(fallbackMemo);
       setSelectedMemo(fallbackMemo);
+      setManualNoteInput('');
       setLiveTranscript('');
     } finally {
       setIsProcessing(false);
       setRecordingSeconds(0);
+      audioChunksRef.current = [];
     }
   };
 
@@ -317,6 +322,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[language]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-emerald-600/15 via-teal-600/10 to-indigo-600/15 border border-emerald-500/25 rounded-2xl p-6 relative overflow-hidden backdrop-blur-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">

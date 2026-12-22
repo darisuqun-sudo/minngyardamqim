@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   CheckSquare,
@@ -52,6 +53,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
+  const [toolError, setToolError] = useState(false);
   const [activeTab, setActiveTab] = useState<'tasks' | 'notes'>('tasks');
 
   // Task form state
@@ -99,6 +101,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
   });
 
   const handleAiBreakdownTask = async (task: TaskItem) => {
+    setToolError(false);
     setBreakingDownTaskId(task.id);
     try {
       const res = await fetch('/api/ai-tool', {
@@ -109,7 +112,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
           input: task.title,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'ai-tool');
       if (data.result) {
         // Parse lines
         const lines = data.result
@@ -131,7 +134,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
         }
       }
     } catch (err) {
-      console.error('Failed to breakdown task:', err);
+      setToolError(true);
     } finally {
       setBreakingDownTaskId(null);
     }
@@ -183,6 +186,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
 
   const handleAiPolishNote = async (action: 'summarize' | 'expand') => {
     if (!noteContent.trim() || isAiProcessingNote) return;
+    setToolError(false);
     setIsAiProcessingNote(true);
     try {
       const toolType = 'summarize';
@@ -201,14 +205,14 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
           input: prompt,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'ai-tool');
       if (data.result) {
         const headerLabel =
           action === 'summarize' ? t.aiSummarizeNote : t.aiExpandNote;
         setNoteContent((prev) => prev + `\n\n---\n### 🤖 AI ${headerLabel}:\n` + data.result);
       }
     } catch (e) {
-      console.error(e);
+      setToolError(true);
     } finally {
       setIsAiProcessingNote(false);
     }
@@ -222,6 +226,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
 
   return (
     <div id="productivity-workspace-container" className="space-y-6 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Header & Tab Toggle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="space-y-1">

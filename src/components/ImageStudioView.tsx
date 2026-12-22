@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect } from 'react';
 import {
   Palette,
@@ -94,6 +95,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [enhanceError, setEnhanceError] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [selectedStyle, setSelectedStyle] = useState('digital-art');
   const [aspectRatio, setAspectRatio] = useState('1:1');
@@ -133,7 +135,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
 
   const handleEnhancePrompt = async () => {
     if (!prompt.trim() || isEnhancing) return;
-    setIsEnhancing(true);
+    setEnhanceError(false); setIsEnhancing(true);
     try {
       const res = await fetch('/api/image/enhance-prompt', {
         method: 'POST',
@@ -144,7 +146,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
           language: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'image/enhance-prompt');
       if (data.enhancedPromptEn) {
         if (lang === 'ug' && data.enhancedPromptUg) {
           setPrompt(`${prompt} (${data.enhancedPromptUg})`);
@@ -153,7 +155,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         }
       }
     } catch (e) {
-      console.error('Enhance prompt failed:', e);
+      setEnhanceError(true);
     } finally {
       setIsEnhancing(false);
     }
@@ -233,6 +235,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
 
   return (
     <div className={`p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 ${isRTL ? 'rtl' : 'ltr'}`}>
+      {enhanceError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-900 via-purple-900 to-slate-950 p-6 md:p-8 text-white shadow-2xl border border-indigo-700/30">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">

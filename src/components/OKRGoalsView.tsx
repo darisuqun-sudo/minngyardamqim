@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   Target,
@@ -38,6 +39,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   language,
   isRTL,
 }) => {
+  const [toolError, setToolError] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [showAiModal, setShowAiModal] = useState(false);
@@ -49,6 +51,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
 
   const handleGenerateOkr = async () => {
     if (!objectiveInput.trim()) return;
+    setToolError(false);
     setIsGenerating(true);
 
     try {
@@ -63,67 +66,26 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
         }),
       });
 
-      if (!res.ok) throw new Error('Generation failed');
-      const data = await res.json();
+      const data = await readToolResult(res, 'generate-okr-breakdown');
 
+      const id = 'okr-' + Date.now();
       const newGoal: OKRGoal = {
-        id: `okr-${Date.now()}`,
-        title: data.title || objectiveInput.slice(0, 40),
-        objective: data.objective || objectiveInput,
-        quarter: data.quarter || quarterInput,
-        category: data.category || categoryInput,
-        status: 'on-track',
-        dueDate: data.dueDate || '2026-11-30',
-        aiStrategicAdvice: data.aiStrategicAdvice || '',
+        id, title: data.title, objective: objectiveInput.trim(), quarter: quarterInput,
+        category: categoryInput, status: 'on-track', dueDate: data.dueDate,
+        aiStrategicAdvice: typeof data.aiStrategicAdvice === 'string' ? data.aiStrategicAdvice : '',
         createdAt: new Date().toISOString().split('T')[0],
-        keyResults: data.keyResults || [
-          {
-            id: `kr-${Date.now()}-1`,
-            title: language === 'ug' ? 'ئاساسىي قۇرۇلمىنى تاماملاش' : 'Complete core architecture',
-            currentValue: 0,
-            targetValue: 100,
-            unit: '%',
-            progressPercentage: 0,
-            milestones: [
-              { id: `m-${Date.now()}-1`, title: language === 'ug' ? 'دەسلەپكى نۇسخا سىنىقى' : 'Alpha testing', completed: false }
-            ]
-          }
-        ]
+        keyResults: data.keyResults.map((kr: any, i: number) => ({
+          id: id + '-kr-' + i, title: kr.title, currentValue: 0, targetValue: kr.targetValue,
+          unit: kr.unit, progressPercentage: 0,
+          milestones: kr.milestones.map((m: any,j: number)=>({id: id+'-m-'+i+'-'+j,title:m.title,completed:false}))
+        })),
       };
 
       onAddGoal(newGoal);
       setShowAiModal(false);
       setObjectiveInput('');
-    } catch (err) {
-      console.error('OKR Generation error:', err);
-      // Fallback goal
-      const fallbackGoal: OKRGoal = {
-        id: `okr-${Date.now()}`,
-        title: objectiveInput.slice(0, 40),
-        objective: objectiveInput,
-        quarter: quarterInput,
-        category: categoryInput,
-        status: 'on-track',
-        dueDate: '2026-10-31',
-        aiStrategicAdvice: language === 'ug' ? 'كۈندىلىك باسقۇچلارنى ئىزچىل تەكرارلاپ تۇرۇڭ.' : 'Maintain weekly execution rhythm.',
-        createdAt: new Date().toISOString().split('T')[0],
-        keyResults: [
-          {
-            id: `kr-${Date.now()}-1`,
-            title: language === 'ug' ? 'ئاساسىي نىشاننى ئەمەلگە ئاشۇرۇش' : 'Achieve core milestone',
-            currentValue: 20,
-            targetValue: 100,
-            unit: '%',
-            progressPercentage: 20,
-            milestones: [
-              { id: `m-${Date.now()}-1`, title: language === 'ug' ? '1-باسقۇچ سىنىقى' : 'Phase 1 verification', completed: true }
-            ]
-          }
-        ]
-      };
-      onAddGoal(fallbackGoal);
-      setShowAiModal(false);
-      setObjectiveInput('');
+    } catch {
+      setToolError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -208,6 +170,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[language]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-amber-600/15 via-orange-600/10 to-indigo-600/15 border border-amber-500/25 rounded-2xl p-6 relative overflow-hidden backdrop-blur-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
@@ -540,6 +503,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
               >
                 {language === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
               </button>
+              {toolError && <p role="alert" className="text-red-700 text-xs">{toolFailure[language]}</p>}
               <button
                 id="submit-generate-okr-btn"
                 onClick={handleGenerateOkr}

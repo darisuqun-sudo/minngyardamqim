@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   Network,
@@ -33,6 +34,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
   onUpdateMindMap,
   onDeleteMindMap,
 }) => {
+  const [toolError, setToolError] = useState(false);
   const [activeMapId, setActiveMapId] = useState<string>(mindMaps[0]?.id || '');
   const [aiTopic, setAiTopic] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -43,6 +45,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
 
   const handleGenerateMindMap = async () => {
     if (!aiTopic.trim() || isGenerating) return;
+    setToolError(false);
     setIsGenerating(true);
 
     try {
@@ -55,7 +58,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readToolResult(res, 'generate-mindmap');
       if (data.root) {
         const newMap: MindMapItem = {
           id: `mm-${Date.now()}`,
@@ -69,7 +72,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         setAiTopic('');
       }
     } catch (e) {
-      console.error('Error generating mind map:', e);
+      setToolError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -285,6 +288,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
 
   return (
     <div id="mindmap-main-container" className="space-y-6 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-700 text-white shadow-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

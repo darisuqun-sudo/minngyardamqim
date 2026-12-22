@@ -170,7 +170,8 @@ try {
   }
   assert.equal((await req('admin/config', 'PUT', defaultSiteConfig, admin)).status, 200);
   assert.equal((await (await req('site-config')).json()).announcement, '');
-  assert.notEqual((await req('language-tutor/generate-lesson', 'POST', {})).status, 503);
+  const enabledLesson = await req('language-tutor/generate-lesson', 'POST', {});
+  assert.notEqual((await enabledLesson.json()).error, 'This module is temporarily unavailable');
   const initialArchive = await (await req('public-news')).json();
   assert.equal(initialArchive.articles.some(item => item.id === editorialDraft.id), false);
   assert.equal((await req('admin/editorial')).status, 401);

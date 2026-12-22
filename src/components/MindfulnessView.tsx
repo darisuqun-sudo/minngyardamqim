@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Heart,
@@ -34,6 +35,7 @@ interface MindfulnessViewProps {
 export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
   const [activeTab, setActiveTab] = useState<'breathing' | 'ambient' | 'journal'>('breathing');
 
   // --- Breathing State ---
@@ -276,6 +278,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
   const handleAddJournalEntry = async () => {
     const cleanGratitudes = gratitudeInputs.filter((g) => g.trim().length > 0);
+    setToolError(false); setLatestEmpathyReply(null);
     setIsSubmittingJournal(true);
 
     let empathyMsg = '';
@@ -291,11 +294,11 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
           language: lang,
         }),
       });
-      const data = await res.json();
+      const data = await readToolResult(res, 'mindfulness/reflect-mood');
       empathyMsg = data.empathyMessage || '';
       setLatestEmpathyReply(empathyMsg);
     } catch {
-      empathyMsg = 'خاتىرىڭىز ساقلاندى. خاتىرجەم بولۇڭ.';
+      setToolError(true);
     } finally {
       setIsSubmittingJournal(false);
     }
@@ -318,6 +321,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {toolError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]} {lang==="ug"?"ئەسلى خاتىرە ساقلاندى.":"Original journal entry saved."}</p>}
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-emerald-600 via-teal-700 to-cyan-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-500/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
