@@ -18,14 +18,14 @@ export const ustazLessons = [
     "title": "جاۋابنى تەكشۈرۈش ۋە تەستىق",
     "goal": "جاۋابتىكى پاكىتنى مەنبە بىلەن سېلىشتۇرۇش ۋە قاچان ئىنسان تەستىقى لازىملىقىنى بەلگىلەش.",
     "body": "AI جاۋاب قۇرغاندا مەنبەدە يوق تەپسىلاتنىمۇ ئىشەنچلىك ئاڭلىتىپ يېزىشى مۇمكىن. بىز بۇرۇن مۇھىم دەپ بەلگىلىگەن ئىسىم، سان، ۋاقىت ۋە قارارلارنى مەنبە بىلەن بىردىن سېلىشتۇرىمىز. نەتىجە سىرتقا تارقىتىلىدىغان بولسا، مەزمۇننى تەييارلاش بىلەن ئۇنى ئېلان قىلىشنى ئايرىيمىز.",
-    "example": "مەنبە: «كۇرس شەنبە كۈنى سائەت 10:00 دا. ھەقسىز، ئالدىن تىزىملىتىش كېرەك.» لايىھە: «كۇرس شەنبە كۈنى سائەت 10:00 دا مەدەنىيەت مەركىزىدە.» ئورۇن مەنبەدە يوق، تىزىملىتىش شەرتىمۇ قالغان. ئېلان قىلىشتىن بۇرۇن ئىككىلىسىنى تەكشۈرىمىز.",
+    "example": "مەنبە: «كۇرس شەنبە كۈنى سائەت 10:00 دا. ھەقسىز، ئالدىن تىزىملىتىش كېرەك.» لايىھە: «كۇرس شەنبە كۈنى سائەت 10:00 دا مەدەنىيەت مەركىزىدە.» ئورۇن مەنبەدە يوق، ھەقسىزلىقى ۋە ئالدىن تىزىملىتىش شەرتىمۇ چۈشۈپ قالغان. ئېلان قىلىشتىن بۇرۇن ئىككىلىسىنى تەكشۈرىمىز.",
     "alternate": "AI نى تەھرىرچىنىڭ ياردەمچىسى دەپ تەسەۋۋۇر قىلىڭ: ئۇ دەسلەپكى نۇسخىنى تەييارلايدۇ، تەھرىرچى بولسا دەلىلنى كۆرۈپ ئاندىن تارقىتىشقا ئىمزا قويىدۇ."
   },
   {
     "title": "Python: خەۋەر سانلىق مەلۇماتىنى رەتلەش",
     "goal": "تىزىملىك، شەرت ۋە تەكرارلاش ئارقىلىق مۇۋاپىق خەۋەرنى تاللاش.",
-    "body": "تىزىملىك نۇرغۇن قىممەتنى بىللە ساقلايدۇ. ھەر بىر خەۋەرنى ماۋزۇ، مەنبە ۋە ھالەتتىن تۈزۈلگەن خاتىرە دەپ قارىساق، Python ھەر خاتىرىنى تەكشۈرۈپ، بىز بەلگىلىگەن شەرتكە ماسلىرىنى ئايرىيالايدۇ. بۇ يەردە مودېل ئەمەس، بىز يازغان شەرت قارار قىلىدۇ.",
-    "example": "items = [{'title': 'AI news', 'approved': True}, {'title': 'Draft', 'approved': False}]\nready = [item['title'] for item in items if item['approved']]\nprint(ready)",
+    "body": "تىزىملىك نۇرغۇن قىممەتنى بىللە ساقلايدۇ. ھەر بىر خەۋەرنى ماۋزۇ، مەنبە ۋە ھالەتتىن تۈزۈلگەن خاتىرە دەپ قارىساق، Python ھەر خاتىرىنى تەكشۈرۈپ، بىز بەلگىلىگەن شەرتكە ماسلىرىنى ئايرىيالايدۇ. بۇ يەردە مودېل ئەمەس، بىز يازغان شەرت قارار قىلىدۇ. Python نى ئەمدى ئۆگىنىۋاتقان بولسىڭىز، بۇ مىسالنى قەغەزدە قۇر بويىچە ئوقۇڭ؛ 9-دەرس Python نى قانداق تەكشۈرۈپ، كودنى قانداق ئىجرا قىلىشنى چۈشەندۈرىدۇ.",
+    "example": "items = [{'title': 'AI news', 'approved': True}, {'title': 'Draft', 'approved': False}]\nready = [item['title'] for item in items if item.get('approved') is True]\nprint(ready)",
     "alternate": "ئۈستەلدىكى قەغەزلەرنى بىردىن كۆرۈپ، پەقەت «تەستىقلاندى» دەپ بەلگە قويۇلغانلىرىنىڭ ماۋزۇسىنى يېزىۋالغاندەك."
   },
   {
@@ -45,7 +45,7 @@ export const ustazLessons = [
   {
     "title": "ھۆججەتتىن مەنبەلىك جاۋاب (RAG)",
     "goal": "ئاۋۋال ئىزدەش، ئاندىن تېپىلغان مەنبەگە تايىنىپ جاۋاب بېرىش جەريانىنى چۈشىنىش.",
-    "body": "RAG دا سىستېما ئالدى بىلەن ماس ھۆججەت پارچىلىرىنى تاپىدۇ، كېيىن تىل مودېلى شۇ پارچىلارنى ئىشلىتىپ جاۋاب قۇرىدۇ. ھەر جاۋابقا پايدىلانغان ھۆججەت ياكى بەتنى قوشۇش تەكشۈرۈشنى ئاسانلاشتۇرىدۇ. ئەگەر ماس دەلىل تېپىلمىسا، سىستېما «تېپىلمىدى» دەيدۇ.",
+    "body": "RAG دا سىستېما ئالدى بىلەن ماس ھۆججەت پارچىلىرىنى تاپىدۇ، كېيىن تىل مودېلى شۇ پارچىلارنى ئىشلىتىپ جاۋاب قۇرىدۇ. ھەر جاۋابقا پايدىلانغان ھۆججەت ياكى بەتنى قوشۇش تەكشۈرۈشنى ئاسانلاشتۇرىدۇ. ئەگەر ماس دەلىل تېپىلمىسا، بىخەتەر لايىھەلەنگەن سىستېما «تېپىلمىدى» دەپ ئېيتىشى كېرەك؛ RAG نىڭ ئۆزى بۇنى كاپالەتلەندۈرمەيدۇ.",
     "example": "«كۇرس قاچان؟» دېگەن سوئالدا ‹كۇرس تەرتىپى› ھۆججىتىنىڭ ۋاقىت يېزىلغان قىسمىنى تېپىڭ. جاۋابتا ۋاقىت بىلەن بىللە ھۆججەت ئىسمىنى كۆرسىتىڭ.",
     "alternate": "بۇ ئېچىق كىتابلىق ئىمتىھانغا ئوخشايدۇ: ئاۋۋال مۇناسىۋەتلىك بەتنى تېپىپ، ئاندىن ئۇنى ئاساس قىلىپ جاۋاب يازىسىز."
   },
@@ -74,7 +74,7 @@ export const ustazLessons = [
     "title": "Python 03: فۇنكسىيە بىلەن خەۋەر تاللاش",
     "goal": "بىر فۇنكسىيە قۇرۇپ، پەقەت تەستىقلانغان خاتىرىلەرنى ئايرىش ۋە سىناش.",
     "body": "فۇنكسىيەگە كىرگۈزۈش بېرىسىز، ئۇ يېڭى نەتىجە قايتۇرىدۇ. بۇ يەردە تەستىق قارارىنى پروگرامما چىقارمايدۇ؛ ئالدىن قويۇلغان بەلگىگە قارايدۇ، مەيدان يوق بولسا تارقىتىشقا تەييار دەپ قارىمايدۇ.",
-    "example": "def approved_titles(items):\n    ready = []\n    for item in items:\n        if item.get(\"approved\") is True:\n            ready.append(item[\"title\"])\n    return ready\n\nsample = [{\"title\": \"A\", \"approved\": True},\n          {\"title\": \"B\", \"approved\": \"false\"},\n          {\"title\": \"C\"}]\nassert approved_titles(sample) == [\"A\"]\nprint(approved_titles(sample))",
+    "example": "def approved_titles(items):\n    ready = []\n    for item in items:\n        if not isinstance(item, dict):\n            continue\n        title = item.get(\"title\")\n        if item.get(\"approved\") is True and isinstance(title, str) and title.strip():\n            ready.append(title)\n    return ready\n\nsample = [{\"title\": \"A\", \"approved\": True},\n          {\"title\": \"B\", \"approved\": \"false\"},\n          {\"title\": \"C\"}]\nassert approved_titles(sample) == [\"A\"]\nprint(approved_titles(sample))",
     "alternate": "فۇنكسىيەگە ھۆججەتلەرنى بېرىپ، شەرتكە ماسلىرىنىڭ تىزىملىكىنى ئېلىدىغان ئۈستەلنى تەسەۋۋۇر قىلىڭ."
   },
   {
@@ -108,8 +108,8 @@ export const ustazLessons = [
   {
     "title": "كىچىك تۈر: تەستىق كۈتىدىغان خەۋەر لايىھىسى",
     "goal": "ئۆرنەك خەۋەرلەرنى تەكشۈرۈش، تەكرارنى چىقىرىۋېتىش ۋە يەرلىك لايىھە ھۆججىتى قۇرۇش.",
-    "body": "بۇ تۈردە Python، JSON، تەكرارنى ئايرىش ۋە سىناقنى بىرلەشتۈرىمىز. ھەقىقىي تور بېكەتلەرنى ئاقتۇرمايدۇ، ھېچقانداق خەۋەرنى ئېلان قىلمايدۇ. چىقىرىلغان ھۆججەت تەھرىرچىنىڭ تەستىقىنى كۈتىدىغان مەشىق لايىھىسى.",
-    "example": "import json\nfrom pathlib import Path\n\ndef make_drafts(rows):\n    drafts = {}\n    for row in rows:\n        source, item_id, title = (row.get(k) for k in (\"source\", \"id\", \"title\"))\n        if not all(isinstance(x, str) and x.strip() for x in (source, item_id, title)):\n            continue\n        key = (source, item_id)\n        drafts.setdefault(key, {\"title\": title, \"source\": source,\n                                \"id\": item_id, \"status\": \"pending_review\"})\n    return list(drafts.values())\n\nsamples = [{\"source\": \"practice\", \"id\": \"1\", \"title\": \"AI دەرسى\"},\n           {\"source\": \"practice\", \"id\": \"1\", \"title\": \"تەكرار\"},\n           {\"id\": \"2\", \"title\": \"مەنبە يوق\"}]\ndrafts = make_drafts(samples)\nassert len(drafts) == 1 and drafts[0][\"status\"] == \"pending_review\"\nPath(\"drafts-16.json\").write_text(\n    json.dumps(drafts, ensure_ascii=False, indent=2), encoding=\"utf-8\")\nprint(len(drafts))",
+    "body": "بۇ تۈردە Python، JSON، تەكرارنى ئايرىش ۋە سىناقنى بىرلەشتۈرىمىز. ھەقىقىي تور بېكەتلەردىن خەۋەر ئىزدىمەيدۇ، ھېچقانداق خەۋەرنى ئېلان قىلمايدۇ. چىقىرىلغان ھۆججەت تەھرىرچىنىڭ تەستىقىنى كۈتىدىغان مەشىق لايىھىسى.",
+    "example": "import json\nfrom pathlib import Path\n\ndef make_drafts(rows):\n    drafts = {}\n    for row in rows:\n        if not isinstance(row, dict):\n            continue\n        source, item_id, title = (row.get(k) for k in (\"source\", \"id\", \"title\"))\n        if not all(isinstance(x, str) and x.strip() for x in (source, item_id, title)):\n            continue\n        key = (source, item_id)\n        drafts.setdefault(key, {\"title\": title, \"source\": source,\n                                \"id\": item_id, \"status\": \"pending_review\"})\n    return list(drafts.values())\n\nsamples = [{\"source\": \"practice\", \"id\": \"1\", \"title\": \"AI دەرسى\"},\n           {\"source\": \"practice\", \"id\": \"1\", \"title\": \"تەكرار\"},\n           {\"id\": \"2\", \"title\": \"مەنبە يوق\"}]\ndrafts = make_drafts(samples)\nassert len(drafts) == 1 and drafts[0][\"status\"] == \"pending_review\"\nPath(\"drafts-16.json\").write_text(\n    json.dumps(drafts, ensure_ascii=False, indent=2), encoding=\"utf-8\")\nprint(len(drafts))",
     "alternate": "مۇخبىرنىڭ ئۈستىلىدىكى لايىھە خەۋەرنىڭ بېسىلىپ بولغانلىقىنى بىلدۈرمەيدۇ؛ بۇ يەرلىك ھۆججەتمۇ شۇنداق."
   },
   {
@@ -123,13 +123,13 @@ export const ustazLessons = [
     "title": "مودېلنى ئۆلچەش: ئاددىي سېلىشتۇرما ۋە خاتالىق",
     "goal": "توغرا تاللاش نىسبىتى ۋە مۇناسىۋەتلىكنى تېپىش نىسبىتىنى ئايرىم ھېسابلاش.",
     "body": "ماشىنا ئۆگىنىش مودېلىنى باھالاشتا ئالدى بىلەن ئاددىي قائىدىنى سېلىشتۇرما قىلىمىز. قايسى خاتالىق زىيانلىقراق بولسا، شۇنى ئايرىم سانايمىز. بۇ دەرس نىسبەتنى قولدا ۋە Python دا ھېسابلايدۇ؛ تېخى نېرۋا تورى ئۆگەتمەيدۇ.",
-    "example": "actual = [1, 1, 1, 0, 0, 0]\npredicted = [1, 1, 0, 1, 0, 0]\ntp = sum(a == p == 1 for a, p in zip(actual, predicted))\nfp = sum(a == 0 and p == 1 for a, p in zip(actual, predicted))\nfn = sum(a == 1 and p == 0 for a, p in zip(actual, predicted))\nprecision = tp / (tp + fp) if tp + fp else 0\nrecall = tp / (tp + fn) if tp + fn else 0\nprint(round(precision, 2), round(recall, 2))  # 0.67 0.67",
+    "example": "actual = [1, 1, 1, 0, 0, 0]\npredicted = [1, 1, 0, 1, 0, 0]\nassert len(actual) == len(predicted), \"Mismatched sample counts\"\ntp = sum(a == p == 1 for a, p in zip(actual, predicted))\nfp = sum(a == 0 and p == 1 for a, p in zip(actual, predicted))\nfn = sum(a == 1 and p == 0 for a, p in zip(actual, predicted))\nprecision = tp / (tp + fp) if tp + fp else 0\nrecall = tp / (tp + fn) if tp + fn else 0\nprint(round(precision, 2), round(recall, 2))  # 0.67 0.67",
     "alternate": "سۇ سۈزگۈچنىڭ نەرسە تۇتقانلىقىلا ئەمەس، تۇتۇشى كېرەك بولغان نەرسىدىن قانچىسىنى ئۆتكۈزۈۋەتكەنلىكىمۇ مۇھىم."
   },
   {
     "title": "RAG 01: ھۆججەتنى پارچىلاش ۋە مەنبە نومۇرى",
     "goal": "مەنىلىك پارچىنى ID بىلەن ساقلاش، جاۋابنى ئەسلى قۇرغا باغلاش.",
-    "body": "RAG دا ئالدى بىلەن ھۆججەتتىن پاكىت تېپىلىدۇ، ئاندىن مودېل شۇ پاكىتنى ئىشلىتىپ جاۋاب قۇرىدۇ. بۇ دەرس تېڭشىلىدىغان بىرىنچى قەدەمنى ئۆگىتىدۇ: پاكىت بىلەن مەنبە ئۇچۇرىنى بىللە پارچىلاش.",
+    "body": "RAG دا ئالدى بىلەن ھۆججەتتىن پاكىت تېپىلىدۇ، ئاندىن مودېل شۇ پاكىتنى ئىشلىتىپ جاۋاب قۇرىدۇ. بۇ دەرس تەڭشىلىدىغان بىرىنچى قەدەمنى ئۆگىتىدۇ: پاكىت بىلەن مەنبە ئۇچۇرىنى بىللە پارچىلاش.",
     "example": "doc = \"ئېچىلىش ۋاقتى: سائەت 10:00.\\nئورنى: 2-دەرسخانا.\\n\"\nchunks = [\n    {\"source\": \"A\", \"line\": line_no, \"text\": line.strip()}\n    for line_no, line in enumerate(doc.splitlines(), start=1)\n    if line.strip()\n]\nassert chunks[1][\"line\"] == 2\nprint(chunks[1])",
     "alternate": "كىتابتىن جۈملە كۆچۈرگەندە كىتاب نامى ۋە بەت نومۇرىنى قوشۇپ يازىسىز؛ كېيىن تەكشۈرگىلى بولىدۇ."
   },
@@ -151,34 +151,34 @@ export const ustazLessons = [
     "title": "تەستىقلىق Agent: ھالەت ۋە قورال چېكى",
     "goal": "لايىھە، تەستىق ۋە ئىجرا ھەرىكىتىنى ئايرىپ، تەستىقنى نەشرىگە باغلاش.",
     "body": "تۈرنىڭ بۇ قىسمى ھېچقانداق ھېساباتقا ئۇلانمايدۇ. بىز بىر ئەمەلىي قائىدىنى سىنايمىز: كۆرۈپ تەستىقلىغان نەشرى بىلەن ئىجرا قىلىنىدىغان نەشرى تەڭ بولمىسا، ھەرىكەت بولمايدۇ.",
-    "example": "def may_export(draft, review):\n    return (\n        draft[\"id\"] == review.get(\"id\")\n        and draft[\"version\"] == review.get(\"version\")\n        and draft[\"destination\"] == review.get(\"destination\")\n        and review.get(\"approved\") is True\n    )\n\ndraft = {\"id\": \"42\", \"version\": 2, \"destination\": \"local\"}\nreview = {\"id\": \"42\", \"version\": 1, \"destination\": \"local\", \"approved\": True}\nassert not may_export(draft, review)\nprint(\"Blocked: version changed\")",
+    "example": "def may_export(draft, review):\n    if not isinstance(draft, dict) or not isinstance(review, dict):\n        return False\n    for key in (\"id\", \"destination\"):\n        if not isinstance(draft.get(key), str) or not draft[key].strip():\n            return False\n        if draft[key] != review.get(key):\n            return False\n    return (\n        type(draft.get(\"version\")) is int\n        and type(review.get(\"version\")) is int\n        and draft[\"version\"] == review[\"version\"]\n        and draft[\"version\"] > 0\n        and review.get(\"approved\") is True\n    )\n\ndraft = {\"id\": \"42\", \"version\": 2, \"destination\": \"local\"}\nreview = {\"id\": \"42\", \"version\": 1, \"destination\": \"local\", \"approved\": True}\nassert not may_export(draft, review)\nprint(\"Blocked: version changed\")",
     "alternate": "ئىمزا قويۇلغان قەغەزنىڭ مەزمۇنى ئۆزگەرسە، بۇرۇنقى ئىمزا يېڭى نۇسخىنى قاپلىمايدۇ."
   },
   {
     "title": "ياردەمچىنى سىناش: خاتالىق، زىددىيەت ۋە سۈرئەت",
     "goal": "كۆرۈپ باقمىغان سوئاللار بىلەن مەنبەلىك جاۋاب، توختاش ۋە ۋاقىتنى ئايرىم سىناش.",
     "body": "پەقەت توغرا سوئال سوراپ، چىرايلىق جاۋاب كۆرۈش سىناق ئەمەس. ياردەمچىنى ئەسلى پاكىت بار، يوق، يېرىم بار ۋە زىت بولغان ئەھۋاللارغا سېلىپ، مەنبە ۋە نەتىجىنى ئايرىم ئۆلچەڭ.",
-    "example": "expected = [\"found\", \"missing\", \"partial\", \"conflict\"]\nobserved = [\"found\", \"missing\", \"found\", \"conflict\"]\ncorrect = sum(a == b for a,b in zip(expected, observed))\nprint(correct, \"of\", len(expected))  # 3 of 4\nfor i,(want,got) in enumerate(zip(expected, observed),1):\n    if want != got: print(i, want, got)",
+    "example": "expected = [\"found\", \"missing\", \"partial\", \"conflict\"]\nobserved = [\"found\", \"missing\", \"found\", \"conflict\"]\nassert len(expected) == len(observed), \"Missing test results\"\ncorrect = sum(a == b for a,b in zip(expected, observed))\nprint(correct, \"of\", len(expected))  # 3 of 4\nfor i,(want,got) in enumerate(zip(expected, observed),1):\n    if want != got: print(i, want, got)",
     "alternate": "دوختۇرخانىغا ئەمەس، ئاددىي دەرس جەدۋىلىگە سىناق قىلىمىز: پاكىت يوق ۋاقتىدا ئىشىنىپ بولمايدىغان جاۋاب چىقمىسۇن."
   },
   {
     "title": "ئاخىرقى تۈر: ئۇيغۇرچە ھۆججەت ياردەمچىسى",
     "goal": "ئۈچ تېكىست مەنبەسىدىن ئىزدەش، ئەسلى قۇرنى كۆرسىتىش ۋە بەش ئەھۋالنى سىناش.",
-    "body": "تۆۋەندىكى قورال كۆرگۈچ ئىچىدە ئىشلەيدۇ. مەنبەنىڭ ھەر قۇرىنى ئىزدەپ، مەزمۇن بار يەرنى ھۆججەت نامى ۋە ئەسلى قۇر نومۇرى بىلەن كۆرسىتىدۇ. ئىزدەش مەنىداش سۆزلەرنى ھەر قېتىم تاپالمايدۇ. ئۇ پەرەز قىلمايدۇ، تېكىستىڭىزنى تورغا يوللىمايدۇ ۋە ساقلىمايدۇ.",
-    "example": "1. ئۈلگە ھۆججەتلەرنى يۈكلەڭ.\n2. «Python دەرسى قاچان ۋە نەدە؟» دەپ سوراڭ.\n3. باھا، نامەلۇم پاكىت ۋە زىت ۋاقىتنى ئايرىم سىناڭ.\n4. ھەربىر قاراردا ھۆججەت نامى بىلەن قۇر نومۇرىنى دەلىللەڭ.",
+    "body": "تۆۋەندىكى قورال كۆرگۈچ ئىچىدە ئىشلەيدۇ. مەنبەنىڭ ھەر قۇرىنى ئىزدەپ، مەزمۇن بار يەرنى ھۆججەت نامى ۋە ئەسلى قۇر نومۇرى بىلەن كۆرسىتىدۇ. ئىزدەش مەنىداش سۆزلەرنى ھەر قېتىم تاپالمايدۇ. ۋاقىت، ئورۇن ۋە باھا مەيدانلىرىنى ئايرىم تەكشۈرىدۇ؛ باشقا سوئاللاردا پەقەت مۇناسىۋەتلىك قۇرنى كۆرسىتىشى مۇمكىن، ئەمما ئۇنى دەلىللەنگەن جاۋاب دېمەيدۇ. ئۇ پەرەز قىلمايدۇ، تېكىستىڭىزنى تورغا يوللىمايدۇ ۋە ساقلىمايدۇ.",
+    "example": "1. ئۈلگە ھۆججەتلەرنى يۈكلەڭ.\n2. «Python دەرسى قاچان ۋە نەدە؟» دەپ سوراڭ.\n3. باھا، نامەلۇم پاكىت ۋە زىت ۋاقىتنى ئايرىم سىناڭ.\n4. ھەر بىر قاراردا ھۆججەت نامى بىلەن قۇر نومۇرىنى دەلىللەڭ.",
     "alternate": "بۇ ياردەمچى كىتابخانىدىكى ھۆججەتنى تېپىپ، مۇناسىۋەتلىك قۇرنى كۆرسىتىدىغان تەكشۈرگۈچكە ئوخشايدۇ."
   },
   {
     "title": "ئىنژېنېرلىق 01: مۇلازىمەت توختامى ۋە سىناق نەشرى",
     "goal": "مۇلازىمەتنى نەشر نومۇرى، ساغلاملىق تەكشۈرۈشى ۋە قايتۇرۇش شەرتى بىلەن ئايرىش.",
     "body": "تورغا چىقىرىش پەقەت كود يوللاش ئەمەس. سىناق ۋە ئىشلىتىش مۇھىتىنى ئايرىڭ، قايسى نەشرى ئىشلەۋاتقانلىقىنى كۆرسىتىڭ، يېڭى نەشرى سىناقتىن ئۆتمىسە ئۇنى ئاممىغا ئاچماڭ.",
-    "example": "def release_decision(checks, observed_revision, expected_revision):\n    return (\n        observed_revision == expected_revision\n        and all(checks.get(k) is True for k in\n                (\"health\", \"sample\", \"previous_ready\"))\n    )\n\nassert not release_decision({\"health\": True}, \"v2\", \"v2\")\nassert not release_decision({\"health\": True, \"sample\": True, \"previous_ready\": True}, \"v1\", \"v2\")\nprint(\"Release guards passed\")",
+    "example": "def release_decision(checks, observed_revision, expected_revision):\n    return (\n        isinstance(expected_revision, str) and bool(expected_revision.strip())\n        and observed_revision == expected_revision\n        and all(checks.get(k) is True for k in\n                (\"health\", \"sample\", \"previous_ready\"))\n    )\n\nassert not release_decision({\"health\": True}, \"v2\", \"v2\")\nassert not release_decision({\"health\": True, \"sample\": True, \"previous_ready\": True}, \"v1\", \"v2\")\nassert release_decision({\"health\": True, \"sample\": True, \"previous_ready\": True}, \"v2\", \"v2\")\nprint(\"Release guards passed\")",
     "alternate": "يېڭى ماشىنىنى يەتكۈزۈشتىن بۇرۇن نەشرى، تورمۇزى ۋە قايتىپ كېلىش يولىنى تەكشۈرگەندەك."
   },
   {
     "title": "ئىنژېنېرلىق 02: سۈرئەت، خاتالىق ۋە تەننەرخ",
     "goal": "p95، مەغلۇب نىسبىتى ۋە تەخمىنىي چىقىمنى ئايرىم ھېسابلاش.",
-    "body": "ئوتتۇرىچە جاۋاب ۋاقتى ئاز ساندىكى ئىنتايىن ئاستا تەلەپلەرنى يوشۇرۇشى مۇمكىن. p95 نىڭ مەنىسى: تەلەپلەرنىڭ تەخمىنەن 95 پىرسەنتى شۇ ۋاقىت ئىچىدە تاماملانغان. سىناقتا سانى، ۋاقىت بىرلىكى ۋە قىممەتنىڭ تەجرىبە ياكى ئىشلەپچىقىرىشتىن ئىكەنلىكىنى يېزىڭ.",
+    "body": "ئوتتۇرىچە جاۋاب ۋاقتى ئاز ساندىكى ئىنتايىن ئاستا تەلەپلەرنى يوشۇرۇشى مۇمكىن. p95 نىڭ مەنىسى: تەلەپلەرنىڭ تەخمىنەن 95 پىرسەنتى شۇ ۋاقىت ئىچىدە تاماملانغان. بۇ مىسالدا p95 ئۈچۈن 10 ۋاقىت قىممىتى، مەغلۇبىيەت ۋە چىقىم ئۈچۈن ئايرىم 20 تەلەپلىك ئۈلگە ئىشلىتىلىدۇ. سىناقتا تەلەپ سانى، ۋاقىت بىرلىكى ۋە قىممەتنىڭ تەجرىبە ياكى ئىشلەپچىقىرىشتىن ئىكەنلىكىنى يېزىڭ.",
     "example": "from math import ceil\nms = sorted([120, 140, 150, 160, 180, 190, 205, 220, 260, 880])\np95 = ms[ceil(0.95 * len(ms)) - 1]\nerror_rate = 2 / 20\ncost = 20 * 0.004\nprint(p95, error_rate, round(cost, 2))  # 880 0.1 0.08",
     "alternate": "ئون كىشىنىڭ توققۇزى تېز كىرىپ، بىرى ئۇزاق ساقلىسا؛ ئوتتۇرىچە ۋاقىت يالغۇز ئۇ كىشىنىڭ تەجرىبىسىنى ئېيتمايدۇ."
   },
