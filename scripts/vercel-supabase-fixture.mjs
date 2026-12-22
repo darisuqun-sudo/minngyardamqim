@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { defaultSiteConfig, isSiteTabEnabled } from '../src/siteConfig.ts';
@@ -281,13 +282,16 @@ try {
   storageAvailable=true;
   assert.equal((await req('admin/logout', 'POST', undefined, admin)).status, 204);
   assert.equal((await req('admin/overview', 'GET', undefined, admin)).status, 401);
-  const account = { username: 'fixturevisitor', password: 'fixture-password-only' };
-  const registered = await req('account/register', 'POST', account);
-  assert.equal(registered.status, 201);
-  const visitorSession = cookieFrom(registered);
-  assert.equal((await (await req('account/session', 'GET', undefined, visitorSession)).json()).account.username, account.username);
-  const visitorLogin = await req('account/login', 'POST', account);
-  assert.equal(visitorLogin.status, 200);
+  // A synthetic existing legacy visitor keeps the original username identity.
+  const account={username:'fixturevisitor',password:'fixture-password-only'};
+  const address=createHmac('sha256',process.env.VISITOR_IDENTITY_KEY).update('intil:visitor:'+account.username).digest('hex').slice(0,48)+'@visitors.intil.invalid';
+  visitor={role:'authenticated',email:address,app_metadata:{intil_username:account.username}};
+  const registered=await req('account/login','POST',account);
+  assert.equal(registered.status,200);
+  const visitorSession=cookieFrom(registered);
+  assert.equal((await (await req('account/session','GET',undefined,visitorSession)).json()).account.username,account.username);
+  const visitorLogin=await req('account/login','POST',account);
+  assert.equal(visitorLogin.status,200);
   assert.equal((await (await req('admin/session', 'GET', undefined, visitorSession)).json()).authenticated, false);
   for (const path of ['overview', 'workspace', 'settings/history', 'editorial', 'editorial/history']) {
     assert.equal((await req('admin/' + path, 'GET', undefined, visitorSession)).status, 401);

@@ -6,9 +6,10 @@ import express from 'express';
 import {once} from 'node:events';
 import {offlineFixtureEnv} from './offline-fixture-env.mjs';
 import {createVisitorAccounts} from '../server/visitorAccounts.ts';
+import {normalizeVisitorUsername,validateVisitorCredentials,normalizeVisitorEmail,validateVisitorEmailCredentials} from '../src/visitorAccount.ts';
 offlineFixtureEnv();
 const fakeSecret='a'.repeat(64);
-Object.assign(process.env,{SUPABASE_URL:'http://127.0.0.1:43103',SUPABASE_SECRET_KEY:'sb_secret_local_fixture',VISITOR_IDENTITY_KEY:fakeSecret});
+Object.assign(process.env,{SUPABASE_URL:'http://127.0.0.1:43103',SUPABASE_SECRET_KEY:'sb_secret_local_fixture',VISITOR_IDENTITY_KEY:fakeSecret,VISITOR_VERIFIED_EMAIL_ENABLED:'1'});
 const tokens=['x.a.sig','x.b.sig','x.invalid.sig','x.bad.sig'];
 const username='fixturevisitor';
 const email=createHmac('sha256',fakeSecret).update('intil:visitor:'+username).digest('hex').slice(0,48)+'@visitors.intil.invalid';
@@ -16,13 +17,66 @@ const providerUser=(id)=>({id,role:'authenticated',email,app_metadata:{intil_use
 const users=[providerUser('11111111-1111-4111-8111-111111111111'),providerUser('22222222-2222-4222-8222-222222222222')];
 const original=globalThis.fetch;
 let providerCalls=0;
+const extraUsers=new Map(),extraTokens=new Map(),passwords=new Map(),pendingEmail=new Set(),pendingRecovery=new Set();
+let nextToken=0,autoConfirm=false;
+const oldPattern=/^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd}._-]{2,29}$/u;
+for(const input of ['Reader01','ئۆگەنگۈچى','Öğrenci','abc_1','a.b-c']){
+ const old=input.trim().toLowerCase().normalize('NFC');assert.ok(oldPattern.test(old));assert.equal(normalizeVisitorUsername(input),old);
+}
+for(const email of ['Reader+one@Example.invalid','a@b.co','  reader@example.invalid  '])assert.equal(normalizeVisitorEmail(email),email.trim().toLowerCase());
+for(const email of ['reader','@example.invalid','two@@example.invalid','a@b','a..b@example.invalid','a@-b.co','a b@example.invalid'])assert.equal(normalizeVisitorEmail(email),null);
+assert.equal(validateVisitorCredentials('a','short',true).code,'password_too_short');
+assert.equal(validateVisitorEmailCredentials('reader@example.invalid','short',true).code,'password_too_short');
+const issue=user=>{const token='x.verified'+(++nextToken)+'.sig';extraTokens.set(token,user);return {user,access_token:token,expires_in:3600}};
 globalThis.fetch=async(input,options)=>{
- const url=new URL(String(input));assert.equal(url.origin,'http://127.0.0.1:43103');assert.equal(url.pathname,'/auth/v1/user');
+ const url=new URL(String(input));assert.equal(url.origin,'http://127.0.0.1:43103');
  providerCalls++;
- const idx=tokens.indexOf(new Headers(options.headers).get('authorization')?.slice(7));
+ const headers=new Headers(options.headers), token=headers.get('authorization')?.slice(7);
+ const body=options.body?JSON.parse(options.body):null,method=options.method||'GET';
+ const p=url.pathname;
+ if(p==='/auth/v1/signup'){
+   assert.ok(body.email.includes('@')&&!body.email.endsWith('@visitors.intil.invalid'));
+   if(extraUsers.has(body.email))return Response.json({id:'fake',identities:[]});
+   const user={id:'33333333-3333-4333-8333-'+String(extraUsers.size+1).padStart(12,'0'),role:'authenticated',email:body.email,email_confirmed_at:autoConfirm?new Date().toISOString():null,app_metadata:{provider:'email'}};
+   extraUsers.set(body.email,user);passwords.set(body.email,body.password);pendingEmail.add(body.email);
+   return Response.json(autoConfirm?issue(user):user);
+ }
+ if(p==='/auth/v1/resend'){assert.equal(body.type,'signup');if(extraUsers.has(body.email))pendingEmail.add(body.email);return Response.json({})}
+ if(p==='/auth/v1/recover'){if(extraUsers.has(body.email))pendingRecovery.add(body.email);return Response.json({})}
+ if(p==='/auth/v1/verify'){
+   const user=extraUsers.get(body.email);
+   const pending=body.type==='recovery'?pendingRecovery:pendingEmail;
+   const good=body.type==='recovery'?'65432109':'12345678';
+   if(!user||!pending.has(body.email)||body.token!==good)return Response.json({code:'otp_expired'},{status:400});
+   pending.delete(body.email);user.email_confirmed_at=new Date().toISOString();
+   return Response.json(issue(user));
+ }
+ if(p.startsWith('/auth/v1/admin/users/')&&method==='PUT'){
+   const id=p.split('/').at(-1),user=[...extraUsers.values()].find(u=>u.id===id);
+   assert.ok(user&&user.email_confirmed_at);assert.deepEqual(body,{app_metadata:{intil_visitor_email:true}});
+   user.app_metadata={...user.app_metadata,...body.app_metadata};return Response.json(user);
+ }
+ if(p==='/auth/v1/token'){
+   const user=extraUsers.get(body.email);
+   if(!user){
+     const legacy=users.find(u=>u.email===body.email);
+     return legacy?Response.json({user:legacy,access_token:tokens[0],expires_in:3600}):Response.json({code:'invalid_credentials'},{status:400});
+   }
+   if(passwords.get(body.email)!==body.password)return Response.json({code:'invalid_credentials'},{status:400});
+   if(!user.email_confirmed_at)return Response.json({code:'email_not_confirmed'},{status:400});
+   return Response.json(issue(user));
+ }
+ if(p==='/auth/v1/logout'){extraTokens.delete(token);return new Response(null,{status:204})}
+ assert.equal(p,'/auth/v1/user');
+ if(extraTokens.has(token)){
+   const user=extraTokens.get(token);
+   if(method==='PUT'){passwords.set(user.email,body.password);return Response.json(user)}
+   return Response.json(user);
+ }
+ const idx=tokens.indexOf(token);
  return idx===0||idx===1?Response.json(users[idx]):idx===2?Response.json({}, {status:401}):Response.json({...users[0],role:'service_role'});
 };
-const app=express();app.use('/api/account',createVisitorAccounts({configured:true}));
+const app=express();app.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async()=>0}));
 const server=app.listen(0,'127.0.0.1');await once(server,'listening');
 let A,B;
 try{
@@ -40,6 +94,48 @@ try{
  const count=providerCalls;
  assert.equal((await get(tokens[0],{'sec-fetch-site':'cross-site'})).status,403);assert.equal(providerCalls,count);
  assert.equal((await get(tokens[0],{origin:'https://not-the-site.invalid'})).status,403);
+ const post=(route,body)=>original(url.replace('/vault','/'+route),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const addr='reader+one@example.invalid',pw='fixture-password-only';
+ const reg=await post('register',{email:addr,password:pw});assert.equal(reg.status,202);assert.equal(reg.headers.get('set-cookie'),null);assert.equal((await reg.json()).confirmationRequired,true);
+ assert.equal((await post('login',{email:addr,password:pw})).status,401);
+ assert.equal((await post('confirm',{email:addr,code:'00000000'})).status,400);
+ assert.equal((await post('resend',{email:addr})).status,202);
+ const confirmation=await post('confirm',{email:addr,code:'12345678'});assert.equal(confirmation.status,200);assert.equal(confirmation.headers.get('set-cookie'),null);assert.equal((await confirmation.json()).confirmed,true);
+ assert.equal((await post('confirm',{email:addr,code:'12345678'})).status,400);
+ const login=await post('login',{email:addr,password:pw});assert.equal(login.status,200);assert.equal((await login.json()).account.email,addr);
+ const cookie=login.headers.get('set-cookie').split(';')[0];
+ const newVault=await (await original(url,{headers:{cookie}})).json();assert.equal(newVault.account.email,addr);assert.notEqual(newVault.vault.key,A.vault.key);
+ assert.equal((await post('recover',{email:addr})).status,202);
+ assert.equal((await post('reset',{email:addr,code:'00000000',password:'new-fixture-password'})).status,400);
+ const reset=await post('reset',{email:addr,code:'65432109',password:'new-fixture-password'});assert.equal(reset.status,200);assert.equal(reset.headers.get('set-cookie'),null);
+ assert.equal((await post('login',{email:addr,password:pw})).status,401);
+ const afterReset=await post('login',{email:addr,password:'new-fixture-password'});assert.equal(afterReset.status,200);
+ const afterVault=await (await original(url,{headers:{cookie:afterReset.headers.get('set-cookie').split(';')[0]}})).json();assert.deepEqual(afterVault.vault,newVault.vault);
+ // A misconfigured provider that auto-confirms cannot issue a visitor session.
+ autoConfirm=true;const unsafe='autoconfirm@example.invalid';
+ assert.equal((await post('register',{email:unsafe,password:pw})).status,503);
+ assert.equal((await post('login',{email:unsafe,password:pw})).status,401);autoConfirm=false;
+ const oldLogin=await post('login',{username,password:pw});assert.equal(oldLogin.status,200);assert.equal((await oldLogin.json()).account.username,username);
+ const oldVault=await original(url,{headers:{cookie:oldLogin.headers.get('set-cookie').split(';')[0]}});assert.deepEqual((await oldVault.json()).vault,A.vault);
+ const callsBefore=providerCalls;
+ assert.equal((await post('register',{username:'newlegacy',password:pw})).status,400);
+ assert.equal((await post('register',{email:addr,password:'short'})).status,400);
+ assert.equal((await post('register',{email:'bad address',password:pw})).status,400);
+ assert.equal((await post('login',{email:addr,username,password:pw})).status,400);
+ assert.equal(providerCalls,callsBefore);
+ // With SMTP readiness disabled, never initiate a signup or mail operation.
+ const previous=process.env.VISITOR_VERIFIED_EMAIL_ENABLED;process.env.VISITOR_VERIFIED_EMAIL_ENABLED='';
+ const pausedApp=express();pausedApp.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async()=>0}));
+ const paused=pausedApp.listen(0,'127.0.0.1');await once(paused,'listening');
+ try{
+   const before=providerCalls;
+   for(const endpoint of ['register','resend','recover','confirm','reset']){
+     const response=await original('http://127.0.0.1:'+paused.address().port+'/api/account/'+endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:addr,password:pw,code:'12345678'})});
+     assert.equal(response.status,503);assert.equal((await response.json()).code,'email_unavailable');
+   }
+   assert.equal(providerCalls,before);
+ }finally{paused.closeAllConnections();paused.close();process.env.VISITOR_VERIFIED_EMAIL_ENABLED=previous}
+ console.log('PASS verified email signup/eight-digit OTP/login/recovery/reset with no cookie before password login, invalid/reused codes, auto-confirm rejection, old UUID and vault preserved.');
 }finally{server.closeAllConnections();server.close();globalThis.fetch=original}
 const source=await readFile('public/assets/account-vault-v1.js','utf8');
 const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
