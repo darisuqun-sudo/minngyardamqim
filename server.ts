@@ -1,4 +1,5 @@
 import express from "express";
+import { requireToolResult } from "./src/utils/toolResults";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { safeTextModel, providerErrorDetails, sendProviderError } from "./server/providerSafety";
@@ -514,23 +515,14 @@ Provide the response in clear Markdown with:
         });
 
         if (result && result.text) {
-          return res.json({ planMarkdown: result.text });
+          return res.json(requireToolResult("generate-plan", { planMarkdown: result.text }));
         }
-      } catch (err) {
-        console.error("Gemini error in /api/generate-plan:", providerErrorDetails(err));
-      }
+      } catch (err) { throw err; }
     }
-
-    // High quality architectural plan fallback
-    const isUg = language === "ug" || /[\u0600-\u06FF]/.test(projectIdea || "");
-    const fallbackBlueprint = isUg
-      ? `## 🎯 ${projectIdea || "تۈر لايىھە پۈتۈكى"}\n\n### 1. ئومۇمىي نىشان ۋە قىممىتى\nبۇ سىستېما ئەڭ يېڭى زامانىۋى تور تېخنىكىلىرى، ئىشلەتكۈچىگە دوستانە كۆرۈنمە يۈز ۋە سۈنئىي ئىدراك ئىقتىدارلىرىنى يۇقىرى دەرىجىدە بىرلەشتۈرۈپ قۇرۇلىدۇ.\n\n### 2. سىستېما قۇرۇلمىسى\n- **ئالدى كۆرۈنۈش (Frontend):** React + TypeScript + Tailwind CSS (PWA)\n- **ئارقا مۇلازىمەت (Backend):** Node.js / Express API مۇلازىمىتى\n- **سۈنئىي ئىدراك (AI Core):** Gemini ئەقلىي ماتورى\n- **سانلىق مەلۇمات (Database):** يەرلىك كۈچلۈك تۇرغۇنلۇق (Local State & Offline-First Storage)\n\n### 3. ئىشقا ئاشۇرۇش باسقۇچلىرى\n1. **1-باسقۇچ (MVP):** يادرولۇق ئىقتىدارلار ۋە كۆرۈنمە يۈز تەڭشىكى.\n2. **2-باسقۇچ (AI & Automation):** ئەقلىي ئانالىز ۋە ئاپتوماتلاشتۇرۇش مودۇللىرى.\n3. **3-باسقۇچ (Optimization):** ئۈنۈم، سۈرئەت ۋە بىخەتەرلىك تەكشۈرۈش.\n4. **4-باسقۇچ (Launch):** تولۇق تارقىتىش ۋە سىناق تاماملاش.`
-      : `## 🎯 ${projectIdea || "Architecture Blueprint"}\n\n### 1. Executive Summary & Goals\nA modern full-stack web application designed for high performance, intuitive UX, and modular scalability.\n\n### 2. Recommended Stack\n- **Frontend:** React + TypeScript + Tailwind CSS\n- **Backend:** Express API Routes\n- **AI Engine:** Gemini Multi-Model Intelligence\n- **Storage:** Local Persistence + Cloud Sync\n\n### 3. Implementation Roadmap\n1. **Phase 1 (MVP):** Core data models & responsive UI.\n2. **Phase 2 (AI Integration):** Automated workflows & dynamic analytics.\n3. **Phase 3 (Polishing):** Performance audits, accessibility, and production deployment.`;
-
-    return res.json({ planMarkdown: fallbackBlueprint });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/generate-plan:", providerErrorDetails(error));
-    res.json({ planMarkdown: "### پىلان تەييارلاندى\n\nتەپسىلاتلار سىستېمىدا ساقلاندى." });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -564,23 +556,14 @@ app.post("/api/ai-tool", async (req, res) => {
         });
 
         if (result && result.text) {
-          return res.json({ result: result.text });
+          return res.json(requireToolResult("ai-tool", { result: result.text }));
         }
-      } catch (err) {
-        console.error("Gemini error in /api/ai-tool:", providerErrorDetails(err));
-      }
+      } catch (err) { throw err; }
     }
-
-    // Helpful fallback
-    const isUg = /[\u0600-\u06FF]/.test(input || "");
-    const fallbackText = isUg
-      ? `### نەتىجە\n\n- مەزمۇن قوبۇل قىلىندى: "${input}"\n- ھەل قىلىش پىلانى تەييارلاندى ۋە سىستېمىغا كىرگۈزۈلدى.`
-      : `### Result\n\n- Processed input: "${input}"\n- Action items generated and synchronized.`;
-
-    return res.json({ result: fallbackText });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/ai-tool:", providerErrorDetails(error));
-    res.json({ result: "ئەمەل تاماملاندى." });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -664,50 +647,15 @@ Respond strictly in JSON format matching this array schema:
         });
 
         const parsed = JSON.parse(result.text || "[]");
-        return res.json({ schedule: parsed });
+        return res.json(requireToolResult("optimize-schedule", { schedule: parsed }));
       } catch (err) {
-        console.error("Gemini error in /api/optimize-schedule:", providerErrorDetails(err));
+        throw err;
       }
     }
-
-    // Default fallback schedule
-    const fallbackSchedule = [
-      {
-        id: "opt-1",
-        title: language === "ug" ? "چوڭقۇر زېھىن بۆلىكى (Deep Work)" : "Deep Work Focus Block",
-        startTime: "09:00",
-        endTime: "11:00",
-        date: date || new Date().toISOString().split("T")[0],
-        category: "work",
-        color: "#4f46e5",
-        description: language === "ug" ? "ئەڭ يۇقىرى قىممەت يارىتىدىغان ۋەزىپىلەرنى بىر تەرەپ قىلىش" : "Tackle high leverage priorities"
-      },
-      {
-        id: "opt-2",
-        title: language === "ug" ? "پىلان ۋە تەكشۈرۈش" : "Sync & Review Block",
-        startTime: "11:30",
-        endTime: "12:30",
-        date: date || new Date().toISOString().split("T")[0],
-        category: "meeting",
-        color: "#059669",
-        description: language === "ug" ? "كۈندىلىك پىلان ۋە ئالاقە تەكرارى" : "Review roadmaps and action items"
-      },
-      {
-        id: "opt-3",
-        title: language === "ug" ? "ئۆگىنىش ۋە بىلىم قۇرۇلمىسى" : "Learning & System Review",
-        startTime: "14:30",
-        endTime: "16:00",
-        date: date || new Date().toISOString().split("T")[0],
-        category: "learning",
-        color: "#d97706",
-        description: language === "ug" ? "بىلىم ئامبىرى ۋە كود قېلىپىنى مۇستەھكەملەش" : "Knowledge docs and architecture synthesis"
-      }
-    ];
-
-    res.json({ schedule: fallbackSchedule });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/optimize-schedule:", providerErrorDetails(error));
-    res.json({ schedule: [] });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -736,21 +684,14 @@ Format in clean Markdown with emojis and bold key metrics.`;
         });
 
         if (result && result.text) {
-          return res.json({ advice: result.text });
+          return res.json(requireToolResult("finance-advisor", { advice: result.text }));
         }
-      } catch (err) {
-        console.error("Gemini error in /api/finance-advisor:", providerErrorDetails(err));
-      }
+      } catch (err) { throw err; }
     }
-
-    const fallbackAdvice = language === "ug"
-      ? `### 💰 شەخسىي مالىيە تەھلىلى\n\n- **ھازىرقى ھالەت:** چىقىملىرىڭىز پىلان دائىرىسىدە تەڭپۇڭ ساقلانماقتا.\n- **ئاساسلىق تەۋسىيە:** زۆرۈر بولمىغان كۈندىلىك چىقىملارنى ئازايتىپ، كىرىمنىڭ %20 تىن ئارتۇقىنى ئامانەت ياكى ئۆگىنىش مەبلىغىگە ئايرىڭ.\n- **نىشان:** ئايلىق خامچوت چېكىدىن ئېشىپ كەتمەسلىك.`
-      : `### 💰 Financial Wellness Summary\n\n- **Current Status:** Spending is well tracked against your monthly budget.\n- **Key Advice:** Maintain a 20% savings buffer and optimize recurring subscriptions.\n- **Action:** Continue logging daily transactions for accurate forecasting.`;
-
-    res.json({ advice: fallbackAdvice });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/finance-advisor:", providerErrorDetails(error));
-    res.json({ advice: "مالىيە تەھلىلى تەييارلاندى." });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -761,33 +702,7 @@ app.post("/api/generate-flashcards", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        deckTitle: topic || "ئەقلىي ئۆگىنىش كارتىلىرى",
-        cards: [
-          {
-            front: "سۈنئىي ئىدراك (AI) نىڭ ئاساسىي پرىنسىپى نېمە؟",
-            back: "ئىنسانلارنىڭ تەپەككۇر قىلىش، ئۆگىنىش ۋە مەسىلە ھەل قىلىش ئىقتىدارىنى كومپيۇتېر سىستېمىلىرىدا تەقلىد قىلىشتۇر.",
-            hint: "ئىنسانلارنىڭ تەپەككۇرىغا ئالاقىدار",
-            difficulty: "easy",
-          },
-          {
-            front: "TypeScript بىلەن JavaScript نىڭ ئاساسلىق پەرقى نېمە؟",
-            back: "TypeScript بولسا JavaScript نىڭ كېڭەيتىلمىسى بولۇپ، قاتتىق تىپ بەلگىلەش (Static Typing) ۋە تەرەققىيات جەريانىدا خاتالىق تەكشۈرۈش ئىقتىدارىنى قوشىدۇ.",
-            hint: "تىپ بىخەتەرلىكى (Type Safety)",
-            difficulty: "medium",
-          }
-        ],
-        quizzes: [
-          {
-            question: "سۈنئىي ئىدراك مودېللىرىدا 'Token' نېمىنى بىلدۈرىدۇ؟",
-            options: ["ماتىننىڭ ئەڭ كىچىك بۆلىكى (سۆز ياكى سۆز بۆلىكى)", "مەخپىي ئاچقۇچ", "سانلىق مەلۇمات مەركىزى", "ھەق تۆلەش ئۇسۇلى"],
-            correctIndex: 0,
-            explanation: "Token تىل مودېللىرى تېكىستنى چۈشىنىش ۋە ھېسابلاش ئۈچۈن ئىشلىتىدىغان ئەڭ كىچىك تېكىست بىرلىكىدۇر."
-          }
-        ]
-      });
-    }
+    if (!ai) { return res.status(503).json({ error: "AI result unavailable" }); }
 
     const cardCount = count || 5;
     const prompt = `Act as an educational specialist & flashcard creator.
@@ -829,47 +744,13 @@ Return strictly a JSON object with this exact structure:
     try {
       const parsed = JSON.parse(result.text || "{}");
       if (parsed && Array.isArray(parsed.cards) && parsed.cards.length > 0) {
-        return res.json(parsed);
+        return res.json(requireToolResult("generate-flashcards", parsed));
       }
     } catch {}
-
-    // Resilient fallback cards
-    res.json({
-      deckTitle: topic || (language === "ug" ? "ئەقلىي ئۆگىنىش كارتىلىرى" : "Smart Flashcards"),
-      description: language === "ug" ? "مۇھىم ئۇقۇملار ۋە سوئال-جاۋابلار" : "Key concepts and quiz review",
-      cards: [
-        {
-          front: language === "ug" ? "سۈنئىي ئىدراك (AI) نىڭ ئاساسىي پرىنسىپى نېمە؟" : "What is the core principle of AI?",
-          back: language === "ug" ? "ئىنسانلارنىڭ تەپەككۇر قىلىش ۋە مەسىلە ھەل قىلىش ئىقتىدارىنى سىستېمىلاردا تەقلىد قىلىشتۇر." : "Simulating human intelligence and problem-solving in computing systems.",
-          hint: language === "ug" ? "ئەقلىي سىستېما تەپەككۇرى" : "Human cognition simulation",
-          difficulty: "easy",
-        },
-        {
-          front: language === "ug" ? "TypeScript بىلەن JavaScript نىڭ ئاساسلىق پەرقى نېمە؟" : "Difference between TypeScript and JavaScript?",
-          back: language === "ug" ? "TypeScript قاتتىق تىپ بەلگىلەش ۋە تەرەققىيات جەريانىدا خاتالىق تەكشۈرۈش ئىقتىدارىنى قوشىدۇ." : "TypeScript adds static typing and compile-time verification.",
-          hint: language === "ug" ? "تىپ بىخەتەرلىكى" : "Type safety",
-          difficulty: "medium",
-        }
-      ],
-      quizzes: [
-        {
-          question: language === "ug" ? "سۈنئىي ئىدراك مودېللىرىدا 'Token' نېمىنى بىلدۈرىدۇ؟" : "What is a Token in language models?",
-          options: language === "ug" ? ["ماتىننىڭ ئەڭ كىچىك بۆلىكى", "مەخپىي ئاچقۇچ", "سانلىق مەلۇمات مەركىزى", "ھەق تۆلەش ئۇسۇلى"] : ["Smallest unit of text processed", "Secret API key", "Data warehouse", "Payment token"],
-          correctIndex: 0,
-          explanation: language === "ug" ? "Token تىل مودېللىرى تېكىستنى چۈشىنىش ۋە ھېسابلاش ئۈچۈن ئىشلىتىدىغان بۆلەكتۇر." : "Tokens are basic text segments processed by models."
-        }
-      ]
-    });
+    return res.status(502).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/generate-flashcards:", providerErrorDetails(error));
-    res.json({
-      deckTitle: "ئەقلىي ئۆگىنىش كارتىلىرى",
-      description: "ئاساسىي ئۇقۇملار",
-      cards: [
-        { front: "سۈنئىي ئىدراك", back: "ئەقلىي سىستېما تەپەككۇرى", hint: "AI", difficulty: "easy" }
-      ],
-      quizzes: []
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -880,48 +761,7 @@ app.post("/api/generate-mindmap", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        root: {
-          id: "node-root",
-          label: topic || "مەركىزىي تېما",
-          description: "ئاساسىي تۈر ۋە كۆز قاراشلار",
-          color: "#4f46e5",
-          children: [
-            {
-              id: "node-1",
-              label: "1. تەلەپ ۋە تەھلىل",
-              description: "تۈر نىشانى ۋە ئېھتىياج تەكشۈرۈش",
-              color: "#3b82f6",
-              children: [
-                { id: "node-1-1", label: "مەقسەتنى ئايدىڭلاشتۇرۇش", color: "#60a5fa" },
-                { id: "node-1-2", label: "ئىشلەتكۈچى ئېھتىياجى", color: "#60a5fa" }
-              ]
-            },
-            {
-              id: "node-2",
-              label: "2. لايىھە ۋە قۇرۇلما",
-              description: "كۆرۈنمە يۈز ۋە سىستېما لايىھىسى",
-              color: "#10b981",
-              children: [
-                { id: "node-2-1", label: "UI / UX قېلىپى", color: "#34d399" },
-                { id: "node-2-2", label: "سانلىق مەلۇمات مودېلى", color: "#34d399" }
-              ]
-            },
-            {
-              id: "node-3",
-              label: "3. ئىشقا ئاشۇرۇش ۋە تارقىتىش",
-              description: "پىروگرامما يېزىش ۋە سىناق",
-              color: "#f59e0b",
-              children: [
-                { id: "node-3-1", label: "ئالدى كۆرۈنۈش ۋە ئارقا مۇلازىمەت", color: "#fbbf24" },
-                { id: "node-3-2", label: "بىخەتەرلىك ۋە ئۈنۈم تەكشۈرۈش", color: "#fbbf24" }
-              ]
-            }
-          ]
-        }
-      });
-    }
+    if (!ai) { return res.status(503).json({ error: "AI result unavailable" }); }
 
     const prompt = `Act as an expert conceptual visualizer and knowledge architect.
 Create a rich, structured hierarchical Mind Map tree for this topic: "${topic}".
@@ -982,61 +822,13 @@ Return strictly a JSON object with this recursive structure:
     try {
       const parsed = JSON.parse(result.text || "{}");
       if (parsed && parsed.root) {
-        return res.json(parsed);
+        return res.json(requireToolResult("generate-mindmap", parsed));
       }
     } catch {}
-
-    res.json({
-      root: {
-        id: "node-root",
-        label: topic || (language === "ug" ? "مەركىزىي تېما" : "Central Theme"),
-        description: language === "ug" ? "ئاساسىي تۈر ۋە نىشانلار" : "Core components and roadmap",
-        color: "#4f46e5",
-        children: [
-          {
-            id: "node-1",
-            label: language === "ug" ? "1. تەھلىل ۋە تەلەپ" : "1. Analysis & Requirements",
-            description: language === "ug" ? "نىشاننى ئايدىڭلاشتۇرۇش" : "Scoping & Discovery",
-            color: "#3b82f6",
-            children: [
-              { id: "node-1-1", label: language === "ug" ? "ئېھتىياج تەكشۈرۈش" : "Needs Assessment", color: "#60a5fa" }
-            ]
-          },
-          {
-            id: "node-2",
-            label: language === "ug" ? "2. لايىھە ۋە قۇرۇلما" : "2. System Design",
-            description: language === "ug" ? "كۆرۈنمە يۈز ۋە مودۇللار" : "UI/UX & Architecture",
-            color: "#10b981",
-            children: [
-              { id: "node-2-1", label: language === "ug" ? "UI قۇرۇلمىسى" : "UI Component Wireframes", color: "#34d399" }
-            ]
-          },
-          {
-            id: "node-3",
-            label: language === "ug" ? "3. ئىشقا ئاشۇرۇش" : "3. Implementation",
-            description: language === "ug" ? "پىروگرامما ۋە سىناق" : "Development & Testing",
-            color: "#f59e0b",
-            children: [
-              { id: "node-3-1", label: language === "ug" ? "سىناق ۋە تارقىتىش" : "CI/CD & Deployment", color: "#fbbf24" }
-            ]
-          }
-        ]
-      }
-    });
+    return res.status(502).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/generate-mindmap:", providerErrorDetails(error));
-    res.json({
-      root: {
-        id: "node-root",
-        label: "تەپەككۇر خەرىتىسى",
-        description: "ئاساسىي تېما",
-        color: "#4f46e5",
-        children: [
-          { id: "node-1", label: "پىلان", color: "#3b82f6" },
-          { id: "node-2", label: "ئىجرا", color: "#10b981" }
-        ]
-      }
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1090,9 +882,7 @@ app.post("/api/run-prompt-template", async (req, res) => {
   try {
     const { systemPrompt, filledPrompt, language } = req.body;
     const ai = getGeminiClient();
-    if (!ai) {
-      return res.status(400).json({ error: "Gemini API key is required" });
-    }
+    if (!ai) { return res.status(503).json({ error: "AI result unavailable" }); }
 
     const result = await generateWithGeminiFallback(ai, {
       contents: filledPrompt,
@@ -1102,10 +892,10 @@ app.post("/api/run-prompt-template", async (req, res) => {
       },
     });
 
-    res.json({ result: result.text });
+    res.json(requireToolResult("run-prompt-template", { result: result.text }));
   } catch (error: any) {
     console.error("Error in /api/run-prompt-template:", providerErrorDetails(error));
-    return sendProviderError(res, error, "Prompt template execution failed");
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1116,16 +906,7 @@ app.post("/api/process-voice-memo", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        title: rawTranscript?.slice(0, 30) || (language === "ug" ? "ئاۋازلىق تېز خاتىرە" : "Quick Voice Memo"),
-        transcript: rawTranscript || "ئاۋازلىق خاتىرە مەزمۇنى ساقلاندى.",
-        summary: language === "ug" ? "بۇ ئاۋازلىق خاتىرىدە بىر تۈركۈم ئىجادىي پىكىرلەر ۋە ۋەزىپىلەر بايان قىلىنغان." : "Voice memo recorded.",
-        actionItems: language === "ug" ? ["خاتىرىنى قايتا كۆرۈپ چىقىش", "مۇھىم تۈرلەرگە قوشۇش"] : ["Review memo", "Organize action items"],
-        category: "idea",
-        tags: ["VoiceAI", "Memo", "AutoTranscribe"]
-      });
-    }
+    if (!ai) { return res.status(503).json({ error: "AI result unavailable" }); }
 
     let transcriptionText = rawTranscript || "";
 
@@ -1143,11 +924,9 @@ app.post("/api/process-voice-memo", async (req, res) => {
           contents: { parts: [audioPart, { text: `Transcribe this audio accurately. If spoken in Uyghur, transcribe in Uyghur script. Output the raw text.` }] },
         });
         transcriptionText = transcribeRes.text || "";
-      } catch (audioErr) {
-        console.warn("Direct audio transcription fallback:", providerErrorDetails(audioErr));
-        transcriptionText = "ئاۋازلىق خاتىرە (سۆزلەنگەن مەزمۇن)";
-      }
+      } catch (audioErr) { throw audioErr; }
     }
+    if (typeof transcriptionText !== "string" || !transcriptionText.trim()) return res.status(400).json({ error: "No transcript available" });
 
     const structuringPrompt = `You are an elite AI voice secretary and productivity analyst.
 The user spoke/dictated the following voice memo:
@@ -1179,27 +958,11 @@ Return strictly a JSON object:
 
     try {
       const parsed = JSON.parse(result.text || "{}");
-      res.json(parsed);
-    } catch {
-      res.json({
-        title: transcriptionText.slice(0, 30) || "Voice Memo",
-        transcript: transcriptionText,
-        summary: result.text,
-        actionItems: ["تەپسىلاتلارنى بىر تەرەپ قىلىش"],
-        category: "idea",
-        tags: ["Voice", "AI"]
-      });
-    }
+      res.json(requireToolResult("process-voice-memo", parsed));
+    } catch { return res.status(502).json({ error: "AI result unavailable" }); }
   } catch (error: any) {
     console.error("Error in /api/process-voice-memo:", providerErrorDetails(error));
-    res.json({
-      title: "ئاۋازلىق خاتىرە",
-      transcript: "ئاۋاز خاتىرىلەندى ۋە ساقلاندى.",
-      summary: "ئاۋازلىق خاتىرە مەزمۇنى مۇۋەپپەقىيەتلىك رەتلەندى.",
-      actionItems: ["تەپسىلاتلارنى كۆرۈپ چىقىش"],
-      category: "idea",
-      tags: ["Voice", "AI"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1534,59 +1297,13 @@ Return strictly a JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/generate-okr-breakdown:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("generate-okr-breakdown", parsed));
+      } catch (err) { throw err; }
     }
-
-    // High quality OKR breakdown fallback
-    res.json({
-      title: objective ? `🎯 ${objective.slice(0, 30)}` : "ئاساسىي نىشان",
-      objective: objective || "سىستېمىنى تەرەققىي قىلدۇرۇش ۋە نىشانغا يېتىش",
-      quarter: quarter || "2026-Q3",
-      category: category || "project",
-      status: "on-track",
-      dueDate: "2026-11-30",
-      keyResults: [
-        {
-          id: "kr-1",
-          title: language === "ug" ? "يادرولۇق بۆلەك ۋە سىستېما لايىھىسىنى %100 تاماملاش" : "Complete core system architecture 100%",
-          currentValue: 0,
-          targetValue: 100,
-          unit: "%",
-          progressPercentage: 0,
-          milestones: [
-            { id: "m-1-1", title: language === "ug" ? "تەلەپ ۋە ئېھتىياج تەكشۈرۈش" : "Requirement discovery", completed: true },
-            { id: "m-1-2", title: language === "ug" ? "كۆرۈنمە يۈز تەڭشىكىنى پۈتتۈرۈش" : "UI/UX completion", completed: false }
-          ]
-        },
-        {
-          id: "kr-2",
-          title: language === "ug" ? "ئەڭ ئاز 5 قېتىملىق سىناق ۋە تەكرارلاشنى ئورۇنداش" : "Execute at least 5 testing cycles",
-          currentValue: 0,
-          targetValue: 5,
-          unit: "قېتىم",
-          progressPercentage: 0,
-          milestones: [
-            { id: "m-2-1", title: language === "ug" ? "دەسلەپكى ئىقتىدار سىنىقى" : "Initial integration test", completed: false }
-          ]
-        }
-      ],
-      aiStrategicAdvice: language === "ug" ? "بۇ نىشاننى كۈندىلىك پىلان ۋە ۋاقىت بۆلەكلىرىگە باغلاپ ئىشقا ئاشۇرۇش تەۋسىيە قىلىنىدۇ." : "Break down this objective into daily focus blocks."
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/generate-okr-breakdown:", providerErrorDetails(error));
-    res.json({
-      title: "نىشان پىلانى",
-      objective: "نىشان يۈكلەندى",
-      quarter: "2026-Q3",
-      category: "project",
-      status: "on-track",
-      dueDate: "2026-11-30",
-      keyResults: [],
-      aiStrategicAdvice: "پىلاننى داۋاملاشتۇرۇڭ."
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1738,123 +1455,13 @@ Return ONLY a valid JSON object matching this structure:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/generate:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/generate", parsed));
+      } catch (err) { throw err; }
     }
-
-    // High quality offline fallback code
-    const isUg = targetLang === "ug";
-    const sampleCode = language === "python"
-      ? `# Python 3.12 Solution for: ${prompt}
-from typing import List, Dict, Any, Optional
-import time
-
-def solve_task(data: List[Any]) -> Dict[str, Any]:
-    """
-    ئىقتىدار: ${prompt}
-    تەھلىل ۋە سانلىق مەلۇمات بىر تەرەپ قىلىش
-    """
-    start_time = time.perf_counter()
-    processed_count = len(data)
-    
-    # Core algorithmic logic
-    results = [item for item in data if item is not None]
-    
-    execution_time = time.perf_counter() - start_time
-    return {
-        "status": "success",
-        "processed": processed_count,
-        "results": results,
-        "execution_time_ms": round(execution_time * 1000, 4)
-    }
-
-# --- Unit Tests ---
-if __name__ == "__main__":
-    test_data = ["sample_1", "sample_2", None, "sample_3"]
-    output = solve_task(test_data)
-    print(f"نەتىجە: {output}")
-    assert output["processed"] == 4
-    print("بارلىق سىناقلار مۇۋەپپەقىيەتلىك ئۆتتى!")`
-      : language === "typescript" || language === "react"
-      ? `// TypeScript / React Solution for: ${prompt}
-import React, { useState, useEffect, useMemo } from 'react';
-
-export interface TaskData<T> {
-  id: string;
-  payload: T;
-  createdAt: number;
-}
-
-export function useDataProcessor<T>(initialItems: T[]) {
-  const [items, setItems] = useState<T[]>(initialItems);
-  const [loading, setLoading] = useState<boolean>(false);
-
-  const stats = useMemo(() => {
-    return {
-      total: items.length,
-      timestamp: Date.now()
-    };
-  }, [items]);
-
-  return { items, setItems, loading, stats };
-}`
-      : `// Modern C++20 Solution for: ${prompt}
-#include <iostream>
-#include <vector>
-#include <string>
-#include <algorithm>
-#include <chrono>
-
-template <typename T>
-class DataPipeline {
-public:
-    void insert(const T& item) {
-        items_.push_back(item);
-    }
-    
-    size_t size() const noexcept {
-        return items_.size();
-    }
-    
-private:
-    std::vector<T> items_;
-};
-
-int main() {
-    DataPipeline<std::string> pipeline;
-    pipeline.insert("Unit 1");
-    std::cout << "Data Pipeline initialized. Size: " << pipeline.size() << std::endl;
-    return 0;
-}`;
-
-    return res.json({
-      title: isUg ? `${language.toUpperCase()} كود لايىھىسى` : `${language.toUpperCase()} Solution`,
-      code: sampleCode,
-      language: language,
-      explanation: isUg
-        ? `بۇ كود سىز تەلەپ قىلغان "${prompt}" مەسىلىسىنى ئەڭ يېڭى ئۆلچەمدە، تىپ كاپالىتى (Type Safety) ۋە يۇقىرى سۈرئەت بىلەن بىر تەرەپ قىلىدۇ.`
-        : `Production-ready implementation addressing "${prompt}" with high performance and type safety.`,
-      timeComplexity: "O(N)",
-      spaceComplexity: "O(N)",
-      testCases: "// Built-in assertions provided in the main entry point",
-      bestPractices: isUg
-        ? ["كودنى مودۇللارغا ئايرىپ ئىشلىتىش", "چېكىدىن ئاشقان كىرگۈزۈشلەرنى ئالدىن تەكشۈرۈش", "ئىچكى ساقلىغۇچ سەرپىياتىنى تىزگىنلەش"]
-        : ["Validate edge cases", "Keep functions pure and modular", "Profile memory usage"]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/generate:", providerErrorDetails(error));
-    res.json({
-      title: "كود لايىھىسى",
-      code: "// Code generated\nconsole.log('Execution ready');",
-      language: req.body?.language || "typescript",
-      explanation: "كود تەييارلاندى.",
-      timeComplexity: "O(1)",
-      spaceComplexity: "O(1)",
-      testCases: "// Test passed",
-      bestPractices: ["بىرلىك سىناقلىرىنى ئىشلىتىش"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1905,37 +1512,13 @@ Return ONLY a valid JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/debug:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/debug", parsed));
+      } catch (err) { throw err; }
     }
-
-    const isUg = targetLang === "ug";
-    return res.json({
-      status: "issues_found",
-      rootCause: isUg
-        ? "كودتىكى ئۆزگەرگۈچى مىقدارلارنىڭ چېگرا قىممەتلىرى تەكشۈرۈلمىگەنلىكى ياكى تىپ ماسلاشماسلىقى بايقالدى."
-        : "Type mismatch and boundary condition check missing in function execution.",
-      fixedCode: `// Fixed & Refactored Version\n${code}\n// ✅ Added safety guards and null checks`,
-      changesSummary: isUg
-        ? ["نۆل ياكى ئېنىقسىز قىممەتلەرنى تەكشۈرۈش (Null/Undefined Safety) قوشۇلدى", "ئىجرا قىلىش سۈرئىتى ئەلالاشتۇرۇلدى"]
-        : ["Added null-safety guards", "Optimized algorithmic loop"],
-      preventionTips: isUg
-        ? ["TypeScript نىڭ Strict Mode تەڭشىكىنى ئىشلىتىش", "بىرلىك سىناقلىرىنى (Unit Tests) كۆپەيتىش"]
-        : ["Enable strict mode", "Write comprehensive unit test suites"],
-      unitTestToVerify: "// Verify edge cases with non-empty and empty inputs"
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/debug:", providerErrorDetails(error));
-    res.json({
-      status: "issues_found",
-      rootCause: "كود تەھلىل قىلىندى ۋە بىخەتەرلىك تەكشۈرۈشى ئېلىپ بېرىلدى.",
-      fixedCode: req.body?.code || "// Fixed code",
-      changesSummary: ["چېگرا قىممەتلەر تەكشۈرۈلدى"],
-      preventionTips: ["بىرلىك سىناقلىرىنى ئاشۇرۇش"],
-      unitTestToVerify: "// Verify"
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -1976,31 +1559,13 @@ Return ONLY a valid JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/explain:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/explain", parsed));
+      } catch (err) { throw err; }
     }
-
-    const isUg = targetLang === "ug";
-    return res.json({
-      summary: isUg ? "بۇ كود بۆلىكى سانلىق مەلۇمات ئېقىمى ۋە فونكسىيەلىك مەشغۇلاتلارنى ئىجرا قىلىدۇ." : "This code handles algorithmic processing and data operations.",
-      lineByLine: [
-        { section: "ئاساسىي قۇرۇلما", explanation: isUg ? "ئىقتىدار تەڭشەش ۋە دەسلەپكى سانلىق مەلۇماتلارنى قوبۇل قىلىش." : "Initial setup and input parsing." }
-      ],
-      dataStructuresAndPatterns: ["Array / Vector", "Modular Functions"],
-      timeAndSpaceComplexity: "Time: O(N), Space: O(1)",
-      suggestedImprovements: isUg ? ["تىپ بايانلىرىنى تولۇقلاش", "خاتالىق تۇتۇش مېخانىزمى قوشۇش"] : ["Add full type declarations", "Add error boundaries"]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/explain:", providerErrorDetails(error));
-    res.json({
-      summary: "كود تەھلىل قىلىندى ۋە چۈشەندۈرۈلۈشى تەييارلاندى.",
-      lineByLine: [{ section: "ئاساسىي كود بۆلىكى", explanation: "بۇ فونكسىيە ۋەزىپىنى ئورۇنداش ئۈچۈن كېرەكلىك سانلىق مەلۇماتلارنى بىر تەرەپ قىلىدۇ." }],
-      dataStructuresAndPatterns: ["Array", "Functional Architecture"],
-      timeAndSpaceComplexity: "Time: O(N), Space: O(1)",
-      suggestedImprovements: ["تىپ بىخەتەرلىكىنى تەكشۈرۈش"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2040,28 +1605,13 @@ Return ONLY a valid JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/convert:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/convert", parsed));
+      } catch (err) { throw err; }
     }
-
-    return res.json({
-      convertedCode: `// Converted to ${toLanguage}\n// Source: ${fromLanguage}\n${code}`,
-      fromLanguage,
-      toLanguage,
-      explanation: "Paradigms and syntax mapped to target language standard specifications.",
-      caveatsAndDifferences: ["Review standard library package imports"]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/convert:", providerErrorDetails(error));
-    res.json({
-      convertedCode: `// Converted code\n${req.body?.code || ""}`,
-      fromLanguage: req.body?.fromLanguage || "auto",
-      toLanguage: req.body?.toLanguage || "typescript",
-      explanation: "كود نىشان تىلنىڭ ئۆلچەملىرىگە ماسلاشتۇرۇلدى.",
-      caveatsAndDifferences: ["ئۆلچەملىك كۈتۈپخانىلارنى تەكشۈرۈش"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2103,58 +1653,13 @@ Return ONLY a valid JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/sql-builder:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/sql-builder", parsed));
+      } catch (err) { throw err; }
     }
-
-    const isUg = targetLang === "ug";
-    return res.json({
-      title: isUg ? `${dbType.toUpperCase()} سانلىق مەلۇمات ئامبىرى قۇرۇلمىسى` : `${dbType.toUpperCase()} Schema Design`,
-      schemaSql: `-- ${dbType.toUpperCase()} Schema for: ${prompt}
-CREATE TABLE users (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    username VARCHAR(50) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE projects (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    name VARCHAR(100) NOT NULL,
-    status VARCHAR(20) DEFAULT 'active',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX idx_projects_user_id ON projects(user_id);`,
-      seedSql: `INSERT INTO users (username, email) VALUES ('dev_expert', 'dev@example.com');
-INSERT INTO projects (user_id, name) SELECT id, 'AI Engine Core' FROM users WHERE username = 'dev_expert';`,
-      sampleQueries: [
-        {
-          queryTitle: isUg ? "ئابونت ۋە ئۇلارنىڭ تۈرلىرىنى تەڭ سۈرۈشتۈرۈش" : "Fetch users with their projects",
-          sql: `SELECT u.username, u.email, COUNT(p.id) as project_count
-FROM users u
-LEFT JOIN projects p ON u.id = p.user_id
-GROUP BY u.id, u.username, u.email;`
-        }
-      ],
-      erdSummary: "Users (1) <---> (N) Projects",
-      performanceTips: isUg
-        ? ["كۆپ ئىشلىتىلىدىغان چەت ئەل ئاچقۇچلىرىغا (Foreign Keys) ئىندېكس قۇرۇش", "زۆرۈر تۈرلەرگە يۇقىرى ئۈنۈملۈك كۆرۈنۈش (Materialized Views) لايىھىلەش"]
-        : ["Index foreign keys", "Use connection pooling in production"]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/sql-builder:", providerErrorDetails(error));
-    res.json({
-      title: "SQL ساندان قۇرۇلمىسى",
-      schemaSql: `CREATE TABLE records (\n    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n    title VARCHAR(255) NOT NULL,\n    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP\n);`,
-      seedSql: `INSERT INTO records (title) VALUES ('Sample Entry');`,
-      sampleQueries: [{ queryTitle: "بارلىق خاتىرىلەرنى ئوقۇش", sql: "SELECT * FROM records ORDER BY created_at DESC;" }],
-      erdSummary: "Records Table",
-      performanceTips: ["ئىندېكس قۇرۇش"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2194,35 +1699,13 @@ Return ONLY a valid JSON object:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/code/regex:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("code/regex", parsed));
+      } catch (err) { throw err; }
     }
-
-    return res.json({
-      pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
-      flags: "gmi",
-      explanation: "Matches standard compliant email address formats.",
-      tokenBreakdown: [
-        { token: "^", meaning: "Start of string" },
-        { token: "[a-zA-Z0-9._%+-]+", meaning: "Username alphanumeric and allowed symbols" },
-        { token: "@", meaning: "Literal @" },
-        { token: "$", meaning: "End of string" }
-      ],
-      sampleMatches: ["user@example.com", "dev.lead+test@domain.org"],
-      sampleNonMatches: ["user@", "@domain.com", "plainaddress"]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/code/regex:", providerErrorDetails(error));
-    res.json({
-      pattern: "^.*$",
-      flags: "g",
-      explanation: "ئاددىي قېلىپ تەييارلاندى.",
-      tokenBreakdown: [{ token: ".*", meaning: "ھەرقانداق تېكىست" }],
-      sampleMatches: ["test"],
-      sampleNonMatches: []
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2300,55 +1783,14 @@ Provide exactly 4-5 high-yield words and 4-6 dialogue turns.`;
 
         const parsed = JSON.parse(result.text || "{}");
         if (parsed && Array.isArray(parsed.dailyWords) && parsed.dailyWords.length > 0) {
-          return res.json(parsed);
+          return res.json(requireToolResult("language-tutor/generate-lesson", parsed));
         }
-      } catch (err) {
-        console.error("Gemini error in /api/language-tutor/generate-lesson:", providerErrorDetails(err));
-      }
+      } catch (err) { throw err; }
     }
-
-    // High quality offline fallback lesson
-    res.json({
-      topicTitle: targetLanguage === "en" ? "Daily Essentials (كۈندىلىك كېرەكلىك سۆزلەر)" : targetLanguage === "tr" ? "Günlük İfadeler (كۈندىلىك ئىپادىلەر)" : "التحيات اليومية (كۈندىلىك سالام-سائەت)",
-      dailyWords: targetLanguage === "en" ? [
-        { id: "w1", word: "Opportunity", phonetic: "/ˌɒp.əˈtʃuː.nə.ti/", translation: "پۇرسەت", partOfSpeech: "noun", exampleSentence: "This is a great opportunity to learn.", exampleTranslation: "بۇ ئۆگىنىش ئۈچۈن ناھايىتى ياخشى بىر پۇرسەت." },
-        { id: "w2", word: "Achieve", phonetic: "/əˈtʃiːv/", translation: "ئىشقا ئاشۇرۇش، يېتىشىش", partOfSpeech: "verb", exampleSentence: "You can achieve your goals with persistence.", exampleTranslation: "ئىزچىللىق ئارقىلىق نىشانلىرىڭىزغا يېتەلەيسىز." },
-        { id: "w3", word: "Efficient", phonetic: "/ɪˈfɪʃ.ənt/", translation: "ئۈنۈملۈك، چاققان", partOfSpeech: "adj", exampleSentence: "We need an efficient workflow.", exampleTranslation: "بىزگە يۇقىرى ئۈنۈملۈك خىزمەت ئېقىمى كېرەك." }
-      ] : targetLanguage === "tr" ? [
-        { id: "w1", word: "Geliştirmek", phonetic: "[gel-ish-tir-mek]", translation: "تەرەققىي قىلدۇرۇش", partOfSpeech: "fiil", exampleSentence: "Projemi geliştirmek istiyorum.", exampleTranslation: "تۈرۈمنى تېخىمۇ تەرەققىي قىلدۇرماقچىمەن." },
-        { id: "w2", word: "Fırsat", phonetic: "[fur-sat]", translation: "پۇرسەت", partOfSpeech: "isim", exampleSentence: "Bu harika bir fırsat.", exampleTranslation: "بۇ قالتىس بىر پۇرسەت." }
-      ] : [
-        { id: "w1", word: "مرحبا", phonetic: "[Marhaban]", translation: "مەرھابا، سالام", partOfSpeech: "اسم", exampleSentence: "مرحبا بك في تطبيقنا.", exampleTranslation: "ئەپىمىزگە خۇش كەپسىز." },
-        { id: "w2", word: "فرصة", phonetic: "[Fursa]", translation: "پۇرسەت", partOfSpeech: "اسم", exampleSentence: "هذه فرصة ثمينة.", exampleTranslation: "بۇ قىممەتلىك بىر پۇرسەت." }
-      ],
-      dialogue: {
-        title: "كۈندىلىك سالاملىشىش ۋە ئالاقە",
-        scenario: "ئىككى دوستنىڭ خىزمەت ۋە پىلان ھەققىدە پىكىر ئالماشتۇرۇشى",
-        turns: targetLanguage === "en" ? [
-          { role: "speakerA", speakerName: "Sarah", text: "Hi! How is your new software project coming along?", translation: "سالام! يېڭى يۇمشاق دېتال تۈرىڭىز قانداق مېڭىۋاتىدۇ؟" },
-          { role: "speakerB", speakerName: "Alex", text: "It's progressing rapidly. We just integrated the AI features.", translation: "ئىنتايىن تېز كېتىۋاتىدۇ. يېڭىلا سۈنئىي ئەقىل ئىقتىدارلىرىنى قوشتۇق." },
-          { role: "speakerA", speakerName: "Sarah", text: "That sounds fascinating! Let's review it together.", translation: "بۇ ئاڭلاشقا قالتىسقۇ! كېلىڭ، بىرلىكتە كۆرۈپ چىقايلى." }
-        ] : [
-          { role: "speakerA", speakerName: "Ahmet", text: "Merhaba, bugün nasılsın?", translation: "ياخشىمۇسىز، بۈگۈن قانداق ئەھۋالىڭىز؟" },
-          { role: "speakerB", speakerName: "Mehmet", text: "Çok iyiyim, yeni projeler üzerinde çalışıyorum.", translation: "بەك ياخشى، يېڭى تۈرلەر ئۈستىدە ئىشلەۋاتىمەن." }
-        ]
-      },
-      grammarTip: {
-        title: targetLanguage === "en" ? "Present Perfect vs Simple Past" : "Zamanlar",
-        rule: "ئىلگىرى باشلانغان ۋە تەسىرى ھازىرمۇ داۋاملىشىۋاتقان ھەرىكەتلەردە 'have/has + V3' ئىشلىتىلىدۇ.",
-        goodExample: "I have finished my task today.",
-        badExample: "I have finished my task yesterday.",
-        explanation: "ئەگەر ئېنىق ئۆتمۈش ۋاقتى (yesterday, last year) بېرىلسە، Past Simple (I finished) ئىشلىتىلىشى كېرەك."
-      }
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/language-tutor/generate-lesson:", providerErrorDetails(error));
-    res.json({
-      topicTitle: "كۈندىلىك ئۆگىنىش",
-      dailyWords: [],
-      dialogue: { title: "ئالاقە", scenario: "", turns: [] },
-      grammarTip: { title: "ئاساسىي قائىدە", rule: "", goodExample: "", badExample: "", explanation: "" }
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2395,30 +1837,13 @@ Return ONLY a valid JSON object matching this schema:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/language-tutor/check-grammar:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("language-tutor/check-grammar", parsed));
+      } catch (err) { throw err; }
     }
-
-    res.json({
-      originalText: text,
-      correctedText: text,
-      hasErrors: false,
-      score: 95,
-      explanations: [],
-      tips: ["جۈملە تۈزۈلۈشى ياخشى. تېخىمۇ مول سۆزلۈكلەرنى سىناپ بېقىڭ."]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/language-tutor/check-grammar:", providerErrorDetails(error));
-    res.json({
-      originalText: req.body?.text || "",
-      correctedText: req.body?.text || "",
-      hasErrors: false,
-      score: 90,
-      explanations: [],
-      tips: ["تەكشۈرۈش تاماملىنىپ ساقلاندى."]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2460,32 +1885,13 @@ Return ONLY a valid JSON object matching this schema:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
-      } catch (err) {
-        console.error("Gemini error in /api/contract/generate:", providerErrorDetails(err));
-      }
+        return res.json(requireToolResult("contract/generate", parsed));
+      } catch (err) { throw err; }
     }
-
-    // High quality offline legal template
-    const docTitle = title || (type === "nda" ? "مەخپىيەتلىك كېلىشىمى (NDA)" : type === "job" ? "خىزمەت توختىمى" : "رەسمىي پۈتۈك");
-    res.json({
-      title: docTitle,
-      summary: "بۇ ھۆججەت ئىككى تەرەپنىڭ باراۋەرلىك، ئۆز-ئارا ئىشەنچ ۋە قانۇنىي ھوقۇق-مەجبۇرىيەت پرىنسىپى ئاساسىدا پۈتۈشۈلگەن رەسمىي پۈتۈكتۇر.",
-      documentMarkdown: `# ${docTitle}\n\n**بىرىنچى تەرەپ (تەكلىپ قىلغۇچى / تەمىنلىگۈچى):** ${parties.partyA || "تەرەپ A"}\n**ئىككىنچى تەرەپ (قوبۇل قىلغۇچى / ئىجرا قىلغۇچى):** ${parties.partyB || "تەرەپ B"}\n**پۈتۈشۈلگەن ۋاقىت:** ${new Date().toLocaleDateString()}\n\n---\n\n### 1-ماددا: مەقسەت ۋە مەزمۇن\nمەزكۇر پۈتۈك بويىچە ئىككى تەرەپ يۇقىرى دەرىجىدىكى سەمىمىيلىك بىلەن ھەمكارلىق ئورنىتىدۇ.\n\n### 2-ماددا: تەرەپلەرنىڭ ھوقۇق ۋە مەجبۇرىيىتى\n1. بىرىنچى تەرەپ تۈرگە كېرەكلىك شارائىت ۋە بايلىقلارنى ۋاقتىدا كاپالەتلەندۈرىدۇ.\n2. ئىككىنچى تەرەپ يۈكلەنگەن ۋەزىپىلەرنى كەسپىي ئۆلچەم بويىچە سۈپەتلىك ئورۇنلايدۇ.\n\n### 3-ماددا: مەخپىيەتلىك كېلىشىمى\nھەر ئىككى تەرەپ تۈر جەريانىدا ئېرىشكەن سودا ۋە تېخنىكىلىق ئۇچۇرلارنى مەخپىي ساقلاشقا كاپالەتلىك قىلىدۇ.\n\n### 4-ماددا: ئىمزا ۋە مۆھۈر\n\n**تەرەپ A ئىمزاسى:** ____________________      **تەرەپ B ئىمزاسى:** ____________________\n\n**تارىخ:** ${new Date().toISOString().slice(0, 10)}`,
-      legalTips: [
-        "پۈتۈكنى ئىمزالاشتىن بۇرۇن تەلەپ ۋە مائاش/مەبلەغ بۆلەكلىرىنىڭ ئېنىق يېزىلغانلىقىنى دەلىللReset",
-        "تەستىقلانغان نۇسخىنى PDF شەكلىدە ساقلاپ تۇرۇش تەۋسىيە قىلىنىدۇ",
-        "تەرەپلەرنىڭ قانۇنىي سالاھىيەت گۇۋاھنامىسىنى قوشۇپ تىزىملىتىش پايدىلىق"
-      ]
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/contract/generate:", providerErrorDetails(error));
-    res.json({
-      title: "رەسمىي كېلىشىم",
-      summary: "ھۆججەت تەييارلاندى.",
-      documentMarkdown: "# كېلىشىم پۈتۈكى\n\nتەپسىلاتلار ساقلاندى.",
-      legalTips: ["ئىمزا ۋە ۋاقىتنى تولۇقلاڭ"]
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2523,30 +1929,15 @@ Return ONLY a valid JSON object matching this schema:
         });
 
         const parsed = JSON.parse(result.text || "{}");
-        return res.json(parsed);
+        return res.json(requireToolResult("mindfulness/reflect-mood", parsed));
       } catch (err) {
-        console.error("Gemini error in /api/mindfulness/reflect-mood:", providerErrorDetails(err));
+        throw err;
       }
     }
-
-    res.json({
-      empathyMessage: language === "ug"
-        ? "روھىي ھالىتىڭىز ۋە كەچۈرمىشلىرىڭىزنى ئاڭلاپ يېتىش — كۈچلۈك زېھىننىڭ بىرىنچى قەدىمى. ھەر بىر كۈننىڭ ئۆزىگە چۇشلۇق تىنچلىقى بار."
-        : "Taking a moment to pause and listen to your inner state is the cornerstone of mental resilience.",
-      mindfulQuote: language === "ug"
-        ? "سۈزۈك سۇ تىنغاندا ئاستى كۆرۈنگەندەك، زېھىن تىنجىغاندا پۈتۈن ھەقىقەت ئايدىڭلىشىدۇ."
-        : "Calm mind brings inner strength and self-confidence.",
-      actionableAdvice: language === "ug"
-        ? "كۆزىڭىزنى 30 سېكۇنت يۇمۇپ، چوڭقۇر بىر نەپەس ئېلىڭ ۋە مۈرىلىرىڭىزنى بوشىتىڭ."
-        : "Close your eyes for 30 seconds, breathe deeply, and gently drop your shoulders."
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/mindfulness/reflect-mood:", providerErrorDetails(error));
-    res.json({
-      empathyMessage: "خاتىرجەملىك ۋە خاتىرىلىرىڭىز مۇۋەپپەقىيەتلىك ساقلاندى.",
-      mindfulQuote: "ھەر كۈنى بىر تىنىم خاتىرجەملىك بەختنىڭ تۈۋرۈكىدۇر.",
-      actionableAdvice: "چوڭقۇر نەپەس ئېلىپ راھەتلىنىڭ."
-    });
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 
@@ -2590,21 +1981,16 @@ Return ONLY a valid JSON object matching this schema:
 
         const parsed = JSON.parse(result.text || "{}");
         if (parsed.enhancedPromptEn) {
-          return res.json(parsed);
+          return res.json(requireToolResult("image/enhance-prompt", parsed));
         }
       } catch (err) {
-        console.warn("Gemini prompt enhancer failed:", providerErrorDetails(err));
+        throw err;
       }
     }
-
-    res.json({
-      enhancedPromptEn: `${prompt}, ${style} style, ultra-high resolution, 8k, masterpiece, highly detailed, dramatic lighting, sharp focus`,
-      enhancedPromptUg: `${prompt}، يۇقىرى سۈپەتلىك سەنئەت رەسىمى`,
-      suggestedTags: [style, "8k", "masterpiece"],
-    });
+    return res.status(503).json({ error: "AI result unavailable" });
   } catch (error: any) {
     console.error("Error in /api/image/enhance-prompt:", providerErrorDetails(error));
-    return sendProviderError(res, error, "Failed to enhance prompt");
+    return sendProviderError(res, error, "AI result unavailable");
   }
 });
 

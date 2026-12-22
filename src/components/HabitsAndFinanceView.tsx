@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -45,6 +46,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
   const [activeTab, setActiveTab] = useState<'habits' | 'finance'>('habits');
   const [showAddHabitModal, setShowAddHabitModal] = useState(false);
   const [showAddTxModal, setShowAddTxModal] = useState(false);
@@ -113,6 +115,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
   };
 
   const handleGetAiAdvice = async () => {
+    setToolError(false);
     setIsAdvising(true);
     try {
       const res = await fetch('/api/finance-advisor', {
@@ -124,13 +127,9 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
           language: lang,
         }),
       });
-      const data = await res.json();
-      setAdviceResult({
-        advice: data.advice || 'Financial status is healthy and on track.',
-        tips: data.actionableTips || ['Track software subscriptions monthly'],
-      });
-    } catch (e) {
-      console.error('Advisor error:', e);
+      const data = await readToolResult(res, 'finance-advisor');
+      setAdviceResult({ advice: data.advice, tips: Array.isArray(data.actionableTips) ? data.actionableTips.filter((x:unknown)=>typeof x==='string') : [] });
+    } catch { setToolError(true);
     } finally {
       setIsAdvising(false);
     }
@@ -148,6 +147,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   return (
     <div id="habits-finance-container" className="space-y-6 pb-12">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="space-y-1">

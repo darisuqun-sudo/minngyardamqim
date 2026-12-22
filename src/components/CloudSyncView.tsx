@@ -19,6 +19,7 @@ import {
   Laptop,
 } from 'lucide-react';
 import { AppLanguage, CloudSyncSnapshot } from '../types';
+import { applyLocalBackup, collectLocalBackup, parseLocalBackup, maxLocalBackupBytes, type BackupEntries } from '../localWorkspaceBackup';
 
 interface CloudSyncViewProps {
   lang: AppLanguage;
@@ -43,62 +44,20 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
-  const [copiedJson, setCopiedJson] = useState<boolean>(false);
+  const [pendingRestore, setPendingRestore] = useState<BackupEntries | null>(null);
 
   // WebDAV state
   const [webdavUrl, setWebdavUrl] = useState<string>(() => localStorage.getItem('app_webdav_url') || '');
   const [webdavUser, setWebdavUser] = useState<string>(() => localStorage.getItem('app_webdav_user') || '');
-  const [webdavStatus, setWebdavStatus] = useState<'idle' | 'connected' | 'testing'>('idle');
-
-  // Collect entire application state from localStorage
-  const collectFullApplicationState = () => {
-    const backupKeys = [
-      'app_tasks',
-      'app_notes',
-      'app_chat_sessions',
-      'app_calendar_events',
-      'app_knowledge_docs',
-      'app_blueprints',
-      'app_habits',
-      'app_transactions',
-      'app_budget_goals',
-      'app_flashcard_decks',
-      'app_mind_maps',
-      'app_prompt_templates',
-      'app_standup_records',
-      'app_voice_memos',
-      'app_okr_goals',
-      'app_web_articles',
-      'app_mindfulness_journal',
-      'gemini_selected_model',
-      'app_theme_mode',
-      'app_lang',
-    ];
-
-    const payload: Record<string, any> = {
-      appId: 'smart-assistant-build',
-      exportedAt: new Date().toISOString(),
-      version: '3.0',
-      data: {},
-    };
-
-    backupKeys.forEach((key) => {
-      const val = localStorage.getItem(key);
-      if (val !== null) {
-        try {
-          payload.data[key] = JSON.parse(val);
-        } catch {
-          payload.data[key] = val;
-        }
-      }
-    });
-
-    return payload;
-  };
+  const [webdavStatus, setWebdavStatus] = useState(false);
 
   const handleCreateSnapshot = () => {
     setIsExporting(true);
-    const fullState = collectFullApplicationState();
+    let fullState: ReturnType<typeof collectLocalBackup>;
+    try { fullState = collectLocalBackup(localStorage); } catch {
+      setImportStatus(lang === 'ug' ? 'زاپاسلاش مۇۋەپپەقىيەتلىك بولمىدى؛ سانلىق مەلۇمات ئۆزگەرمىدى.' : 'Backup could not be created. Existing data is unchanged.');
+      setIsExporting(false); return;
+    }
     const jsonStr = JSON.stringify(fullState, null, 2);
     const sizeKb = Math.round(new Blob([jsonStr]).size / 1024);
 
@@ -127,8 +86,12 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
     };
 
     const nextSnapshots = [newSnapshot, ...snapshots.slice(0, 9)];
-    setSnapshots(nextSnapshots);
-    localStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
+    try {
+      localStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
+      setSnapshots(nextSnapshots);
+    } catch {
+      setImportStatus(lang === 'ug' ? 'يەرلىك نۇسخا تىزىملىكىگە ساقلىغىلى بولمىدى؛ JSON ھۆججىتىنى چۈشۈرۈۋېلىڭ.' : 'Local snapshot storage is full; keep the downloaded JSON file.');
+    }
 
     // Trigger file download
     const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
@@ -143,41 +106,31 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   };
 
   const handleRestoreFromSnapshot = (rawJson: string) => {
+    setPendingRestore(null); setImportStatus(null);
+    try { setPendingRestore(parseLocalBackup(rawJson)); }
+    catch { setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت ماس كەلمىدى؛ مەلۇمات ئۆزگەرمىدى.' : 'Invalid backup. No data was changed.'); }
+  };
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
     try {
-      const parsed = JSON.parse(rawJson);
-      if (!parsed || !parsed.data) {
-        throw new Error('Invalid backup file');
-      }
-
-      Object.entries(parsed.data).forEach(([key, val]) => {
-        if (typeof val === 'string') {
-          localStorage.setItem(key, val);
-        } else {
-          localStorage.setItem(key, JSON.stringify(val));
-        }
-      });
-
-      setImportStatus(lang === 'ug' ? '✅ سانلىق مەلۇماتلار مۇۋەپپەقىيەتلىك ئەسلىگە كەلتۈرۈلدى! بەت قايتا يۈكلىنىۋاتىدۇ...' : 'Restored successfully! Reloading...');
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
-    } catch (e: any) {
-      setImportStatus(lang === 'ug' ? '❌ خاتالىق: زاپاس ھۆججەت فورماتى توغرا ئەمەس.' : 'Failed to parse backup JSON.');
+      applyLocalBackup(localStorage, pendingRestore);
+      setPendingRestore(null);
+      window.location.reload();
+    } catch {
+      setImportStatus(lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.' : 'Restore failed. Check browser storage before retrying.');
+      setPendingRestore(null);
     }
   };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        handleRestoreFromSnapshot(content);
-      }
-    };
-    reader.readAsText(file);
+    setPendingRestore(null);
+    if (file.size > maxLocalBackupBytes) {
+      setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت بەك چوڭ.' : 'Backup file is too large.');
+      return;
+    }
+    try { handleRestoreFromSnapshot(await file.text()); }
+    catch { setImportStatus(lang === 'ug' ? 'ھۆججەت ئوقۇلمىدى.' : 'Could not read backup file.'); }
   };
 
   const handleDeleteSnapshot = (id: string) => {
@@ -197,12 +150,12 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
               <span>{lang === 'ug' ? 'سانلىق مەلۇمات مۇستەقىللىقى & زاپاسلاش' : 'Data Sovereignty & Local-First Sync'}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {lang === 'ug' ? '☁️ بىر كۇنۇپكا بىلەن بۇلۇتقا ماس قەدەملەش ۋە زاپاسلاش' : 'Cloud Sync & Unified Backup Hub'}
+              {lang === 'ug' ? '☁️ يەرلىك زاپاسلاش ۋە ئەسلىگە كەلتۈرۈش' : 'Local Backup & Restore'}
             </h2>
             <p className="mt-2 text-sm text-sky-100 max-w-2xl leading-relaxed">
               {lang === 'ug'
-                ? 'بارلىق ۋەزىپىلەر، كالېندار، كودلار، پىلانلار، سۆھبەت خاتىرىلىرى ۋە شەخسىي تەڭشەكلەرنى بىر كۇنۇپكا بىلەن تولۇق زاپاسلاڭ ۋە ئەسلىگە كەلتۈرۈڭ.'
-                : 'Zero vendor lock-in. Export, snapshot, and restore your entire productivity system with one click or link to Google Drive.'}
+                ? 'قورال خاتىرىلىرى، سۆھبەت، پىلان، كۈندىلىك خاتىرە ۋە تاللانغان تەڭشەكلەرنى JSON ھۆججىتىگە ساقلاڭ. بۇ ساندان، رەسىم ئامبىرى، پارول ياكى بۇلۇت نۇسخىسى ئەمەس.'
+                : 'Export local workspace records, chats, journal and selected preferences to a private JSON file. This is not a database, image gallery, credential or cloud backup.'}
             </p>
           </div>
 
@@ -236,6 +189,11 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
         </div>
       )}
 
+      {pendingRestore && <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 text-slate-900 p-4 space-y-3">
+        <p>{lang === 'ug' ? pendingRestore.length + ' بۆلەك تەكشۈرۈلدى. تەستىقلىسىڭىز بۇ بۆلەكلەرنىڭ مەۋجۇت خاتىرىلىرى ئالماشتۇرۇلىدۇ؛ باشقا بۆلەكلەر ساقلىنىدۇ.' : pendingRestore.length + ' sections validated. Confirm to replace only these sections; omitted sections are preserved.'}</p>
+        <div className="flex gap-3"><button className="rounded-lg bg-indigo-700 text-white px-4 py-2" onClick={confirmRestore}>{lang === 'ug' ? 'ئەسلىگە كەلتۈرۈشنى تەستىقلاش' : 'Confirm restore'}</button>
+        <button className="rounded-lg border border-slate-400 px-4 py-2" onClick={() => setPendingRestore(null)}>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button></div>
+      </section>}
       {/* Main Grid: Backup Actions & WebDAV Bridge */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Quick Backup & Restore Cards */}
@@ -248,8 +206,8 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
               {lang === 'ug'
-                ? 'ئىلگىرى چۈشۈرۈۋالغان SmartAI_Full_Backup.json ھۆججىتىنى تاللاڭ، سىستېما بارلىق سانلىق مەلۇماتلارنى شۇ ھامان ئەسلىگە كەلتۈرىدۇ.'
-                : 'Upload a previously generated backup JSON file to immediately hydrate all sessions and databases.'}
+                ? 'زاپاس JSON ھۆججىتىنى تاللاڭ، تەكشۈرگەندىن كېيىن ئۆزىڭىز تەستىقلاڭ.'
+                : 'Select a backup JSON file. Review it and confirm before replacing any saved sections.'}
             </p>
 
             <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors bg-slate-50 dark:bg-slate-800/40">
@@ -310,12 +268,11 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
               <button
                 onClick={() => {
-                  setWebdavStatus('testing');
-                  setTimeout(() => setWebdavStatus('connected'), 1000);
+                  setWebdavStatus(true);
                 }}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
-                {webdavStatus === 'testing' ? (lang === 'ug' ? 'تەڭشەك سىنىلىۋاتىدۇ...' : 'Testing...') : webdavStatus === 'connected' ? (lang === 'ug' ? '✅ تەڭشەك ساقلاندى' : 'Saved') : (lang === 'ug' ? 'ئۇلىنىشنى ساقلاش' : 'Save Connection')}
+                {webdavStatus ? (lang === 'ug' ? 'تەڭشەك ساقلاندى؛ ئۇلىنىش سىنالمىدى' : 'Settings saved; connection not tested') : (lang === 'ug' ? 'ئۇلىنىشنى ساقلاش' : 'Save Connection')}
               </button>
             </div>
           </div>

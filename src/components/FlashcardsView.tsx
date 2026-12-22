@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   BrainCircuit,
@@ -36,6 +37,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const isRTL = lang === 'ug' || lang === 'ar';
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
+  const [toolError, setToolError] = useState(false);
   const [activeDeckId, setActiveDeckId] = useState<string>(decks[0]?.id || '');
   const [currentCardIndex, setCurrentCardIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
@@ -89,6 +91,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
   const handleGenerateAiDeck = async () => {
     if (!aiTopic.trim() || isGenerating) return;
+    setToolError(false);
     setIsGenerating(true);
 
     try {
@@ -102,7 +105,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         }),
       });
 
-      const data = await res.json();
+      const data = await readToolResult(res, 'generate-flashcards');
       const newDeckId = `deck-${Date.now()}`;
       const newCards: Flashcard[] = (data.cards || []).map((c: any, i: number) => ({
         id: `fc-${newDeckId}-${i}`,
@@ -139,7 +142,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       setAiTopic('');
       setShowNewDeckModal(false);
     } catch (e) {
-      console.error('Failed to generate deck:', e);
+      setToolError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -166,6 +169,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
   return (
     <div id="flashcards-main-container" className="space-y-6 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 text-white shadow-lg space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -540,6 +544,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               >
                 {lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
               </button>
+              {toolError && <p role="alert" className="text-red-700 text-xs">{toolFailure[lang]}</p>}
               <button
                 onClick={handleGenerateAiDeck}
                 disabled={!aiTopic.trim() || isGenerating}

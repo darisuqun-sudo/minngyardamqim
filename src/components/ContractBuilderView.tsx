@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   FileText,
@@ -29,6 +30,7 @@ interface ContractBuilderViewProps {
 export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
+  const [toolError, setToolError] = useState(false);
   const [selectedType, setSelectedType] = useState<ContractType>('job');
   const [docTitle, setDocTitle] = useState<string>('يۇمشاق دېتال ئېچىش خىزمەت توختىمى');
   const [partyA, setPartyA] = useState<string>('تېخنىكا شىركىتى (تەكلىپ قىلغۇچى)');
@@ -107,6 +109,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
   };
 
   const handleGenerateContract = async () => {
+    setToolError(false);
     setIsGenerating(true);
     try {
       const res = await fetch('/api/contract/generate', {
@@ -121,12 +124,12 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
         }),
       });
 
-      const data = await res.json();
+      const data = await readToolResult(res, 'contract/generate');
       setGeneratedDoc(data);
       setEditableMarkdown(data.documentMarkdown || '');
       setIsEditing(false);
     } catch (err) {
-      console.error('Contract generation error:', err);
+      setToolError(true);
     } finally {
       setIsGenerating(false);
     }
@@ -194,6 +197,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-violet-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-indigo-500/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">

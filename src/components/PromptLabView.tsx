@@ -1,3 +1,4 @@
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
   Terminal,
@@ -33,6 +34,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   onDeleteTemplate,
   onSaveResultAsNote,
 }) => {
+  const [toolError, setToolError] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(templates[0]?.id || '');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
@@ -69,6 +71,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
   const handleRunPrompt = async () => {
     if (!selectedTemplate || isRunning) return;
+    setToolError(false);
     setIsRunning(true);
     setOutputResult('');
     setSavedNote(false);
@@ -90,10 +93,10 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
         }),
       });
 
-      const data = await res.json();
-      setOutputResult(data.result || data.error || 'No output generated');
+      const data = await readToolResult(res, 'run-prompt-template');
+      setOutputResult(data.result);
     } catch (e: any) {
-      setOutputResult(`Execution Error: ${e.message}`);
+      setToolError(true);
     } finally {
       setIsRunning(false);
     }
@@ -173,6 +176,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
   return (
     <div id="prompt-lab-container" className="space-y-6 pb-16">
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg space-y-3 border border-indigo-900/50">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
