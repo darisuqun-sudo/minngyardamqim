@@ -1,6 +1,6 @@
 import { cropRaster, safeRasterDataUrl } from '../utils/imageCrop';
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Palette,
   Sparkles,
@@ -66,6 +66,7 @@ const INSPIRATION_PROMPTS = [
   {
     titleUg: 'قۇياش پاتقاندىكى تەڭرىتاغ ئورمىنى',
     titleEn: 'Sunset Alpine Forest',
+    promptEn: 'Pine forest among tall snowy mountains, golden sunset light, digital art landscape',
     promptUg: 'ئېگىز قارلىق تاغلار ئارىسىدىكى قارىغاي ئورمىنى، قىپقىزىل قۇياش ئالتۇن نۇر چېچىۋاتقان رەقەملىك سەنئەت مەنزىرىسى',
     style: 'digital-art',
     ratio: '16:9',
@@ -73,13 +74,15 @@ const INSPIRATION_PROMPTS = [
   {
     titleUg: 'ئەقلىي سۈنئىي ئىدراك لوگوسى',
     titleEn: 'Modern AI Tech Logo',
-    promptUg: 'زىننەتسىز ئەڭ ئاددىي كۆك ۋە بىنەپشە نۇر چاقناپ تۇرغان مېڭە ۋە كۋانت چېكىتلىرى بىرلەشتۈرۈلگەن يۇقىرى تېخنىكىلىق ۋېكتور لوگو',
+    promptEn: 'Minimal blue and purple AI brain and network dots, clean tech logo concept on a simple background',
+    promptUg: 'زىننەتسىز ئەڭ ئاددىي كۆك ۋە بىنەپشە نۇر چاقناپ تۇرغان مېڭە ۋە كۋانت چېكىتلىرى بىرلەشتۈرۈلگەن يۇقىرى تېخنىكىلىق لوگو لايىھىسى',
     style: 'logo',
     ratio: '1:1',
   },
   {
     titleUg: 'شەخسىي ئىقتىساد ئەپ كۆرۈنمە يۈزى',
     titleEn: 'FinTech Mobile Dashboard UI',
+    promptEn: 'Modern mobile finance dashboard concept, refined dark cards, income and expense charts',
     promptUg: 'زامانىۋى يانفون پۇل-مۇئامىلە ئەپ كۆرۈنمە يۈزى (FinTech Mobile App UI)، قاراڭغۇ نەپىس كارتىلار، كىرىم ۋە چىقىم گىرافىكى',
     style: 'ui-design',
     ratio: '9:16',
@@ -87,6 +90,7 @@ const INSPIRATION_PROMPTS = [
   {
     titleUg: 'كەلگۈسى ئەقلىي ياردەمچى روبوت',
     titleEn: 'Futuristic Cyber Assistant',
+    promptEn: 'Friendly white and chrome cyberpunk assistant robot with expressive glowing eyes and neon lights',
     promptUg: 'مېھىرلىك كۆزلىرى چاقناپ تۇرغان، نېئون نۇرلار بىلەن بېزەلگەن ئاق ۋە خروم مېتاللىق سايپەربانك ياردەمچى روبوت',
     style: 'cyberpunk',
     ratio: '1:1',
@@ -104,41 +108,54 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [historyError,setHistoryError]=useState(false);
+  const [copyError,setCopyError]=useState(false);
+  const [storageReady,setStorageReady]=useState(false);
+  const storedHistory=useRef<string|null>(null);
+  const storageReadable=useRef(false);
+  const busy=useRef(false);
+
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [currentImage, setCurrentImage] = useState<GeneratedImageItem | null>(null);
   const [history, setHistory] = useState<GeneratedImageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [zoomImage, setZoomImage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'generate' | 'gallery' | 'svgEditor'>('generate');
+  const [activeTab, setActiveTab] = useState<'generate' | 'gallery'>('generate');
+  const working=isGenerating||isEnhancing;
 
-  // Load history from localStorage on mount
+  // Keep the existing gallery key for compatibility. Never evict old images
+  // silently and never overwrite a corrupt or independently modified gallery.
   useEffect(() => {
     try {
       const saved = localStorage.getItem('ai_smart_image_history');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setHistory(parsed);
-          setCurrentImage(parsed[0]);
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to load image history:', e);
+      storedHistory.current=saved;
+      const parsed=saved===null?[]:JSON.parse(saved);
+      if(!Array.isArray(parsed)||!parsed.every(item=>item&&typeof item.id==='string'&&typeof item.prompt==='string'&&typeof item.style==='string'&&typeof item.aspectRatio==='string'&&typeof item.createdAt==='string'&&typeof item.imageUrl==='string'))throw Error('Invalid gallery');
+      setHistory(parsed);
+      setCurrentImage(parsed[0]||null);
+      storageReadable.current=true;
+    } catch {
+      setHistoryError(true);
+    } finally {
+      setStorageReady(true);
     }
   }, []);
 
   const saveHistory = (items: GeneratedImageItem[]) => {
     setHistory(items);
     try {
-      localStorage.setItem('ai_smart_image_history', JSON.stringify(items.slice(0, 30)));
+      if(!storageReadable.current||localStorage.getItem('ai_smart_image_history')!==storedHistory.current)throw Error('Gallery changed or unavailable');
+      const serialized=JSON.stringify(items);
+      localStorage.setItem('ai_smart_image_history', serialized);
+      storedHistory.current=serialized;
       setHistoryError(false);
-    } catch (e) {
+    } catch {
       setHistoryError(true);
     }
   };
 
   const handleEnhancePrompt = async () => {
-    if (!prompt.trim() || isEnhancing) return;
+    if (!prompt.trim() || busy.current || !storageReady) return;
+    busy.current=true;
     setEnhanceError(false); setIsEnhancing(true);
     try {
       const res = await fetch('/api/image/enhance-prompt', {
@@ -152,24 +169,27 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
       });
       const data = await readToolResult(res, 'image/enhance-prompt');
       if (data.enhancedPromptEn) {
-        setPrompt(data.enhancedPromptEn.slice(0,1800));
+        if(data.enhancedPromptEn.length>1800)throw Error('Enhanced prompt too long');
+        setPrompt(data.enhancedPromptEn);
       }
     } catch (e) {
       setEnhanceError(true);
     } finally {
+      busy.current=false;
       setIsEnhancing(false);
     }
   };
 
   const handleGenerate = async (customPrompt?: string, customStyle?: string, customRatio?: string) => {
     const textToGen = (customPrompt || prompt).trim();
-    if (!textToGen || isGenerating) return;
+    if (!textToGen || busy.current || !storageReady) return;
 
     const styleToUse = customStyle || selectedStyle;
     const ratioToUse = customRatio || aspectRatio;
 
     setGenerationError(null);
     if(textToGen.length>1800){setGenerationError("image_invalid_request");return;}
+    busy.current=true;
     setIsGenerating(true);
     try {
       const res = await fetch('/api/image/generate', {
@@ -188,7 +208,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         let framedImage: string;
         try {framedImage=await cropRaster(data.imageUrl,ratioToUse);} catch {setGenerationError("image_invalid_response");return;}
         const newItem: GeneratedImageItem = {
-          id: `img-${Date.now()}`,
+          id: `img-${Date.now()}-${Math.random().toString(36).slice(2,10)}`,
           prompt: data.prompt || textToGen,
           revisedPrompt: typeof data.revisedPrompt==='string'&&data.revisedPrompt.length<=1800 ? data.revisedPrompt : undefined,
           style: data.style || styleToUse,
@@ -202,11 +222,12 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         const updated = [newItem, ...history.filter((h) => h.id !== newItem.id)];
         saveHistory(updated);
       } else {
-        setGenerationError(typeof data.code==="string"?data.code:"image_provider_error");
+        setGenerationError(res.status===429?"image_quota":typeof data.code==="string"?data.code:"image_provider_error");
       }
     } catch (e) {
       setGenerationError("image_provider_error");
     } finally {
+      busy.current=false;
       setIsGenerating(false);
     }
   };
@@ -222,23 +243,29 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     document.body.removeChild(a);
   };
 
-  const handleCopyPrompt = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyPrompt = async (text: string) => {
+    setCopyError(false); setCopied(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   const handleDeleteItem = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if(busy.current||!window.confirm(lang==='ug'?'بۇ رەسىمنى ئامباردىن ئۆچۈرەمسىز؟':'Delete this image from the gallery?'))return;
     const updated = history.filter((item) => item.id !== id);
     saveHistory(updated);
-    if (currentImage?.id === id) {
-      setCurrentImage(updated[0] || null);
-    }
+    if (currentImage?.id === id) setCurrentImage(updated[0] || null);
   };
 
   return (
     <div className={`p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 ${isRTL ? 'rtl' : 'ltr'}`}>
+      {historyError && <p role="alert" className="text-sm text-amber-700 bg-amber-50 p-3 rounded-lg">{lang==='ug'?'ئامبارنى ئوقۇش ياكى ساقلاش مۇمكىن بولمىدى. بار رەسىملەرنى چۈشۈرۈۋېلىڭ؛ بۇرۇنقى ساقلانغان نۇسخا ئۆزگەرتىلمىدى.':'Gallery could not be read or saved. Download any new images before leaving; the previously saved copy was not overwritten.'}</p>}
+      {copyError && <p role="alert" className="text-sm text-red-700 bg-red-50 p-3 rounded-lg">{lang==='ug'?'كۆچۈرۈش مۇمكىن بولمىدى. خەتنى قولدا تاللاپ كۆچۈرۈڭ.':'Could not copy. Select and copy the text manually.'}</p>}
       {enhanceError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-900 via-purple-900 to-slate-950 p-6 md:p-8 text-white shadow-2xl border border-indigo-700/30">
@@ -253,8 +280,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
             </h1>
             <p className="text-sm text-indigo-200/90 max-w-2xl">
               {lang === 'ug'
-                ? 'ئۇيغۇرچە ۋە باشقا تىللاردىكى تەسۋىرلەرنى نەپىس رەسىم، كەسپىي ۋېكتور لوگو ۋە زامانىۋى ئەپ/تور كۆرۈنمە يۈزى (UI) قىلىپ ھاسىل قىلىڭ.'
-                : 'Turn your text prompts into artistic images, vector logos, and UI prototypes with high-fidelity neural rendering.'}
+                ? 'ئۇيغۇرچە ۋە باشقا تىللاردىكى تەسۋىرلەرنى نەپىس رەسىم، لوگو رەسىمى (PNG/JPG) ۋە ئەپ/تور كۆرۈنمە يۈزىنىڭ لايىھە تەسۋىرىنى ھاسىل قىلىڭ.'
+                : 'Turn your text prompts into artistic images, raster logos (PNG/JPG), and UI design concept images.'}
             </p>
           </div>
 
@@ -303,7 +330,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   <button
                     type="button"
                     onClick={handleEnhancePrompt}
-                    disabled={!prompt.trim() || isEnhancing}
+                    disabled={!prompt.trim() || working || !storageReady}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 transition-colors disabled:opacity-40"
                     title={lang === 'ug' ? 'تەسۋىرنى پەننىي ۋە كىنوچىلىق دەرىجىسىدە كېڭەيتىش' : 'Enrich prompt with cinematic lighting & tags'}
                   >
@@ -315,6 +342,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                 <div className="relative">
                   <textarea
                     value={prompt}
+                    disabled={working}
+                    dir="auto"
                     onChange={(e) => setPrompt(e.target.value)}
                     rows={4}
                     maxLength={1800}
@@ -327,6 +356,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   />
                   {prompt && (
                     <button
+                      type="button"
+                      disabled={working}
+                      aria-label={lang==='ug'?'تەلەپنى تازىلاش':'Clear prompt'}
                       onClick={() => setPrompt('')}
                       className="absolute top-2.5 right-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
@@ -347,6 +379,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                     <button
                       key={style.id}
                       type="button"
+                      disabled={working}
+                      aria-pressed={selectedStyle===style.id}
                       onClick={() => setSelectedStyle(style.id)}
                       className={`p-2.5 rounded-2xl text-start transition-all border flex items-center gap-2.5 ${
                         selectedStyle === style.id
@@ -356,7 +390,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                     >
                       <span className="text-lg">{style.icon}</span>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-xs font-bold text-slate-900 dark:text-slate-100 break-words">
                           {lang === 'ug' ? style.labelUg : style.labelEn}
                         </p>
                       </div>
@@ -378,6 +412,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       <button
                         key={ratio.id}
                         type="button"
+                        disabled={working}
+                        aria-pressed={aspectRatio===ratio.id}
                         onClick={() => setAspectRatio(ratio.id)}
                         className={`p-2 rounded-2xl flex flex-col items-center justify-center gap-1 border transition-all ${
                           aspectRatio === ratio.id
@@ -397,7 +433,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
               <button
                 type="button"
                 onClick={() => handleGenerate()}
-                disabled={!prompt.trim() || isGenerating}
+                disabled={!prompt.trim() || working || !storageReady}
                 className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-bold text-sm shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {isGenerating ? (
@@ -422,7 +458,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   : generationError==='image_timeout' ? (lang==='ug'?'رەسىم تەييارلاش ۋاقتى ئېشىپ كەتتى.':'Image request timed out.')
                   : lang==='ug'?'رەسىم ھاسىل بولمىدى. سەل تۇرۇپ قايتا سىناڭ.':'No image was generated. Try again shortly.'}
               </p>}
-              {historyError && <p role="alert" className="text-sm text-amber-700">{lang==='ug'?'رەسىم ھاسىل بولدى، لېكىن تور كۆرگۈچ ساقلاش بوشلۇقى توشتى. ھازىر چۈشۈرۈۋېلىڭ.':'Image generated, but browser history storage is full. Download it now.'}</p>}
+
             </div>
 
             {/* Inspiration presets */}
@@ -435,9 +471,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                 {INSPIRATION_PROMPTS.map((item, idx) => (
                   <button
                     key={idx}
+                    disabled={working}
                     type="button"
                     onClick={() => {
-                      setPrompt(item.promptUg);
+                      setPrompt(lang==='ug'?item.promptUg:item.promptEn);
                       setSelectedStyle(item.style);
                       setAspectRatio(item.ratio);
                     }}
@@ -447,7 +484,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       <p className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600">
                         {lang === 'ug' ? item.titleUg : item.titleEn}
                       </p>
-                      <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">{item.promptUg}</p>
+                      <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">{lang==='ug'?item.promptUg:item.promptEn}</p>
                     </div>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
                       {item.style}
@@ -467,7 +504,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50">
-                        {STYLE_OPTIONS.find((s) => s.id === currentImage.style)?.labelUg || currentImage.style}
+                        {STYLE_OPTIONS.find((s) => s.id === currentImage.style)?.[lang==='ug'?'labelUg':'labelEn'] || currentImage.style}
                       </span>
                       <span className="text-xs font-mono text-slate-400">{currentImage.aspectRatio}</span>
                     </div>
@@ -486,11 +523,11 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                           onClick={() =>
                             onSaveToNotes(
                               `AI Image: ${currentImage.prompt.slice(0, 30)}`,
-                              `Prompt: ${currentImage.prompt}\nStyle: ${currentImage.style}\nURL: ${currentImage.imageUrl}`
+                              `Prompt: ${currentImage.prompt}\nStyle: ${currentImage.style}\nRatio: ${currentImage.aspectRatio}${currentImage.revisedPrompt?'\nEnglish prompt: '+currentImage.revisedPrompt:''}`
                             )
                           }
                           className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                          title={lang === 'ug' ? 'خاتىرىگە ساقلاش' : 'Save to Notes'}
+                          title={lang === 'ug' ? 'تەلەپنى خاتىرىگە ساقلاش' : 'Save prompt to Notes'}
                         >
                           <BookmarkPlus className="w-4 h-4" />
                         </button>
@@ -522,11 +559,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       className="max-h-[460px] w-auto max-w-full rounded-xl object-contain shadow-2xl transition-transform duration-300 group-hover:scale-[1.01]"
                     />
 
-                    {/* Prompt Overlay */}
-                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-b-2xl">
-                      <p className="text-xs text-white line-clamp-2">{currentImage.prompt}</p>
-                    </div>
+
                   </div>
+                  <p dir="auto" className="text-xs text-slate-600 dark:text-slate-400 break-words whitespace-pre-wrap">{currentImage.prompt}</p>
                   {currentImage.revisedPrompt && (
                     <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -570,7 +605,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
             </h2>
             {history.length > 0 && (
               <button
+                disabled={working}
                 onClick={() => {
+                  if(busy.current||!window.confirm(lang==='ug'?'ئامباردىكى بارلىق رەسىملەرنى ئۆچۈرەمسىز؟':'Delete all images from the gallery?'))return;
                   saveHistory([]);
                   setCurrentImage(null);
                 }}
@@ -601,7 +638,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                     <img
                       src={item.imageUrl}
                       alt={item.prompt}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                   <div className="p-3 bg-white dark:bg-slate-900 flex-1 flex flex-col justify-between space-y-2">
@@ -617,14 +654,15 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                             handleDownload(item);
                           }}
                           className="p-1 text-slate-400 hover:text-indigo-600"
-                          title="Download"
+                          title={lang==='ug'?'چۈشۈرۈۋېلىش':'Download'}
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={(e) => handleDeleteItem(item.id, e)}
                           className="p-1 text-slate-400 hover:text-red-500"
-                          title="Delete"
+                          disabled={working}
+                          title={lang==='ug'?'ئۆچۈرۈش':'Delete'}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -647,7 +685,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
           <div className="relative max-w-5xl max-h-[90vh]">
             <button
               onClick={() => setZoomImage(null)}
-              className="absolute -top-12 right-0 p-2 rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors"
+              aria-label={lang==='ug'?'تاقاش':'Close zoom'}
+              className="absolute top-2 right-2 z-10 p-2 rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
