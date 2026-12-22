@@ -1,3 +1,4 @@
+import { parseLocalBackup, maxLocalBackupBytes } from '../localWorkspaceBackup';
 import React, { useRef, useState } from 'react';
 import {
   Settings,
@@ -23,9 +24,9 @@ interface SettingsSyncViewProps {
   onSelectLang: (lang: AppLanguage) => void;
   themeMode: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
-  onExportAllData: () => void;
+  onExportAllData: () => boolean;
   onImportAllData: (jsonData: unknown) => boolean;
-  onResetDefaults: () => void;
+  onResetDefaults: () => boolean;
 }
 
 export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
@@ -42,32 +43,25 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
   const [importSuccess, setImportSuccess] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [pendingBackup,setPendingBackup]=useState<{raw:string,count:number}|null>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (!onImportAllData(parsed)) throw new Error('Invalid JSON backup');
-        setImportError(null);
-        setImportSuccess(true);
-        setTimeout(() => setImportSuccess(false), 3000);
-      } catch {
-        setImportSuccess(false);
-        setImportError({
-          ug: 'زاپاس ھۆججىتى ماس كەلمىدى. ھېچقانداق سانلىق مەلۇمات ئۆزگەرمىدى.',
-          en: 'This backup could not be imported. No data was changed.',
-          tr: 'Bu yedek içe aktarılamadı. Hiçbir veri değiştirilmedi.',
-          ar: 'تعذّر استيراد هذه النسخة الاحتياطية. لم تتغيّر أي بيانات.',
-        }[lang]);
-      } finally {
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      }
-    };
-    reader.readAsText(file);
+  const importFailure = {ug:'زاپاس ھۆججىتى ماس كەلمىدى ياكى ساقلاش مەغلۇپ بولدى.',en:'Backup could not be validated or saved.',tr:'Yedek doğrulanamadı veya kaydedilemedi.',ar:'تعذّر التحقق من النسخة الاحتياطية أو حفظها.'}[lang];
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file=e.target.files?.[0]; e.target.value='';
+    if(!file)return;
+    setPendingBackup(null); setImportError(null); setImportSuccess(false);
+    try {
+      if(file.size>maxLocalBackupBytes)throw Error('Too large');
+      const raw=await file.text();const entries=parseLocalBackup(raw);
+      setPendingBackup({raw,count:entries.length});
+    } catch {setImportError(importFailure);}
+  };
+  const confirmImport=()=>{
+    if(!pendingBackup)return;
+    try {
+      if(!onImportAllData(JSON.parse(pendingBackup.raw)))throw Error('Invalid backup');
+      setImportSuccess(true);setPendingBackup(null);
+    } catch {setImportError(importFailure);setPendingBackup(null);}
   };
 
   const themes: { id: ThemeMode; label: string; desc: string; bg: string }[] = [
@@ -206,13 +200,13 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             <span>Full Data Sovereign Backup & Restore</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Export every single task, note, calendar event, document, habit, and project as a standalone JSON file.
+            {lang==='ug'?'يەرلىك خاتىرىلەر بۇ تور كۆرگۈچتە ساقلىنىدۇ؛ ھېساباتقا ئاپتوماتىك ماس قەدەملەنمەيدۇ. بۇ JSON ھۆججىتىنى بىخەتەر ساقلاڭ.':'Workspace records are stored in this browser, not automatically synced to your account. Keep the local JSON file private.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
-            onClick={onExportAllData}
+            onClick={()=>{setImportError(null);if(!onExportAllData())setImportError(importFailure);}}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-all"
           >
             <Download className="w-4 h-4" />
@@ -240,11 +234,11 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
               <button
                 onClick={() => {
                   setConfirmReset(false);
-                  onResetDefaults();
+                  if(!onResetDefaults())setImportError(importFailure);
                 }}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <span>{lang === 'ug' ? 'جەزملەشتۈرۈش (Reset)' : 'Confirm Reset'}</span>
+                <span>{lang === 'ug' ? 'خاتىرىلەرنى تازىلاشنى تەستىقلاڭ' : 'Confirm clear workspace'}</span>
               </button>
               <button
                 onClick={() => setConfirmReset(false)}
@@ -259,11 +253,17 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>{t.resetSampleData}</span>
+              <span>{lang==='ug'?'يەرلىك خىزمەت خاتىرىلىرىنى تازىلاش':'Clear local workspace'}</span>
             </button>
           )}
         </div>
 
+        {confirmReset && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'ئاۋۋال زاپاس نۇسخا ئېلىڭ. بۇ مەشغۇلات يەرلىك ۋەزىپە، خاتىرە، كالېندار، سۆھبەت، ئادەت، كارتا ۋە باشقا خىزمەت خاتىرىلىرىنى تازىلايدۇ؛ دەرس نومۇرى ۋە ھېسابات ئۆزگەرمەيدۇ.':'Download a backup first. Clearing replaces local tasks, notes, calendar, chats, habits, cards and other workspace records; course progress and account stay unchanged.'}</p>}
+        {pendingBackup && <section role="alert" className="p-3 border border-amber-300 bg-amber-50 text-slate-900 rounded-xl space-y-2">
+          <p>{lang==='ug'?pendingBackup.count+' بۆلەك تەكشۈرۈلدى. تەستىقلىسىڭىز شۇ بۆلەكلەر ئالماشتۇرۇلىدۇ.':pendingBackup.count+' sections validated. Confirm to replace only those sections.'}</p>
+          <button onClick={confirmImport} className="px-3 py-2 rounded-lg bg-indigo-700 text-white">{lang==='ug'?'ئەسلىگە كەلتۈرۈشنى تەستىقلاش':'Confirm restore'}</button>
+          <button onClick={()=>setPendingBackup(null)} className="mx-2 px-3 py-2 border rounded-lg">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
+        </section>}
         {importSuccess && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4" />

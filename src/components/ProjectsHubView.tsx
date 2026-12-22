@@ -86,6 +86,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
         </div>
       </div>
 
+      <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'باشلاش ئۈچۈن تەييار كود قېلىپلىرى. بۇلار تۈرىڭىزنىڭ ئەمەلىي ئىجرا نەتىجىسى ئەمەس.':'Starter code templates, not deployed or completed projects.'}</p>
       {/* Projects Navigation Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {blueprints.map((p) => {

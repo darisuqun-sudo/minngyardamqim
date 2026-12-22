@@ -36,10 +36,25 @@ export const maxLocalBackupBytes = 16 * 1024 * 1024;
 export function parseLocalBackup(raw: string): BackupEntries {
   if (new TextEncoder().encode(raw).byteLength > maxLocalBackupBytes) throw new Error('Backup too large');
   const parsed: unknown = JSON.parse(raw);
-  if (!obj(parsed)||parsed.appId !== 'smart-assistant-build'||!['3.0','3.1'].includes(parsed.version as string)||!obj(parsed.data)) throw new Error('Invalid backup format');
+  if (!obj(parsed)) throw new Error('Invalid backup format');
+  let data: Record<string,unknown>;
+  if (parsed.version === '3.5.0') {
+    // Previous Settings export format. Only explicitly mapped sections are accepted.
+    const map = new Map(Object.entries(fields).map(([k,v])=>[v as string,k]));
+    data=Object.create(null);
+    for (const [k,v] of Object.entries(parsed)) {
+      if (k === 'version'||k === 'exportedAt') continue;
+      const key=map.get(k);
+      if(!key) throw new Error('Invalid legacy backup section');
+      data[key]=v;
+    }
+  } else {
+    if(parsed.appId !== 'smart-assistant-build'||!['3.0','3.1'].includes(parsed.version as string)||!obj(parsed.data)) throw new Error('Invalid backup format');
+    data=parsed.data;
+  }
   const entries: Array<readonly [string,string]> = [];
   const seen = new Set<string>();
-  for (const [original,v] of Object.entries(parsed.data)) {
+  for (const [original,v] of Object.entries(data)) {
     const key = parsed.version === '3.0' ? legacy.get(original) ?? original : original;
     if(!allowed.has(key)||seen.has(key)||!valid(key,v)) throw new Error('Invalid backup section');
     seen.add(key);

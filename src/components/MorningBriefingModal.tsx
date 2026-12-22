@@ -1,3 +1,5 @@
+import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect } from 'react';
 import {
   Sun,
@@ -33,6 +35,7 @@ interface MorningBriefingModalProps {
   isOpen: boolean;
   onClose: () => void;
   briefing: MorningBriefing;
+  onUpdateBriefing: (value:MorningBriefing)=>void;
   tasks: TaskItem[];
   events: CalendarEvent[];
   habits: HabitItem[];
@@ -47,6 +50,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
   isOpen,
   onClose,
   briefing,
+  onUpdateBriefing,
   tasks,
   events,
   habits,
@@ -57,6 +61,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
   isRTL,
 }) => {
   const [currentBriefing, setCurrentBriefing] = useState<MorningBriefing>(briefing);
+  const [briefingError,setBriefingError]=useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [addedTaskId, setAddedTaskId] = useState<string | null>(null);
@@ -65,9 +70,9 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
     setCurrentBriefing(briefing);
   }, [briefing]);
 
-  if (!isOpen) return null;
 
   const handleRefreshBriefing = async () => {
+    setBriefingError(false);
     setIsRefreshing(true);
     try {
       const res = await fetch('/api/generate-morning-briefing', {
@@ -75,18 +80,18 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language,
-          tasks,
-          events,
+          tasks:tasks.filter(t=>!t.completed),
+          events:events.filter(e=>e.date===localDay()),
           habits,
-          transactions,
         }),
       });
 
-      if (!res.ok) throw new Error('Briefing failed');
-      const data = await res.json();
-      setCurrentBriefing(data);
+      const data = await readToolResult(res,'generate-morning-briefing');
+      const now=new Date().toISOString();
+      const next={...data,date:localDay(),generatedAt:now};
+      setCurrentBriefing(next); onUpdateBriefing(next);
     } catch (err) {
-      console.error('Failed to regenerate morning briefing:', err);
+      setBriefingError(true);
     } finally {
       setIsRefreshing(false);
     }
@@ -97,6 +102,8 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
       stopSpeakingAi();
     };
   }, []);
+
+  if (!isOpen) return null;
 
   const handleReadAloud = async () => {
     if (isSpeaking) {
@@ -118,6 +125,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
   };
 
   const handlePushPriorityToTask = (priorityTitle: string, idx: number) => {
+    if(tasks.some(t=>t.title===priorityTitle))return;
     const newTask: TaskItem = {
       id: `task-priority-${Date.now()}-${idx}`,
       title: priorityTitle,
@@ -125,14 +133,14 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
       priority: 'high',
       category: 'planning',
       createdAt: new Date().toISOString(),
-      dueDate: new Date().toISOString().split('T')[0],
+      dueDate: localDay(),
     };
     onAddTask(newTask);
     setAddedTaskId(`p-${idx}`);
     setTimeout(() => setAddedTaskId(null), 2500);
   };
 
-  const todayEvents = events.slice(0, 3);
+  const todayEvents = events.filter(e=>e.date===localDay()).slice(0,3);
   const activeHabits = habits.slice(0, 4);
 
   return (
@@ -170,7 +178,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
                 month: 'long',
                 day: 'numeric',
               })}{' '}
-              • {currentBriefing.weatherOrVibe || '🌤️ Clear Mind'}
+              • {currentBriefing.weatherOrVibe || (language==='ug'?'دوكلات تېخى تەييارلانمىدى':'Briefing not generated yet')}
             </p>
           </div>
         </div>
@@ -178,8 +186,9 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
         {/* Daily Motivational Quote */}
         <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-indigo-500/10 border border-amber-500/25">
           <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200 italic leading-relaxed">
-            "{currentBriefing.dailyWisdomQuote}"
+            {currentBriefing.dailyWisdomQuote && <span>“{currentBriefing.dailyWisdomQuote}”</span>}
           </p>
+          {briefingError && <p role="alert" className="text-red-700 bg-white p-2 rounded">{toolFailure[language]}</p>}
           {currentBriefing.quoteAuthor && (
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 text-right">
               — {currentBriefing.quoteAuthor}
@@ -202,6 +211,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
           <div className="space-y-2">
             {(currentBriefing.top3Priorities || []).map((priority, idx) => {
               const priorityTitle = typeof priority === 'string' ? priority : priority.title;
+              const alreadyTask=tasks.some(t=>t.title===priorityTitle);
               return (
                 <div
                   key={idx}
@@ -216,9 +226,10 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
 
                   <button
                     onClick={() => handlePushPriorityToTask(priorityTitle, idx)}
+                    disabled={alreadyTask}
                     className="px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500 text-amber-600 hover:text-white dark:text-amber-400 dark:hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1"
                   >
-                    {addedTaskId === `p-${idx}` ? (
+                    {alreadyTask ? <span>{language==='ug'?'ۋەزىپىلەردە بار':'Already in tasks'}</span> : addedTaskId === `p-${idx}` ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
                         <span>{language === 'ug' ? 'قوشۇلدى!' : 'Added!'}</span>

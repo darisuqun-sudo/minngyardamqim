@@ -1314,24 +1314,11 @@ app.post("/api/generate-morning-briefing", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        greeting: language === "ug" ? "خەيرلىك ئەتىگەن! بۈگۈن يېڭى مۇۋەپپەقىيەتلەر كۈنى." : "Good morning! Ready for a productive day.",
-        weatherOrVibe: language === "ug" ? "زېھىن سۈزۈك، ئېنېرگىيە تولۇق" : "Clear mind, optimal focus",
-        dailyWisdomQuote: language === "ug" ? "ئەڭ ياخشى كەلگۈسى — بۈگۈن تىرىشىپ ياراتقان كەلگۈسىدۇر." : "The best way to predict the future is to create it.",
-        quoteAuthor: "Peter Drucker",
-        top3Priorities: [
-          { id: "p-1", title: tasks?.[0]?.title || "ئاساسىي تۈر كودىنى رەتلەش", urgency: "high", whyImportant: "بۈگۈنكى ئەڭ چوڭ قىممەت يارىتىدىغان ۋەزىپە", done: false },
-          { id: "p-2", title: tasks?.[1]?.title || "بىلىم ئامبىرىنى كۆزدىن كەچۈرۈش", urgency: "medium", whyImportant: "ئۆگىنىش ۋە تەكرارلاش مەشىقى", done: false },
-          { id: "p-3", title: "كۈندىلىك پومودورو زېھىن سىناقلىرىنى تاماملاش", urgency: "medium", whyImportant: "ئىنتىزام ۋە ئادەت قۇرۇلمىسى", done: false }
-        ],
-        calendarSummary: language === "ug" ? "بۈگۈنكى كالېنداردا پىلانلانغان پائالىيەتلەر تەرتىپلىك ئورۇنلاشتۇرۇلدى." : "Calendar schedule synced.",
-        aiEnergyRecommendation: language === "ug" ? "چۈشتىن بۇرۇن ئەڭ قىيىن 1-نومۇرلۇق نىشانغا پۈتۈن دىققىتىڭىزنى بېرىڭ، چۈشتىن كېيىن ئالاقە ۋە تەكرارلاشقا ۋاقىت ئاجرىتىڭ." : "Focus on high leverage work in the morning block."
-      });
-    }
+    if (!ai) return res.status(503).json({error:"AI result unavailable"});
 
     const prompt = `Act as an executive chief-of-staff and personal performance advisor.
 Generate an inspiring, razor-sharp Morning Briefing for the user in ${langName}.
+Use only the supplied pending tasks for priorities; when there are fewer than three, list only the real tasks, or [] when none. Never invent a calendar entry, weather report, or attributed quotation. Write an original motivational sentence and leave quoteAuthor empty.
 Context:
 - Current Pending Tasks: ${JSON.stringify(tasks?.slice(0, 10) || [])}
 - Scheduled Events Today: ${JSON.stringify(events?.slice(0, 5) || [])}
@@ -1379,35 +1366,15 @@ Return strictly a JSON object:
       },
     });
 
-    try {
-      const parsed = JSON.parse(response.text || "{}");
-      res.json(parsed);
-    } catch {
-      res.json({
-        greeting: "خەيرلىك ئەتىگەن!",
-        weatherOrVibe: "يېڭى ئېنېرگىيە ۋە يۈكسەك زېھىن",
-        dailyWisdomQuote: "ھەر كۈنى بىر قەدەم ئالغا بېسىش غەلىبىنىڭ ئەڭ چوڭ سىرىدۇر.",
-        quoteAuthor: "فەلسەپە",
-        top3Priorities: [
-          { id: "p-1", title: "ئاساسىي ۋەزىپىنى تاماملاش", urgency: "high", whyImportant: "بۈگۈنكى مۇھىم نۇقتا", done: false }
-        ],
-        calendarSummary: "كۈن تەرتىپى پىلانلاندى",
-        aiEnergyRecommendation: "دىققىتىڭىزنى مەركەزلەشتۈرۈپ ئىشلەڭ"
-      });
-    }
+    const parsed = requireToolResult("generate-morning-briefing",JSON.parse(response.text || "{}"));
+    const actualTasks = Array.isArray(tasks) ? tasks.filter(t=>t && !t.completed && typeof t.title === "string") : [];
+    const seen = new Set<string>();
+    parsed.top3Priorities=parsed.top3Priorities.filter((p:any)=>actualTasks.some((t:any)=>t.title===p.title)&&!seen.has(p.title)&&seen.add(p.title)).map((p:any,i:number)=>({...p,id:"p-"+i,done:false}));
+    parsed.quoteAuthor="";
+    return res.json(parsed);
   } catch (error: any) {
-    console.error("Error in /api/generate-morning-briefing:", providerErrorDetails(error));
-    res.json({
-      greeting: "خەيرلىك ئەتىگەن!",
-      weatherOrVibe: "يېڭى ئېنېرگىيە ۋە يۈكسەك زېھىن",
-      dailyWisdomQuote: "ھەر كۈنى بىر قەدەم ئالغا بېسىش غەلىبىنىڭ ئەڭ چوڭ سىرىدۇر.",
-      quoteAuthor: "فەلسەپە",
-      top3Priorities: [
-        { id: "p-1", title: "ئاساسىي ۋەزىپىنى تاماملاش", urgency: "high", whyImportant: "بۈگۈنكى مۇھىم نۇقتا", done: false }
-      ],
-      calendarSummary: "كۈن تەرتىپى پىلانلاندى",
-      aiEnergyRecommendation: "دىققىتىڭىزنى مەركەزلەشتۈرۈپ ئىشلەڭ"
-    });
+    console.error("Error in /api/generate-morning-briefing:",providerErrorDetails(error));
+    return sendProviderError(res,error,"AI result unavailable");
   }
 });
 

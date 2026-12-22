@@ -151,6 +151,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
           <button type="button" aria-label={label('Close')} onClick={() => dialog.current?.close()}
             className="workspace-header-action px-2"><X className="size-4" aria-hidden="true" /></button>
         </div>
+        <p className="text-xs text-[var(--workspace-muted)]">{lang==='ug'?'قورال خاتىرىلىرى مۇشۇ تور كۆرگۈچتە ساقلىنىدۇ. ھېساباتقا كىرىش ياكى چىقىش ئۇلارنى يۆتكىمەيدۇ؛ ئورتاق كومپيۇتېردا شەخسىي مەزمۇن ساقلىماڭ.':'Workspace records stay in this browser. Signing in or out does not transfer or remove them; avoid storing private content on shared computers.'}</p>
         {checking ? <p role="status">{label('Loading…')}</p> : !session?.configured ? (
           <div className="space-y-4">
             <p role="alert">{label(accountErrors.unavailable)}</p>

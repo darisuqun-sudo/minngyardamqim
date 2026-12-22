@@ -1,3 +1,4 @@
+import { localDay, storedLocalDay } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -245,21 +246,10 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     const saved = localStorage.getItem('app_mindfulness_journal');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed;
       } catch {}
     }
-    return [
-      {
-        id: 'entry-1',
-        timestamp: new Date().toISOString(),
-        dateStr: new Date().toISOString().slice(0, 10),
-        moodLevel: 4,
-        moodTag: 'calm',
-        gratitudeNotes: ['يېڭى بىر كۈننىڭ باشلانغانلىقى', 'تېخنىكىلىق ئىشلارنىڭ ئوڭۇشلۇق مېڭىشى'],
-        reflectionText: 'بۈگۈن زېھنىمنى سۈزۈك تۇتۇشقا تىرىشتىم.',
-        aiEmpathyMessage: 'ئېسىل كۈن! ئۆزىڭىزگە بولغان ئىزچىل مۇئامىلە روھىي تىنچلىقىڭىزنى زور دەرىجىدە ساقلاپ قالىدۇ.',
-      },
-    ];
+    return [];
   });
 
   const [currentMoodLevel, setCurrentMoodLevel] = useState<1 | 2 | 3 | 4 | 5>(4);
@@ -306,7 +296,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     const newEntry: MoodJournalEntry = {
       id: `mood-${Date.now()}`,
       timestamp: new Date().toISOString(),
-      dateStr: new Date().toISOString().slice(0, 10),
+      dateStr: localDay(),
       moodLevel: currentMoodLevel,
       moodTag: currentMoodTag,
       gratitudeNotes: cleanGratitudes,

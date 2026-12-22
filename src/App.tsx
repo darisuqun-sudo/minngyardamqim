@@ -1,3 +1,4 @@
+import { localDay, recordedHabitStreak } from './utils/workspaceDates';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import {
@@ -51,7 +52,8 @@ import {
 import { Navbar } from './components/Navbar';
 import { ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
-import { isChatMessage, isWorkspaceBackup, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
+import { isChatMessage, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
+import { applyLocalBackup, collectLocalBackup, parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
 import { BlueprintView } from './components/BlueprintView';
@@ -98,6 +100,10 @@ const appStorage = {
     try { window.localStorage.setItem(key, value); } catch { /* Storage is best-effort in restricted browsers. */ }
   },
 };
+
+function emptyBriefing(): MorningBriefing {
+  return {date:'',greeting:'',weatherOrVibe:'',dailyWisdomQuote:'',top3Priorities:[],calendarSummary:'',aiEnergyRecommendation:'',generatedAt:''};
+}
 
 export default function App() {
   return /^\/yusuf\/?$/.test(window.location.pathname) ? <Suspense fallback={<p dir="rtl" lang="ug" role="status">باشقۇرۇش بېتى يۈكلىنىۋاتىدۇ…</p>}><SupabaseAdminView /></Suspense> : <WorkspaceApp />;
@@ -283,7 +289,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_TASKS;
+    return [];
   });
 
   // Notes state
@@ -295,7 +301,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_NOTES;
+    return [];
   });
 
   // Calendar Events
@@ -307,7 +313,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_CALENDAR_EVENTS;
+    return [];
   });
 
   // Knowledge Documents
@@ -319,7 +325,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_KNOWLEDGE_DOCS;
+    return [];
   });
 
   // Project Blueprints
@@ -343,7 +349,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_HABITS;
+    return [];
   });
 
   // Finance Transactions
@@ -355,7 +361,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_TRANSACTIONS;
+    return [];
   });
 
   // Budget Goals
@@ -367,7 +373,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_BUDGET_GOALS;
+    return [];
   });
 
   // Flashcards & Quiz Decks
@@ -391,7 +397,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_MIND_MAPS;
+    return [];
   });
 
   // Prompt Lab Templates
@@ -415,7 +421,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_STANDUP_RECORDS;
+    return [];
   });
 
   // Voice Memos
@@ -427,7 +433,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_VOICE_MEMOS;
+    return [];
   });
 
   // OKR Goals
@@ -439,7 +445,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_OKR_GOALS;
+    return [];
   });
 
   // Web Reader Articles
@@ -451,7 +457,7 @@ function WorkspaceApp() {
         if (Array.isArray(parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_WEB_ARTICLES;
+    return [];
   });
 
   // Morning Briefing
@@ -464,7 +470,7 @@ function WorkspaceApp() {
           && Object.keys(INITIAL_MORNING_BRIEFING).every((key) => key in parsed)) return parsed;
       } catch (e) {}
     }
-    return INITIAL_MORNING_BRIEFING;
+    return emptyBriefing();
   });
   const [isMorningBriefingOpen, setIsMorningBriefingOpen] = useState<boolean>(false);
 
@@ -896,7 +902,7 @@ function WorkspaceApp() {
 
   // Habits Handlers
   const handleToggleHabitToday = (id: string) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = localDay();
     setHabits((prev) =>
       prev.map((h) => {
         if (h.id !== id) return h;
@@ -904,8 +910,7 @@ function WorkspaceApp() {
         const newCompletedDates = alreadyDone
           ? h.completedDates.filter((d) => d !== todayStr)
           : [...h.completedDates, todayStr];
-        const newStreak = alreadyDone ? Math.max(0, h.streak - 1) : h.streak + 1;
-        const newBestStreak = Math.max(h.bestStreak, newStreak);
+        const {streak:newStreak,bestStreak:newBestStreak}=recordedHabitStreak(newCompletedDates,todayStr,h.frequency);
         return {
           ...h,
           completedDates: newCompletedDates,
@@ -922,9 +927,9 @@ function WorkspaceApp() {
     const newH: HabitItem = {
       ...habit,
       id: `habit-${Date.now()}`,
-      streak: 1,
-      bestStreak: 1,
-      completedDates: [new Date().toISOString().slice(0, 10)],
+      streak: 0,
+      bestStreak: 0,
+      completedDates: [],
     };
     setHabits((prev) => [newH, ...prev]);
   };
@@ -951,14 +956,14 @@ function WorkspaceApp() {
     const task: TaskItem = {
       ...newTask,
       id: `task-${Date.now()}`,
-      createdAt: new Date().toISOString().slice(0, 10),
+      createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [task, ...prev]);
   };
 
   const handleToggleTask = (id: string) => {
     setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
+      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed, completedAt:t.completed?undefined:new Date().toISOString() } : t))
     );
   };
 
@@ -1094,86 +1099,33 @@ function WorkspaceApp() {
 
   // Full Export & Import Handlers
   const handleExportAllData = () => {
-    const fullBackup = {
-      version: '3.5.0',
-      exportedAt: new Date().toISOString(),
-      tasks,
-      notes,
-      events,
-      docs,
-      blueprints,
-      habits,
-      transactions,
-      budgetGoals,
-      roadmapPhases,
-      flashcardDecks,
-      mindMaps,
-      promptTemplates,
-      standupHistory,
-      voiceMemos,
-      okrGoals,
-      webArticles,
-      chatSessions,
-    };
-
-    const blob = new Blob([JSON.stringify(fullBackup, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Smart-Assistant-Backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportAllData = (backup: any) => {
-    if (!isWorkspaceBackup(backup)) return false;
-    if (Array.isArray(backup.tasks)) setTasks(backup.tasks);
-    if (Array.isArray(backup.notes)) setNotes(backup.notes);
-    if (Array.isArray(backup.events)) setEvents(backup.events);
-    if (Array.isArray(backup.docs)) setDocs(backup.docs);
-    if (Array.isArray(backup.blueprints)) setBlueprints(backup.blueprints);
-    if (Array.isArray(backup.habits)) setHabits(backup.habits);
-    if (Array.isArray(backup.transactions)) setTransactions(backup.transactions);
-    if (Array.isArray(backup.budgetGoals)) setBudgetGoals(backup.budgetGoals);
-    if (Array.isArray(backup.roadmapPhases)) setRoadmapPhases(backup.roadmapPhases);
-    if (Array.isArray(backup.flashcardDecks)) setFlashcardDecks(backup.flashcardDecks);
-    if (Array.isArray(backup.mindMaps)) setMindMaps(backup.mindMaps);
-    if (Array.isArray(backup.promptTemplates)) setPromptTemplates(backup.promptTemplates);
-    if (Array.isArray(backup.standupHistory)) setStandupHistory(backup.standupHistory);
-    if (Array.isArray(backup.voiceMemos)) setVoiceMemos(backup.voiceMemos);
-    if (Array.isArray(backup.okrGoals)) setOkrGoals(backup.okrGoals);
-    if (Array.isArray(backup.webArticles)) setWebArticles(backup.webArticles);
-    if (backup.chatSessions && Array.isArray(backup.chatSessions) && backup.chatSessions.length > 0) {
-      setChatSessions(backup.chatSessions);
-      setActiveSessionId(backup.chatSessions[0].id);
-    }
-    return true;
-  };
-
-  const handleResetDefaults = () => {
-    setTasks(INITIAL_TASKS);
-    setNotes(INITIAL_NOTES);
-    setEvents(INITIAL_CALENDAR_EVENTS);
-    setDocs(INITIAL_KNOWLEDGE_DOCS);
-    setBlueprints(INITIAL_PROJECT_BLUEPRINTS);
-    setHabits(INITIAL_HABITS);
-    setTransactions(INITIAL_TRANSACTIONS);
-    setBudgetGoals(INITIAL_BUDGET_GOALS);
-    setRoadmapPhases(ROADMAP_PHASES);
-    setFlashcardDecks(INITIAL_FLASHCARD_DECKS);
-    setMindMaps(INITIAL_MIND_MAPS);
-    setPromptTemplates(INITIAL_PROMPT_TEMPLATES);
-    setStandupHistory(INITIAL_STANDUP_RECORDS);
-    setVoiceMemos(INITIAL_VOICE_MEMOS);
-    setOkrGoals(INITIAL_OKR_GOALS);
-    setWebArticles(INITIAL_WEB_ARTICLES);
-    setMorningBriefing(INITIAL_MORNING_BRIEFING);
-
     try {
-      for (const key of ['app_active_session_id', 'app_budget_goals', 'app_calendar_events', 'app_chat_messages', 'app_chat_sessions', 'app_flashcard_decks', 'app_habits', 'app_knowledge_docs', 'app_mind_maps', 'app_morning_briefing', 'app_notes', 'app_okr_goals', 'app_project_blueprints', 'app_prompt_templates', 'app_roadmap_phases', 'app_standup_history', 'app_tasks', 'app_transactions', 'app_voice_memos', 'app_web_articles']) window.localStorage.removeItem(key);
-    } catch { /* Storage can be unavailable. */ }
+      const payload = collectLocalBackup(localStorage);
+      const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url;
+      a.download='SmartAI_Workspace_Backup_'+new Date().toISOString().slice(0,10)+'.json';
+      a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); return true;
+    } catch {return false;}
+  };
+
+  const handleImportAllData = (backup: unknown) => {
+    try {applyLocalBackup(localStorage,parseLocalBackup(JSON.stringify(backup))); window.location.reload();return true;}
+    catch {return false;}
+  };
+
+  // Only invoked from the explicit confirmation in Settings. Leave account, course progress,
+  // image gallery, remote configuration, language/theme and existing backup snapshots alone.
+  const handleResetDefaults = () => {
+    const data = {
+      app_tasks:[],app_notes:[],app_calendar_events:[],app_knowledge_docs:[],app_habits:[],app_transactions:[],
+      app_budget_goals:[],app_mind_maps:[],app_standup_history:[],app_voice_memos:[],app_okr_goals:[],app_web_articles:[],
+      app_mindfulness_journal:[],app_chat_sessions:[{id:'session-main',title:lang==='ug'?'سۆھبەت':'New Chat',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[],personaId:'universal'}],app_active_session_id:'session-main',app_morning_briefing:emptyBriefing(),
+      app_project_blueprints:INITIAL_PROJECT_BLUEPRINTS,app_prompt_templates:INITIAL_PROMPT_TEMPLATES,
+      app_flashcard_decks:INITIAL_FLASHCARD_DECKS,app_roadmap_phases:ROADMAP_PHASES,
+    };
+    try {applyLocalBackup(localStorage,parseLocalBackup(JSON.stringify({appId:'smart-assistant-build',version:'3.1',data})));window.location.reload();return true;}
+    catch {return false;}
   };
 
   return (
@@ -1425,6 +1377,7 @@ function WorkspaceApp() {
             habits={habits}
             standupHistory={standupHistory}
             onSaveStandup={handleSaveStandupRecord}
+            onOpenMorningBriefing={()=>setIsMorningBriefingOpen(true)}
           />
         )}
 
@@ -1535,6 +1488,7 @@ function WorkspaceApp() {
         isOpen={isMorningBriefingOpen}
         onClose={() => setIsMorningBriefingOpen(false)}
         briefing={morningBriefing}
+        onUpdateBriefing={setMorningBriefing}
         tasks={tasks}
         events={events}
         habits={habits}
@@ -1560,7 +1514,6 @@ function WorkspaceApp() {
       {activeTab !== 'assistant' && <Footer
         lang={lang}
         setActiveTab={setActiveTab}
-        onResetAllData={handleResetDefaults}
       />}
     </div>
   );
