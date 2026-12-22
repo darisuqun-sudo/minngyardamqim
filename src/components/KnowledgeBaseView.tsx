@@ -154,25 +154,28 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
   const processAndAddDoc = async (title: string, content: string, fileType: KnowledgeDoc['fileType']) => {
     setIsUploading(true);
     try {
-      const res = await fetch('/api/analyze-doc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          content,
-          language: lang,
-        }),
-      });
-
-      const data = await res.json();
+      let data: { summary?: string; insights?: string[]; suggestedTags?: string[] } = {};
+      try {
+        const res = await fetch('/api/analyze-doc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content, language: lang }),
+        });
+        if (res.ok) data = await res.json();
+      } catch {
+        // Local saving remains available even if AI analysis fails.
+      }
+      const analyzed = typeof data.summary === 'string' && Boolean(data.summary.trim())
+        && Array.isArray(data.insights) && data.insights.every(item => typeof item === 'string')
+        && Array.isArray(data.suggestedTags) && data.suggestedTags.every(item => typeof item === 'string');
       const newDoc: KnowledgeDoc = {
         id: `doc-${Date.now()}`,
         title,
         content,
         fileType,
-        summary: data.summary || 'Summary generated',
-        keyInsights: data.insights || ['Grounded in knowledge base'],
-        tags: data.suggestedTags || ['knowledge', 'doc'],
+        summary: analyzed ? data.summary! : (lang === 'ug' ? 'ھۆججەت يەرلىكتە ساقلاندى؛ AI تەھلىلى تېخى ئېلىنمىدى.' : 'Saved locally; AI analysis unavailable.'),
+        keyInsights: analyzed ? data.insights! : [],
+        tags: analyzed ? data.suggestedTags! : [],
         uploadedAt: new Date().toISOString().slice(0, 10),
         sizeKb: parseFloat((content.length / 1024).toFixed(1)),
         pinned: false,
@@ -218,23 +221,12 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
           persona: 'planner',
         }),
       });
-      let reply = '';
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        const data = await res.json();
-        reply = data.reply || data.fallback || '';
-      } else {
-        const text = await res.text();
-        try {
-          const data = JSON.parse(text);
-          reply = data.reply || data.fallback || '';
-        } catch {
-          reply = text;
-        }
-      }
-      setQaAnswer(reply || 'جاۋاب قوبۇل قىلىندى.');
-    } catch (e) {
-      console.error('Q&A failed:', e);
+      if (!res.ok) throw new Error('AI response unavailable');
+      const data = await res.json();
+      if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') throw new Error('Invalid AI response');
+      setQaAnswer(data.reply);
+    } catch {
+      setQaAnswer(lang === 'ug' ? 'AI جاۋابى ئېلىنمىدى؛ كېيىن قايتا سىناڭ.' : 'AI answer unavailable. Please try again.');
     } finally {
       setIsAnswering(false);
     }

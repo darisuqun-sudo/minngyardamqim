@@ -23,6 +23,16 @@ try {
   assert.equal((await post('/api/analyze-web-article', { articleText: 'Example article.' })).status, 503);
   assert.equal((await post('/api/image/generate', {prompt: 'Example.', aspectRatio: 'not-a-ratio'})).status, 400);
   assert.equal((await post('/api/image/generate', {prompt: 'Example.', aspectRatio: '1:1'})).status, 503);
+  for (const [route, payload, misleadingField] of [
+    ['/api/chat', { messages: [{role:'user',content:'test'}] }, 'reply'],
+    ['/api/analyze-doc', {title:'Fixture',content:'Fixture data'}, 'summary'],
+    ['/api/generate-analytics-insights', {metrics:{}}, 'productivityScore'],
+    ['/api/generate-standup', {}, 'reportMarkdown'],
+  ]) {
+    const response = await post(route,payload);
+    assert.equal(response.status, 503, route);
+    assert.equal(Object.hasOwn(await response.json(),misleadingField), false, route);
+  }
   assert.equal((await fetch(base + '/api/unknown')).status, 404);
   for (const path of ['.dockerignore', 'DEPLOYMENT_GUIDE.md', 'src/components/ImageStudioView.tsx', 'src/components/LiveCanvasSandbox.tsx']) {
     const contents = await readFile(path, 'utf8');

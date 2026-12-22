@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { summarizeAnalyticsRecords } from '../utils/analyticsRecords';
 import {
   TrendingUp,
   Award,
@@ -62,57 +63,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const [isLoadingAi, setIsLoadingAi] = useState(false);
   const [aiReport, setAiReport] = useState<AnalyticsReport | null>(null);
 
-  // Compute live statistics
-  const totalTasks = tasks.length;
-  const completedTasks = tasks.filter((t) => t.completed).length;
-  const taskCompletionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 80;
-
-  const totalFocusMinutes = tasks
-    .filter((t) => t.completed)
-    .reduce((acc) => acc + 25, 0);
-
-  const totalHabits = habits.length;
-  const avgHabitStreak =
-    totalHabits > 0
-      ? Math.round(habits.reduce((acc, h) => acc + h.streak, 0) / totalHabits)
-      : 5;
-  const habitConsistency = Math.min(100, avgHabitStreak * 15 + 25);
-
-  const totalIncome = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + t.amount, 0);
-  const totalExpense = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + t.amount, 0);
-
-  // Productivity score calculation
-  const productivityScore = Math.min(
-    100,
-    Math.round(taskCompletionRate * 0.45 + (habitConsistency * 0.35) + Math.min(20, (totalFocusMinutes / 60) * 5))
-  );
-
-  // Velocity Data for Days of week
-  const velocityData = [
-    { day: language === 'ug' ? 'دۈشەنبە' : 'Mon', completed: 4, planned: 5, focusMins: 90 },
-    { day: language === 'ug' ? 'سەيشەنبە' : 'Tue', completed: 6, planned: 7, focusMins: 135 },
-    { day: language === 'ug' ? 'چارشەنبە' : 'Wed', completed: 5, planned: 6, focusMins: 110 },
-    { day: language === 'ug' ? 'پەيشەنبە' : 'Thu', completed: 8, planned: 8, focusMins: 180 },
-    { day: language === 'ug' ? 'جۈمە' : 'Fri', completed: 7, planned: 9, focusMins: 150 },
-    { day: language === 'ug' ? 'شەنبە' : 'Sat', completed: 3, planned: 4, focusMins: 60 },
-    { day: language === 'ug' ? 'يەكشەنبە' : 'Sun', completed: completedTasks || 5, planned: totalTasks || 7, focusMins: 120 },
-  ];
-
-  // Category breakdown for Pie Chart
-  const categoryCounts: Record<string, number> = {};
-  tasks.forEach((t) => {
-    categoryCounts[t.category] = (categoryCounts[t.category] || 0) + 1;
-  });
-  if (Object.keys(categoryCounts).length === 0) {
-    categoryCounts['work'] = 4;
-    categoryCounts['study'] = 3;
-    categoryCounts['code'] = 5;
-    categoryCounts['personal'] = 2;
-  }
+  const [auditError, setAuditError] = useState(false);
+  const { startDate, endDate, totalTasks, completedTasks, taskCompletionRate, totalHabits, avgHabitStreak,
+    recordedHabitDays, habitConsistency, estimatedTaskMinutes, categoryCounts, velocityData,
+    totalIncome, totalExpense, standupCount, productivityScore } =
+      summarizeAnalyticsRecords(tasks, habits, transactions, standupRecords, period);
 
   const pieColors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4'];
   const categoryData = Object.entries(categoryCounts).map(([cat, count], idx) => ({
@@ -123,6 +78,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
   const handleGenerateAiAudit = async () => {
     setIsLoadingAi(true);
+    setAuditError(false);
+    setAiReport(null);
     try {
       const res = await fetch('/api/generate-analytics-insights', {
         method: 'POST',
@@ -134,31 +91,38 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             totalTasks,
             completedTasks,
             taskCompletionRate,
-            totalFocusMinutes,
+            estimatedTaskMinutes,
+            recordedHabitDays,
+            focusTimeMeasured: false,
             totalHabits,
             avgHabitStreak,
             habitConsistency,
             totalIncome,
             totalExpense,
-            standupCount: standupRecords.length,
+            standupCount,
           },
         }),
       });
 
       if (!res.ok) throw new Error('Failed to generate insights');
       const data = await res.json();
+      if (typeof data.productivityScore !== 'number' || !Number.isFinite(data.productivityScore) || data.productivityScore < 0 || data.productivityScore > 100
+        || typeof data.insightsMarkdown !== 'string' || !data.insightsMarkdown.trim()
+        || ![data.strengths, data.opportunities, data.recommendations].every(list => Array.isArray(list) && list.every((item: unknown) => typeof item === 'string'))) {
+        throw new Error('Invalid AI report');
+      }
 
       const newReport: AnalyticsReport = {
         id: `report-${Date.now()}`,
         period,
-        startDate: new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0],
-        endDate: new Date().toISOString().split('T')[0],
-        productivityScore: data.productivityScore || productivityScore,
+        startDate,
+        endDate,
+        productivityScore: data.productivityScore,
         tasksCompleted: completedTasks,
         tasksCompletionRate: taskCompletionRate,
-        focusMinutesTotal: totalFocusMinutes,
+        focusMinutesTotal: 0, // Actual focus time is not recorded by this view.
         habitConsistencyScore: habitConsistency,
-        topCategory: Object.keys(categoryCounts)[0] || 'work',
+        topCategory: Object.keys(categoryCounts).sort((a, b) => categoryCounts[b] - categoryCounts[a])[0] || '',
         insightsMarkdown: data.insightsMarkdown || '',
         strengths: data.strengths || [],
         opportunities: data.opportunities || [],
@@ -167,42 +131,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       };
 
       setAiReport(newReport);
-    } catch (err) {
-      console.error('Error generating AI audit:', err);
-      // Fallback
-      setAiReport({
-        id: `report-${Date.now()}`,
-        period,
-        startDate: '2026-08-20',
-        endDate: '2026-08-27',
-        productivityScore: 91,
-        tasksCompleted: completedTasks || 12,
-        tasksCompletionRate: taskCompletionRate || 85,
-        focusMinutesTotal: totalFocusMinutes || 240,
-        habitConsistencyScore: habitConsistency || 88,
-        topCategory: 'Architecture & Code',
-        insightsMarkdown: language === 'ug'
-          ? '### 📊 ئومۇمىي خىزمەت ئۈنۈم باھاسى\n\nنۆۋەتتىكى پىلانلاش ۋە ئورۇنداش نىسبىتى ئىنتايىن ئەلا. ۋەزىپىلەر ۋاقتىدا تاماملىنىپ، سىستېما قۇرۇلمىسى پۇختا ئالغا سىلجىماقتا.'
-          : '### Performance Audit\nTask velocity and deep focus time are performing at optimal levels.',
-        strengths: language === 'ug'
-          ? ['ۋەزىپە تاماملاش سۈرئىتى 85% تىن يۇقىرى', 'كۈندىلىك چوڭقۇر زېھىن بۆلەكلىرى مۇقىم ئىجرا قىلىندى']
-          : ['High completion velocity', 'Consistent focus sessions'],
-        opportunities: language === 'ug'
-          ? ['كەچلىك خۇلاسە خاتىرىسىنى ئىزچىللاشتۇرۇش', 'ئۆگىنىش كارتىلىرىنى كۈنىگە 10 مىنۇت تەكرارلاش']
-          : ['Increase evening reflection consistency', 'Daily 10min flashcard spaced repetition'],
-        recommendations: language === 'ug'
-          ? [
-              'ئەڭ مۇرەككەپ نىشانلارنى ئەتىگەنلىك زېھىن پەيتىگە ئورۇنلاشتۇرۇڭ',
-              'ھەر بىر چوڭ نىشاننى ئالدى بىلەن 3 دانە ئايرىم كىچىك باسقۇچقا بۆلۈۋېلىڭ',
-              'ھەپتىلىك مالىيە تەڭپۇڭلۇقىنى ھەر يەكشەنبە كۆزدىن كەچۈرۈپ تۇرۇڭ'
-            ]
-          : [
-              'Schedule hard tasks in the morning focus window',
-              'Break large milestones into micro-deliverables',
-              'Review weekly financial pacing on Sundays'
-            ],
-        generatedAt: new Date().toISOString(),
-      });
+    } catch {
+      setAuditError(true);
     } finally {
       setIsLoadingAi(false);
     }
@@ -239,25 +169,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <div className="flex items-center p-1 bg-white/80 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl">
               <button
                 id="analytics-period-week-btn"
-                onClick={() => setPeriod('week')}
+                onClick={() => { setPeriod('week'); setAiReport(null); setAuditError(false); }}
+                disabled={isLoadingAi}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   period === 'week'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900'
                 }`}
               >
-                {language === 'ug' ? 'بۇ ھەپتە' : 'This Week'}
+                {language === 'ug' ? 'ئۆتكەن 7 كۈن' : 'Last 7 days'}
               </button>
               <button
                 id="analytics-period-month-btn"
-                onClick={() => setPeriod('month')}
+                onClick={() => { setPeriod('month'); setAiReport(null); setAuditError(false); }}
+                disabled={isLoadingAi}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   period === 'month'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900'
                 }`}
               >
-                {language === 'ug' ? 'بۇ ئاي' : 'This Month'}
+                {language === 'ug' ? 'ئۆتكەن 30 كۈن' : 'Last 30 days'}
               </button>
             </div>
 
@@ -275,13 +207,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
       </div>
 
+      {auditError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{language === 'ug' ? 'AI دوكلاتى ئېلىنمىدى. تۆۋەندىكى سانلار پەقەت ساقلانغان ئەمەلىي خاتىرىلەردىن ھېسابلاندى.' : 'AI report unavailable. The metrics below are calculated from saved records only.'}</p>}
       {/* Top 4 KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Metric 1: Productivity Score */}
         <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-5 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              {language === 'ug' ? 'ئىشلەپچىقىرىش قىممىتى' : 'Productivity Vitality'}
+              {language === 'ug' ? 'پائالىيەت كۆرسەتكۈچى (مۆلچەر)' : 'Activity indicator (estimate)'}
             </span>
             <span className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
               <Zap className="w-5 h-5" />
@@ -291,9 +224,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-100 font-mono">
               {productivityScore}
             </span>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center">
-              <ArrowUpRight className="w-3.5 h-3.5" /> +12%
-            </span>
+
           </div>
           <div className="w-full bg-neutral-100 dark:bg-neutral-700 rounded-full h-1.5 mt-3 overflow-hidden">
             <div
@@ -320,7 +251,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <span className="text-xs text-neutral-500 font-mono">/ {totalTasks} ({taskCompletionRate}%)</span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-            {language === 'ug' ? 'سۈرئەت ئالدىنقى ھەپتىدىن تېز' : 'Velocity above baseline'}
+            {language === 'ug' ? 'تاللانغان مەزگىلدە قۇرۇلغان ۋەزىپىلەرنىڭ ھازىرقى ھالىتى' : 'Current status of tasks created in this period'}
           </p>
         </div>
 
@@ -328,7 +259,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              {language === 'ug' ? 'چوڭقۇر زېھىن ۋاقتى' : 'Deep Focus Time'}
+              {language === 'ug' ? 'مۆلچەرلەنگەن ۋەزىپە ۋاقتى' : 'Estimated task time'}
             </span>
             <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
               <Clock className="w-5 h-5" />
@@ -336,11 +267,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-100 font-mono">
-              {Math.round(totalFocusMinutes / 60)}h {totalFocusMinutes % 60}m
+              {Math.floor(estimatedTaskMinutes / 60)}h {estimatedTaskMinutes % 60}m
             </span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-            {language === 'ug' ? 'پومودورو ۋە تەتقىقات ۋاقتى' : 'Pomodoro & deep work sessions'}
+            {language === 'ug' ? 'ۋەزىپىگە كىرگۈزۈلگەن مۆلچەر؛ ئەمەلىي ۋاقىت ئەمەس' : 'Recorded estimates, not measured time'}
           </p>
         </div>
 
@@ -348,7 +279,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-5 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              {language === 'ug' ? 'ئادەت مۇقىملىقى' : 'Habit Consistency'}
+              {language === 'ug' ? 'خاتىرىلەنگەن ئادەت كۈنلىرى' : 'Recorded habit-days'}
             </span>
             <span className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
               <Target className="w-5 h-5" />
@@ -363,7 +294,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-            {language === 'ug' ? 'ئىزچىللىق يۇقىرى دەرىجىدە' : 'High sustained discipline'}
+            {language === 'ug' ? 'بارلىق ئادەت-كۈنلەر ئىچىدىكى خاتىرىلەنگەن نىسبەت' : 'Share of all habit-days with recorded completion'}
           </p>
         </div>
       </div>
@@ -375,10 +306,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <div className="flex items-center justify-between mb-6">
             <div>
               <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
-                {language === 'ug' ? '📈 كۈندىلىك ۋەزىپە ۋە زېھىن سۈرئىتى (Velocity)' : 'Task & Focus Velocity'}
+                {language === 'ug' ? '📈 قۇرۇلغان ۋەزىپىلەر' : 'Tasks by creation date'}
               </h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                {language === 'ug' ? 'تاماملانغان ۋەزىپە سانى ۋە زېھىن مەشىقى مىنۇتلىرى' : 'Completed tasks count & active focus minutes'}
+                {language === 'ug' ? 'قۇرۇلغان كۈن ۋە ھازىرقى تاماملىنىش ھالىتى' : 'Creation date and current completion status'}
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs">
@@ -388,7 +319,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </span>
               <span className="flex items-center gap-1 text-purple-500">
                 <span className="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>
-                {language === 'ug' ? 'پىلانلانغان' : 'Planned'}
+                {language === 'ug' ? 'قۇرۇلغان' : 'Created'}
               </span>
             </div>
           </div>
@@ -409,7 +340,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   }}
                 />
                 <Bar dataKey="completed" fill="#6366f1" radius={[6, 6, 0, 0]} name={language === 'ug' ? 'تاماملانغان' : 'Completed'} />
-                <Bar dataKey="planned" fill="#c084fc" radius={[6, 6, 0, 0]} name={language === 'ug' ? 'پىلانلانغان' : 'Planned'} />
+                <Bar dataKey="planned" fill="#c084fc" radius={[6, 6, 0, 0]} name={language === 'ug' ? 'قۇرۇلغان' : 'Created'} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -426,7 +357,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </p>
 
             <div className="h-[200px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
+              {categoryData.length === 0 ? <p className="text-sm text-neutral-500">{language === 'ug' ? 'بۇ مەزگىلدە ۋەزىپە يوق.' : 'No tasks in this period.'}</p> : <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={categoryData}
@@ -451,7 +382,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     }}
                   />
                 </PieChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer>}
             </div>
           </div>
 
@@ -486,7 +417,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </div>
 
             <div className="px-3.5 py-1.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold font-mono">
-              Score: {aiReport.productivityScore}/100
+              {language === 'ug' ? 'AI مۆلچەرى' : 'AI estimate'}: {aiReport.productivityScore}/100
             </div>
           </div>
 

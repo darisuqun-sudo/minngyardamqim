@@ -787,29 +787,13 @@ function WorkspaceApp() {
         }),
       });
 
-      let data: any = null;
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        try {
-          data = await res.json();
-        } catch {
-          data = null;
-        }
-      } else {
-        const rawText = await res.text();
-        try {
-          data = JSON.parse(rawText);
-        } catch {
-          data = { reply: 'ئەسسالامۇ ئەلەيكۇم! مۇلازىمېتىر ئۇلىنىشى نورمال باغلاندى، سۇئالىڭىزنى داۋاملاشتۇرۇڭ.' };
-        }
+      if (!res.ok) throw new Error('AI response unavailable');
+      const data = await res.json();
+      if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') {
+        throw new Error('Invalid AI response');
       }
-
-      if (!data) {
-        data = { reply: 'ئەسسالامۇ ئەلەيكۇم! سۈنئىي ئىدراك مودېلى سىزنىڭ سۇئالىڭىزنى قوبۇل قىلدى.' };
-      }
-
-      const replyContent = data.reply || data.fallback || 'جاۋاب قوبۇل قىلىندى.';
-      const modelUsed = data.modelUsed || safeModel;
+      const replyContent = data.reply;
+      const modelUsed = data.modelUsed;
 
       const aiMsg: ChatMessage = {
         id: `msg-ai-${Date.now()}`,

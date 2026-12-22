@@ -1,6 +1,7 @@
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { safeTextModel, providerErrorDetails, sendProviderError } from "./server/providerSafety";
 import { createSiteAdmin } from "./server/admin";
 import { createUstazTutor } from "./server/ustazTutor";
 import { createVisitorAccounts } from "./server/visitorAccounts";
@@ -318,18 +319,7 @@ async function generateWithGeminiFallback(
     preferredModel?: string;
   }
 ): Promise<{ text: string; model: string }> {
-  // Normalize deprecated or outdated model names
-  let preferred = options.preferredModel || "gemini-3.1-flash-lite";
-  if (
-    preferred.includes("2.5-") ||
-    preferred.includes("2.0-") ||
-    preferred.includes("1.5-") ||
-    preferred.includes("gemini-pro") ||
-    preferred === "gemini-3.6-flash" ||
-    preferred === "gemini-3.7-flash"
-  ) {
-    preferred = "gemini-3.1-flash-lite";
-  }
+  const preferred = safeTextModel(options.preferredModel);
 
   // Active production models in optimal order:
   // Prioritize gemini-3.1-flash-lite for instant responses and immunity to 503 spikes.
@@ -367,8 +357,7 @@ async function generateWithGeminiFallback(
       }
     } catch (err: any) {
       lastError = err;
-      const errMsg = err?.message || String(err);
-      console.warn(`[Gemini Fallback] Model "${model}" failed with: ${errMsg}. Trying next available fallback model...`);
+      console.warn("Gemini model attempt failed", providerErrorDetails(err));
     }
   }
 
@@ -478,54 +467,14 @@ Use this clean citation callout format:
           return res.json({ reply: result.text, modelUsed: result.model });
         }
       } catch (geminiError: any) {
-        console.error("All Gemini API calls failed in /api/chat:", geminiError);
+        console.error("All Gemini API calls failed in /api/chat:", providerErrorDetails(geminiError));
       }
     }
 
-    // Dynamic contextual assistant answer if API is completely unreachable
-    const lastUserMsg = messages?.filter((m: any) => m.role === 'user').slice(-1)[0]?.content || '';
-    const isUyghur = /[\u0600-\u06FF]/.test(lastUserMsg);
-
-    let smartFallbackReply = "";
-    if (isUyghur) {
-      smartFallbackReply = `### 🌟 ئەقلىي ياردەمچى (Gemini / ChatGPT سەۋىيىسىدىكى ئومۇمىي سۈنئىي ئىدراك)
-
-ئەسسالامۇ ئەلەيكۇم! سىزنىڭ تېمىڭىز: **"${lastUserMsg || 'ئومۇمىي پاراڭ'}"**
-
-مەن سىز بىلەن بارلىق ساھەلەردە ئەركىن ۋە چوڭقۇر پاراڭلىشالايدىغان ئۇنىۋېرسال ئەقلىي ياردەمچىمەن. مېنىڭدىن تۆۋەندىكىدەك ھەرقانداق ساھەدە پايدىلانالايسىز:
-
-1. **📚 بىلىم، پەن-تېخنىكا ۋە كۈندىلىك سوئاللار:** 
-   - تارىخ، پەلسەپە، جۇغراپىيە، فىزىكا، تېبابەت ۋە كائىناتقا ئائىت ھەرقانداق سوئالغا جاۋاب تېپىش.
-2. **💻 پىروگرامما ۋە كود يېزىش (Coding & Dev):** 
-   - Python, JavaScript, TypeScript, React, C++, سۈنئىي ئىدراك ۋە سانلىق مەلۇمات ئامبىرى كودلىرىنى يېزىش ۋە خاتالىق تۈزىتىش.
-3. **✍️ يېزىقچىلىق ۋە تەرجىمە:** 
-   - ماقالە، ھېكايە، شېئىر يېزىش؛ ئۇيغۇرچە، تۈركچە، ئەرەبچە، ئىنگلىزچە ۋە خەنزۇچە ئارىسىدا يۇقىرى سۈپەتلىك تەرجىمە قىلىش.
-4. **💡 تۈر پىلانلاش ۋە تەپەككۇر خەرىتىسى:** 
-   - شەخسىي تۈرلەرنىڭ سىستېما قۇرۇلمىسىنى لايىھىلەش، ۋەزىپىلەرگە پارچىلاش.
-5. **🎯 كۈندىلىك تۇرمۇش ۋە نىشان مەسلىھەتچىلىكى:** 
-   - ئۆگىنىش پىلانى تۈزۈش، ئادەت يېتىلدۈرۈش ۋە ۋاقىت باشقۇرۇش.
-
-خالىغان سۇئالىڭىزنى ياكى پىكرىڭىزنى بىۋاسىتە يېزىڭ، بىرلىكتە مۇزاكىرە قىلايلى!`;
-    } else {
-      smartFallbackReply = `### 🌟 Universal AI Assistant
-
-Hello! Regarding your inquiry: **"${lastUserMsg || 'General Query'}"**
-
-I am your universal conversational AI assistant (operating with multi-domain capabilities like ChatGPT & Gemini). You can consult me on:
-- **STEM & Humanities**: Science, History, Philosophy, Mathematics, Physics, and Geography.
-- **Software Engineering**: Full-stack web development, Python, TypeScript, React, algorithms, and debugging.
-- **Content Creation & Translation**: Essays, copywriting, creative writing, and multilingual translation.
-- **Productivity & Planning**: Project blueprints, time blocking, and actionable habit systems.
-
-Feel free to ask any specific question, code request, or conversation topic!`;
-    }
-
-    return res.json({ reply: smartFallbackReply });
-  } catch (error: any) {
-    console.error("Error in /api/chat handler:", error);
-    return res.json({
-      reply: "ئەسسالامۇ ئەلەيكۇم! سىستېما سىزنىڭ سۇئالىڭىزنى قوبۇل قىلدى. بارلىق بۆلەكلەر نورمال ئىشلەۋاتىدۇ.",
-    });
+    return res.status(503).json({ error: "Chat AI is unavailable" });
+  } catch (error: unknown) {
+    console.error("Chat AI unavailable", providerErrorDetails(error));
+    return sendProviderError(res, error, "Chat AI is unavailable");
   }
 });
 
@@ -568,7 +517,7 @@ Provide the response in clear Markdown with:
           return res.json({ planMarkdown: result.text });
         }
       } catch (err) {
-        console.error("Gemini error in /api/generate-plan:", err);
+        console.error("Gemini error in /api/generate-plan:", providerErrorDetails(err));
       }
     }
 
@@ -580,7 +529,7 @@ Provide the response in clear Markdown with:
 
     return res.json({ planMarkdown: fallbackBlueprint });
   } catch (error: any) {
-    console.error("Error in /api/generate-plan:", error);
+    console.error("Error in /api/generate-plan:", providerErrorDetails(error));
     res.json({ planMarkdown: "### پىلان تەييارلاندى\n\nتەپسىلاتلار سىستېمىدا ساقلاندى." });
   }
 });
@@ -618,7 +567,7 @@ app.post("/api/ai-tool", async (req, res) => {
           return res.json({ result: result.text });
         }
       } catch (err) {
-        console.error("Gemini error in /api/ai-tool:", err);
+        console.error("Gemini error in /api/ai-tool:", providerErrorDetails(err));
       }
     }
 
@@ -630,7 +579,7 @@ app.post("/api/ai-tool", async (req, res) => {
 
     return res.json({ result: fallbackText });
   } catch (error: any) {
-    console.error("Error in /api/ai-tool:", error);
+    console.error("Error in /api/ai-tool:", providerErrorDetails(error));
     res.json({ result: "ئەمەل تاماملاندى." });
   }
 });
@@ -640,13 +589,10 @@ app.post("/api/analyze-doc", async (req, res) => {
   try {
     const { title, content, language } = req.body;
     const ai = getGeminiClient();
-    if (!ai) {
-      return res.json({
-        summary: "ھۆججەت مۇۋەپپەقىيەتلىك يۈكلەندى ۋە كۆرۈلدى.",
-        insights: ["ئاساسىي مەزمۇن ساقلاندى", "يەرلىك بىلىم ئامبىرىغا قوشۇلدى"],
-        tags: ["ھۆججەت", "بىلىم"],
-      });
+    if (typeof title !== "string" || !title.trim() || typeof content !== "string" || !content.trim()) {
+      return res.status(400).json({ error: "Document content is required" });
     }
+    if (!ai) return res.status(503).json({ error: "Document AI is unavailable" });
 
     const langName = language === "ug" ? "Uyghur" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
@@ -669,23 +615,16 @@ ${content.slice(0, 8000)}`;
       },
     });
 
-    try {
-      const parsed = JSON.parse(result.text || "{}");
-      res.json(parsed);
-    } catch {
-      res.json({
-        summary: result.text || "ھۆججەت ئانالىزى تاماملىنىپ ساقلاندى.",
-        insights: ["تەھلىل نەتىجىسى ھازىرلاندى"],
-        suggestedTags: ["ھۆججەت"],
-      });
+    const parsed = JSON.parse(result.text || "{}");
+    if (typeof parsed.summary !== "string" || !parsed.summary.trim()
+      || !Array.isArray(parsed.insights) || !parsed.insights.every((item: unknown) => typeof item === "string")
+      || !Array.isArray(parsed.suggestedTags) || !parsed.suggestedTags.every((item: unknown) => typeof item === "string")) {
+      return res.status(502).json({ error: "Document AI returned an invalid report" });
     }
-  } catch (error: any) {
-    console.error("Error in /api/analyze-doc:", error);
-    res.json({
-      summary: "ھۆججەت مۇۋەپپەقىيەتلىك بىر تەرەپ قىلىندى ۋە بىلىم ئامبىرىغا كىرگۈزۈلدى.",
-      insights: ["مەزمۇن تولۇق ساقلاندى", "ئەقلىي سۈرۈشتۈرۈش ئۈچۈن تەييار"],
-      suggestedTags: ["ھۆججەت", "بىلىم"]
-    });
+    res.json(parsed);
+  } catch (error: unknown) {
+    console.error("Document AI unavailable", providerErrorDetails(error));
+    return sendProviderError(res, error, "Document AI is unavailable");
   }
 });
 
@@ -727,7 +666,7 @@ Respond strictly in JSON format matching this array schema:
         const parsed = JSON.parse(result.text || "[]");
         return res.json({ schedule: parsed });
       } catch (err) {
-        console.error("Gemini error in /api/optimize-schedule:", err);
+        console.error("Gemini error in /api/optimize-schedule:", providerErrorDetails(err));
       }
     }
 
@@ -767,7 +706,7 @@ Respond strictly in JSON format matching this array schema:
 
     res.json({ schedule: fallbackSchedule });
   } catch (error: any) {
-    console.error("Error in /api/optimize-schedule:", error);
+    console.error("Error in /api/optimize-schedule:", providerErrorDetails(error));
     res.json({ schedule: [] });
   }
 });
@@ -800,7 +739,7 @@ Format in clean Markdown with emojis and bold key metrics.`;
           return res.json({ advice: result.text });
         }
       } catch (err) {
-        console.error("Gemini error in /api/finance-advisor:", err);
+        console.error("Gemini error in /api/finance-advisor:", providerErrorDetails(err));
       }
     }
 
@@ -810,7 +749,7 @@ Format in clean Markdown with emojis and bold key metrics.`;
 
     res.json({ advice: fallbackAdvice });
   } catch (error: any) {
-    console.error("Error in /api/finance-advisor:", error);
+    console.error("Error in /api/finance-advisor:", providerErrorDetails(error));
     res.json({ advice: "مالىيە تەھلىلى تەييارلاندى." });
   }
 });
@@ -922,7 +861,7 @@ Return strictly a JSON object with this exact structure:
       ]
     });
   } catch (error: any) {
-    console.error("Error in /api/generate-flashcards:", error);
+    console.error("Error in /api/generate-flashcards:", providerErrorDetails(error));
     res.json({
       deckTitle: "ئەقلىي ئۆگىنىش كارتىلىرى",
       description: "ئاساسىي ئۇقۇملار",
@@ -1085,7 +1024,7 @@ Return strictly a JSON object with this recursive structure:
       }
     });
   } catch (error: any) {
-    console.error("Error in /api/generate-mindmap:", error);
+    console.error("Error in /api/generate-mindmap:", providerErrorDetails(error));
     res.json({
       root: {
         id: "node-root",
@@ -1108,12 +1047,7 @@ app.post("/api/generate-standup", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        reportMarkdown: `### 📋 كۈندىلىك خىزمەت خۇلاسىسى\n\n- **تاماملانغان ئىشلار:** ${completedTasks?.length || 0} ۋەزىپە، ${habitsDone?.length || 0} ئادەت.\n- **روھىي ھالەت:** ${mood || 'ياخشى'} (ئېنېرگىيە: ${energyLevel || 4}/5)\n- **ئەتە ئۈچۈن نىشان:** قالغان ۋەزىپىلەرنى داۋاملاشتۇرۇش.`,
-        motivationalQuote: "ھەر كۈنى قىلىنغان بىر قەدەم ئالغا ئىلگىرىلەش، چوڭ ئۇتۇقلارنىڭ پۇختا ئۇلىدۇر."
-      });
-    }
+    if (!ai) return res.status(503).json({ error: "Daily report AI is unavailable" });
 
     const prompt = `Act as an executive coach and productivity mentor.
 Generate a structured Daily Standup / Evening Reflection report in ${langName} based on the user's day:
@@ -1139,21 +1073,15 @@ Return strictly a JSON object:
       },
     });
 
-    try {
-      const parsed = JSON.parse(result.text || "{}");
-      res.json(parsed);
-    } catch {
-      res.json({
-        reportMarkdown: result.text,
-        motivationalQuote: "ھەر كۈنى ئالغا بېسىش غەلىبىنىڭ كاپالىتىدۇر."
-      });
+    const parsed = JSON.parse(result.text || "{}");
+    if (typeof parsed.reportMarkdown !== "string" || !parsed.reportMarkdown.trim()
+      || typeof parsed.motivationalQuote !== "string") {
+      return res.status(502).json({ error: "Daily report AI returned an invalid report" });
     }
-  } catch (error: any) {
-    console.error("Error in /api/generate-standup:", error);
-    res.json({
-      reportMarkdown: "### 📋 كۈندىلىك خىزمەت خۇلاسىسى\n\n- **ئومۇمىي ئەھۋال:** بۈگۈنكى پىلان ۋە ۋەزىپىلەر مۇۋەپپەقىيەتلىك رەتلەندى.\n- **روھىي ھالەت:** مۇقىم ۋە ئاكتىپ.\n- **نىشان:** ئەتىكى مۇھىم تۈرلەرگە تەييارلىق قىلىش.",
-      motivationalQuote: "ھەر كۈنى قىلىنغان بىر قەدەم ئالغا ئىلگىرىلەش، چوڭ ئۇتۇقلارنىڭ پۇختا ئۇلىدۇر."
-    });
+    res.json(parsed);
+  } catch (error: unknown) {
+    console.error("Daily report AI unavailable", providerErrorDetails(error));
+    return sendProviderError(res, error, "Daily report AI is unavailable");
   }
 });
 
@@ -1176,8 +1104,8 @@ app.post("/api/run-prompt-template", async (req, res) => {
 
     res.json({ result: result.text });
   } catch (error: any) {
-    console.error("Error in /api/run-prompt-template:", error);
-    res.status(500).json({ error: error.message || "Prompt template execution failed" });
+    console.error("Error in /api/run-prompt-template:", providerErrorDetails(error));
+    return sendProviderError(res, error, "Prompt template execution failed");
   }
 });
 
@@ -1216,7 +1144,7 @@ app.post("/api/process-voice-memo", async (req, res) => {
         });
         transcriptionText = transcribeRes.text || "";
       } catch (audioErr) {
-        console.warn("Direct audio transcription fallback:", audioErr);
+        console.warn("Direct audio transcription fallback:", providerErrorDetails(audioErr));
         transcriptionText = "ئاۋازلىق خاتىرە (سۆزلەنگەن مەزمۇن)";
       }
     }
@@ -1263,7 +1191,7 @@ Return strictly a JSON object:
       });
     }
   } catch (error: any) {
-    console.error("Error in /api/process-voice-memo:", error);
+    console.error("Error in /api/process-voice-memo:", providerErrorDetails(error));
     res.json({
       title: "ئاۋازلىق خاتىرە",
       transcript: "ئاۋاز خاتىرىلەندى ۋە ساقلاندى.",
@@ -1340,7 +1268,7 @@ If the audio is silent or unintelligible, return an empty string.`;
           break;
         }
       } catch (err: any) {
-        console.warn(`[Transcribe Voice Fallback] Model "${m}" failed: ${err?.message || err}`);
+        console.warn("Voice transcription attempt failed", providerErrorDetails(err));
       }
     }
     if (language === "ug" && transcript) {
@@ -1348,7 +1276,7 @@ If the audio is silent or unintelligible, return an empty string.`;
     }
     res.json({ transcript });
   } catch (error: any) {
-    console.error("Error in /api/transcribe-voice:", error);
+    console.error("Error in /api/transcribe-voice:", providerErrorDetails(error));
     res.json({ transcript: "" });
   }
 });
@@ -1415,8 +1343,8 @@ app.post("/api/text-to-speech", async (req, res) => {
       voice: selectedVoice,
     });
   } catch (error: any) {
-    console.error("Error in /api/text-to-speech:", error);
-    res.status(500).json({ error: error.message || "Failed to generate speech" });
+    console.error("Error in /api/text-to-speech:", providerErrorDetails(error));
+    return sendProviderError(res, error, "Failed to generate speech");
   }
 });
 
@@ -1427,18 +1355,10 @@ app.post("/api/generate-analytics-insights", async (req, res) => {
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur (ئۇيغۇرچە)" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
-    if (!ai) {
-      return res.json({
-        productivityScore: 88,
-        strengths: language === "ug" ? ["ۋەزىپىلەرنى ۋاقتىدا تاماملاش نىسبىتى يۇقىرى", "پومودورو زېھىن مەشىقى تۇراقلىق"] : ["Strong task velocity", "Consistent focus sessions"],
-        opportunities: language === "ug" ? ["كۈندىلىك ئادەتلەرنى تېخىمۇ ئىزچىل داۋاملاشتۇرۇش", "كەچلىك خۇلاسە يېزىشنى كۆپەيتىش"] : ["Improve habit streaks", "Increase evening reflection consistency"],
-        recommendations: language === "ug" ? ["ئەڭ قىيىن ۋەزىپىلەرنى ئەتىگەن سائەت 9-11 ئارىلىقىدا ئورۇنلاڭ", "ھەپتىدە بىر قېتىم مالىيە ئانالىزى قىلىپ تۇرۇڭ"] : ["Tackle hard tasks in morning focus blocks", "Review weekly budget pacing"],
-        insightsMarkdown: language === "ug" ? "### 📊 ھەپتىلىك ئۈنۈم ئانالىزى\n\nئومۇمىي ئىشلەپچىقىرىش ئىقتىدارىڭىز ئىنتايىن ياخشى سەۋىيەدە بولۇپ، ئاساسلىق نىشانلار بويىچە ئىلگىرىلەش كۆرۈنەرلىك." : "### Productivity Audit\n\nOverall performance is excellent."
-      });
-    }
+    if (!ai) return res.status(503).json({ error: "Analytics AI is unavailable" });
 
     const prompt = `Act as an executive productivity strategist and data scientist.
-Analyze the user's ${period || "week"}-long performance data:
+Analyze the user's ${period || "week"}-long supplied records. Do not infer measured focus time or historical completion dates. Estimated minutes are not measurements. If a metric is missing, say so:
 ${JSON.stringify(metrics, null, 2)}
 
 Provide an in-depth, rigorous audit and optimization plan in ${langName}.
@@ -1469,27 +1389,18 @@ Return strictly a JSON object:
       },
     });
 
-    try {
-      const parsed = JSON.parse(result.text || "{}");
-      res.json(parsed);
-    } catch {
-      res.json({
-        productivityScore: 85,
-        strengths: ["ياخشى پىلانلاش"],
-        opportunities: ["ئۈزۈلۈپ قالماسلىق"],
-        recommendations: ["ۋاقىت بۆلىكىنى ساقلاش"],
-        insightsMarkdown: result.text
-      });
+    const parsed = JSON.parse(result.text || "{}");
+    const isStringList = (items: unknown) => Array.isArray(items) && items.every(item => typeof item === "string");
+    if (typeof parsed.productivityScore !== "number" || !Number.isFinite(parsed.productivityScore)
+      || parsed.productivityScore < 0 || parsed.productivityScore > 100
+      || typeof parsed.insightsMarkdown !== "string" || !parsed.insightsMarkdown.trim()
+      || !isStringList(parsed.strengths) || !isStringList(parsed.opportunities) || !isStringList(parsed.recommendations)) {
+      return res.status(502).json({ error: "Analytics AI returned an invalid report" });
     }
-  } catch (error: any) {
-    console.error("Error in /api/generate-analytics-insights:", error);
-    res.json({
-      productivityScore: 88,
-      strengths: ["ۋەزىپىلەرنى ۋاقتىدا تاماملاش", "ئىزچىللىقنى ساقلاش"],
-      opportunities: ["تېخىمۇ كۆپ چوڭقۇر خىزمەت بۆلەكلىرىنى قوشۇش"],
-      recommendations: ["كۈندىلىك ئەڭ مۇھىم نىشاننى ئەتىگەندە تاماملاڭ"],
-      insightsMarkdown: "### 📊 ئىشلەپچىقىرىش ئىقتىدارى تەھلىلى\n\nئومۇمىي نەتىجە ياخشى سەۋىيەدە ساقلانماقتا. بارلىق نىشانلار بويىچە ئىلگىرىلەش داۋاملاشماقتا."
-    });
+    res.json(parsed);
+  } catch (error: unknown) {
+    console.error("Analytics AI unavailable", providerErrorDetails(error));
+    return sendProviderError(res, error, "Analytics AI is unavailable");
   }
 });
 
@@ -1625,7 +1536,7 @@ Return strictly a JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/generate-okr-breakdown:", err);
+        console.error("Gemini error in /api/generate-okr-breakdown:", providerErrorDetails(err));
       }
     }
 
@@ -1665,7 +1576,7 @@ Return strictly a JSON object:
       aiStrategicAdvice: language === "ug" ? "بۇ نىشاننى كۈندىلىك پىلان ۋە ۋاقىت بۆلەكلىرىگە باغلاپ ئىشقا ئاشۇرۇش تەۋسىيە قىلىنىدۇ." : "Break down this objective into daily focus blocks."
     });
   } catch (error: any) {
-    console.error("Error in /api/generate-okr-breakdown:", error);
+    console.error("Error in /api/generate-okr-breakdown:", providerErrorDetails(error));
     res.json({
       title: "نىشان پىلانى",
       objective: "نىشان يۈكلەندى",
@@ -1768,7 +1679,7 @@ Return strictly a JSON object:
       });
     }
   } catch (error: any) {
-    console.error("Error in /api/generate-morning-briefing:", error);
+    console.error("Error in /api/generate-morning-briefing:", providerErrorDetails(error));
     res.json({
       greeting: "خەيرلىك ئەتىگەن!",
       weatherOrVibe: "يېڭى ئېنېرگىيە ۋە يۈكسەك زېھىن",
@@ -1829,7 +1740,7 @@ Return ONLY a valid JSON object matching this structure:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/generate:", err);
+        console.error("Gemini error in /api/code/generate:", providerErrorDetails(err));
       }
     }
 
@@ -1933,7 +1844,7 @@ int main() {
         : ["Validate edge cases", "Keep functions pure and modular", "Profile memory usage"]
     });
   } catch (error: any) {
-    console.error("Error in /api/code/generate:", error);
+    console.error("Error in /api/code/generate:", providerErrorDetails(error));
     res.json({
       title: "كود لايىھىسى",
       code: "// Code generated\nconsole.log('Execution ready');",
@@ -1996,7 +1907,7 @@ Return ONLY a valid JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/debug:", err);
+        console.error("Gemini error in /api/code/debug:", providerErrorDetails(err));
       }
     }
 
@@ -2016,7 +1927,7 @@ Return ONLY a valid JSON object:
       unitTestToVerify: "// Verify edge cases with non-empty and empty inputs"
     });
   } catch (error: any) {
-    console.error("Error in /api/code/debug:", error);
+    console.error("Error in /api/code/debug:", providerErrorDetails(error));
     res.json({
       status: "issues_found",
       rootCause: "كود تەھلىل قىلىندى ۋە بىخەتەرلىك تەكشۈرۈشى ئېلىپ بېرىلدى.",
@@ -2067,7 +1978,7 @@ Return ONLY a valid JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/explain:", err);
+        console.error("Gemini error in /api/code/explain:", providerErrorDetails(err));
       }
     }
 
@@ -2082,7 +1993,7 @@ Return ONLY a valid JSON object:
       suggestedImprovements: isUg ? ["تىپ بايانلىرىنى تولۇقلاش", "خاتالىق تۇتۇش مېخانىزمى قوشۇش"] : ["Add full type declarations", "Add error boundaries"]
     });
   } catch (error: any) {
-    console.error("Error in /api/code/explain:", error);
+    console.error("Error in /api/code/explain:", providerErrorDetails(error));
     res.json({
       summary: "كود تەھلىل قىلىندى ۋە چۈشەندۈرۈلۈشى تەييارلاندى.",
       lineByLine: [{ section: "ئاساسىي كود بۆلىكى", explanation: "بۇ فونكسىيە ۋەزىپىنى ئورۇنداش ئۈچۈن كېرەكلىك سانلىق مەلۇماتلارنى بىر تەرەپ قىلىدۇ." }],
@@ -2131,7 +2042,7 @@ Return ONLY a valid JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/convert:", err);
+        console.error("Gemini error in /api/code/convert:", providerErrorDetails(err));
       }
     }
 
@@ -2143,7 +2054,7 @@ Return ONLY a valid JSON object:
       caveatsAndDifferences: ["Review standard library package imports"]
     });
   } catch (error: any) {
-    console.error("Error in /api/code/convert:", error);
+    console.error("Error in /api/code/convert:", providerErrorDetails(error));
     res.json({
       convertedCode: `// Converted code\n${req.body?.code || ""}`,
       fromLanguage: req.body?.fromLanguage || "auto",
@@ -2194,7 +2105,7 @@ Return ONLY a valid JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/sql-builder:", err);
+        console.error("Gemini error in /api/code/sql-builder:", providerErrorDetails(err));
       }
     }
 
@@ -2235,7 +2146,7 @@ GROUP BY u.id, u.username, u.email;`
         : ["Index foreign keys", "Use connection pooling in production"]
     });
   } catch (error: any) {
-    console.error("Error in /api/code/sql-builder:", error);
+    console.error("Error in /api/code/sql-builder:", providerErrorDetails(error));
     res.json({
       title: "SQL ساندان قۇرۇلمىسى",
       schemaSql: `CREATE TABLE records (\n    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n    title VARCHAR(255) NOT NULL,\n    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP\n);`,
@@ -2285,7 +2196,7 @@ Return ONLY a valid JSON object:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/code/regex:", err);
+        console.error("Gemini error in /api/code/regex:", providerErrorDetails(err));
       }
     }
 
@@ -2303,7 +2214,7 @@ Return ONLY a valid JSON object:
       sampleNonMatches: ["user@", "@domain.com", "plainaddress"]
     });
   } catch (error: any) {
-    console.error("Error in /api/code/regex:", error);
+    console.error("Error in /api/code/regex:", providerErrorDetails(error));
     res.json({
       pattern: "^.*$",
       flags: "g",
@@ -2392,7 +2303,7 @@ Provide exactly 4-5 high-yield words and 4-6 dialogue turns.`;
           return res.json(parsed);
         }
       } catch (err) {
-        console.error("Gemini error in /api/language-tutor/generate-lesson:", err);
+        console.error("Gemini error in /api/language-tutor/generate-lesson:", providerErrorDetails(err));
       }
     }
 
@@ -2431,7 +2342,7 @@ Provide exactly 4-5 high-yield words and 4-6 dialogue turns.`;
       }
     });
   } catch (error: any) {
-    console.error("Error in /api/language-tutor/generate-lesson:", error);
+    console.error("Error in /api/language-tutor/generate-lesson:", providerErrorDetails(error));
     res.json({
       topicTitle: "كۈندىلىك ئۆگىنىش",
       dailyWords: [],
@@ -2486,7 +2397,7 @@ Return ONLY a valid JSON object matching this schema:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/language-tutor/check-grammar:", err);
+        console.error("Gemini error in /api/language-tutor/check-grammar:", providerErrorDetails(err));
       }
     }
 
@@ -2499,7 +2410,7 @@ Return ONLY a valid JSON object matching this schema:
       tips: ["جۈملە تۈزۈلۈشى ياخشى. تېخىمۇ مول سۆزلۈكلەرنى سىناپ بېقىڭ."]
     });
   } catch (error: any) {
-    console.error("Error in /api/language-tutor/check-grammar:", error);
+    console.error("Error in /api/language-tutor/check-grammar:", providerErrorDetails(error));
     res.json({
       originalText: req.body?.text || "",
       correctedText: req.body?.text || "",
@@ -2551,7 +2462,7 @@ Return ONLY a valid JSON object matching this schema:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/contract/generate:", err);
+        console.error("Gemini error in /api/contract/generate:", providerErrorDetails(err));
       }
     }
 
@@ -2568,7 +2479,7 @@ Return ONLY a valid JSON object matching this schema:
       ]
     });
   } catch (error: any) {
-    console.error("Error in /api/contract/generate:", error);
+    console.error("Error in /api/contract/generate:", providerErrorDetails(error));
     res.json({
       title: "رەسمىي كېلىشىم",
       summary: "ھۆججەت تەييارلاندى.",
@@ -2614,7 +2525,7 @@ Return ONLY a valid JSON object matching this schema:
         const parsed = JSON.parse(result.text || "{}");
         return res.json(parsed);
       } catch (err) {
-        console.error("Gemini error in /api/mindfulness/reflect-mood:", err);
+        console.error("Gemini error in /api/mindfulness/reflect-mood:", providerErrorDetails(err));
       }
     }
 
@@ -2630,7 +2541,7 @@ Return ONLY a valid JSON object matching this schema:
         : "Close your eyes for 30 seconds, breathe deeply, and gently drop your shoulders."
     });
   } catch (error: any) {
-    console.error("Error in /api/mindfulness/reflect-mood:", error);
+    console.error("Error in /api/mindfulness/reflect-mood:", providerErrorDetails(error));
     res.json({
       empathyMessage: "خاتىرجەملىك ۋە خاتىرىلىرىڭىز مۇۋەپپەقىيەتلىك ساقلاندى.",
       mindfulQuote: "ھەر كۈنى بىر تىنىم خاتىرجەملىك بەختنىڭ تۈۋرۈكىدۇر.",
@@ -2682,7 +2593,7 @@ Return ONLY a valid JSON object matching this schema:
           return res.json(parsed);
         }
       } catch (err) {
-        console.warn("Gemini prompt enhancer failed:", err);
+        console.warn("Gemini prompt enhancer failed:", providerErrorDetails(err));
       }
     }
 
@@ -2692,8 +2603,8 @@ Return ONLY a valid JSON object matching this schema:
       suggestedTags: [style, "8k", "masterpiece"],
     });
   } catch (error: any) {
-    console.error("Error in /api/image/enhance-prompt:", error);
-    res.status(500).json({ error: error.message || "Failed to enhance prompt" });
+    console.error("Error in /api/image/enhance-prompt:", providerErrorDetails(error));
+    return sendProviderError(res, error, "Failed to enhance prompt");
   }
 });
 
