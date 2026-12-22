@@ -1,5 +1,6 @@
+import { vault } from '../accountVault';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CircleUserRound, Eye, EyeOff, LogOut, X } from 'lucide-react';
+import { CircleUserRound, Eye, EyeOff, LogOut, X, Download } from 'lucide-react';
 import { uiText } from '../data/interfaceCopy';
 import type { AppLanguage } from '../types';
 import { validateVisitorCredentials, type VisitorSession } from '../visitorAccount';
@@ -41,6 +42,8 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
   const [error, setError] = useState<keyof typeof accountErrors | null>(null);
   const [registered, setRegistered] = useState(false);
   const [pending, setPending] = useState(false);
+  const [backupError,setBackupError]=useState(false);
+  const [backupPending,setBackupPending]=useState(false);
   const account = session?.account;
   const buttonLabel = label(account ? 'Your account' : sidebar ? 'Sign in or register' : 'Sign in');
   const usernameInvalid = error === 'email_not_username' || error === 'invalid_username' || error === 'username_taken';
@@ -85,6 +88,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
     setError(null);
     setPending(true);
     try {
+      if(!await vault().flush()){setError('unavailable');return;}
       const response = await fetch(`/api/account/${action}`, {
         method: 'POST', cache: 'no-store',
         ...(action === 'logout' ? {} : {
@@ -110,6 +114,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
       }
       setUsername('');
       if (action !== 'logout') dialog.current?.close();
+      await vault().sessionChanged();
     } catch {
       setError(action === 'logout' ? 'logout_unconfirmed' : 'unavailable');
     } finally {
@@ -151,7 +156,7 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
           <button type="button" aria-label={label('Close')} onClick={() => dialog.current?.close()}
             className="workspace-header-action px-2"><X className="size-4" aria-hidden="true" /></button>
         </div>
-        <p className="text-xs text-[var(--workspace-muted)]">{lang==='ug'?'قورال خاتىرىلىرى مۇشۇ تور كۆرگۈچتە ساقلىنىدۇ. ھېساباتقا كىرىش ياكى چىقىش ئۇلارنى يۆتكىمەيدۇ؛ ئورتاق كومپيۇتېردا شەخسىي مەزمۇن ساقلىماڭ.':'Workspace records stay in this browser. Signing in or out does not transfer or remove them; avoid storing private content on shared computers.'}</p>
+        <p className="text-xs text-[var(--workspace-muted)]">{lang==='ug'?'ھېساباتقا كىرگەندە خاتىرىلەر بۇ تور كۆرگۈچتە ئايرىم شىفىرلىنىدۇ. باشقا ئۈسكۈنىگە ئۆزلۈكىدىن يۆتكەلمەيدۇ. مېھمان خاتىرىلىرى ئايرىم ۋە شىفىرلانمىغان؛ ئورتاق كومپيۇتېردا شەخسىي مەزمۇن ساقلىماڭ.':'Signed-in records are encrypted separately in this browser, not automatically synchronized across devices. Guest records are separate and unencrypted; avoid private guest content on shared computers.'}</p>
         {checking ? <p role="status">{label('Loading…')}</p> : !session?.configured ? (
           <div className="space-y-4">
             <p role="alert">{label(accountErrors.unavailable)}</p>
@@ -161,7 +166,12 @@ export function VisitorAccountControl({ lang, sidebar = false }: { lang: AppLang
           <div className="space-y-4">
             <p className="font-semibold"><bdi>@{account.username}</bdi></p>
             {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error === 'logout_unconfirmed' ? logoutFailureMessage[lang] : label(accountErrors[error])}</p>}
-            <button type="button" disabled={pending} onClick={() => void submit('logout')} className="workspace-header-action gap-2 px-3">
+            <button type="button" disabled={pending||backupPending||vault().mode()!=='account'} onClick={async()=>{setBackupError(false);setBackupPending(true);try{await vault().downloadEncrypted()}catch{setBackupError(true)}finally{setBackupPending(false)}}} className="workspace-header-action gap-2 px-3">
+              <Download size={16} aria-hidden="true" />{lang==='ug'?'شىفىرلانغان زاپاسنى چۈشۈرۈش':'Download encrypted backup'}
+            </button>
+            <p className="text-xs text-[var(--workspace-muted)]">{lang==='ug'?'زاپاسنى باشقا تور كۆرگۈچتە مۇشۇ ھېسابات بىلەن كىرىپ، بوشلۇق قۇرۇق بولغاندا ئەسلىگە كەلتۈرەلەيسىز. باشقا مۇلازىمەتنىڭ ئاچقۇچى قوشۇلمايدۇ.':'Restore this archive only under the same account in a browser with empty account storage. Third-party credentials are excluded.'}</p>
+            {backupError&&<p role="alert" className="text-red-700 text-sm">{lang==='ug'?'شىفىرلىق زاپاس ھاسىللاش مەغلۇپ بولدى. ساقلاش ھالىتىنى تەكشۈرۈڭ.':'Encrypted backup failed. Check storage and retry.'}</p>}
+            <button type="button" disabled={pending||backupPending} onClick={() => void submit('logout')} className="workspace-header-action gap-2 px-3">
               <LogOut size={16} aria-hidden="true" />{label('Sign out')}
             </button>
           </div>

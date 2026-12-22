@@ -1,3 +1,4 @@
+import { accountStorage, vault } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
@@ -94,10 +95,10 @@ const CloudSyncView = lazy(() => import('./components/CloudSyncView').then((modu
 
 const appStorage = {
   getItem(key: string): string | null {
-    try { return window.localStorage.getItem(key); } catch { return null; }
+    try { return accountStorage.getItem(key); } catch { return null; }
   },
   setItem(key: string, value: string) {
-    try { window.localStorage.setItem(key, value); } catch { /* Storage is best-effort in restricted browsers. */ }
+    try { accountStorage.setItem(key, value); } catch { /* Storage is best-effort in restricted browsers. */ }
   },
 };
 
@@ -512,7 +513,7 @@ function WorkspaceApp() {
   // Persist items
   useEffect(() => {
     appStorage.setItem('app_chat_sessions', JSON.stringify(chatSessions));
-    appStorage.setItem('app_chat_messages', JSON.stringify(messages));
+    if(vault().mode()==='guest')appStorage.setItem('app_chat_messages', JSON.stringify(messages));
   }, [chatSessions, messages]);
 
   useEffect(() => {
@@ -1100,7 +1101,7 @@ function WorkspaceApp() {
   // Full Export & Import Handlers
   const handleExportAllData = () => {
     try {
-      const payload = collectLocalBackup(localStorage);
+      const payload = collectLocalBackup(accountStorage);
       const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href=url;
@@ -1110,7 +1111,7 @@ function WorkspaceApp() {
   };
 
   const handleImportAllData = (backup: unknown) => {
-    try {applyLocalBackup(localStorage,parseLocalBackup(JSON.stringify(backup))); window.location.reload();return true;}
+    try {applyLocalBackup(accountStorage,parseLocalBackup(JSON.stringify(backup))); void vault().reload();return true;}
     catch {return false;}
   };
 
@@ -1124,7 +1125,7 @@ function WorkspaceApp() {
       app_project_blueprints:INITIAL_PROJECT_BLUEPRINTS,app_prompt_templates:INITIAL_PROMPT_TEMPLATES,
       app_flashcard_decks:INITIAL_FLASHCARD_DECKS,app_roadmap_phases:ROADMAP_PHASES,
     };
-    try {applyLocalBackup(localStorage,parseLocalBackup(JSON.stringify({appId:'smart-assistant-build',version:'3.1',data})));window.location.reload();return true;}
+    try {applyLocalBackup(accountStorage,parseLocalBackup(JSON.stringify({appId:'smart-assistant-build',version:'3.1',data})));void vault().reload();return true;}
     catch {return false;}
   };
 

@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import { GitHubUser, GitHubRepo, GitHubPushPayload } from '../types';
 
 const TOKEN_STORAGE_KEY = 'ming_github_token';
@@ -22,11 +23,11 @@ export function unicodeToBase64(str: string): string {
 }
 
 /**
- * Get stored GitHub Personal Access Token from browser localStorage
+ * Get stored GitHub Personal Access Token from browser accountStorage
  */
 export function getStoredGitHubToken(): string {
   try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    return accountStorage.getItem(TOKEN_STORAGE_KEY) || '';
   } catch {
     return '';
   }
@@ -37,7 +38,7 @@ export function getStoredGitHubToken(): string {
  */
 export function setStoredGitHubToken(token: string): void {
   try {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    accountStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
   } catch (e) {
     console.error('Failed to store GitHub token:', e);
   }
@@ -48,9 +49,9 @@ export function setStoredGitHubToken(token: string): void {
  */
 export function clearStoredGitHubData(): void {
   try {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    localStorage.removeItem(USER_STORAGE_KEY);
-    localStorage.removeItem(LAST_REPO_KEY);
+    accountStorage.removeItem(TOKEN_STORAGE_KEY);
+    accountStorage.removeItem(USER_STORAGE_KEY);
+    accountStorage.removeItem(LAST_REPO_KEY);
   } catch (e) {
     console.error('Failed to clear GitHub data:', e);
   }
@@ -61,7 +62,7 @@ export function clearStoredGitHubData(): void {
  */
 export function getStoredGitHubUser(): GitHubUser | null {
   try {
-    const data = localStorage.getItem(USER_STORAGE_KEY);
+    const data = accountStorage.getItem(USER_STORAGE_KEY);
     return data ? JSON.parse(data) : null;
   } catch {
     return null;
@@ -74,9 +75,9 @@ export function getStoredGitHubUser(): GitHubUser | null {
 export function setStoredGitHubUser(user: GitHubUser | null): void {
   try {
     if (user) {
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+      accountStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     } else {
-      localStorage.removeItem(USER_STORAGE_KEY);
+      accountStorage.removeItem(USER_STORAGE_KEY);
     }
   } catch (e) {
     console.error('Failed to store GitHub user:', e);
@@ -88,7 +89,7 @@ export function setStoredGitHubUser(user: GitHubUser | null): void {
  */
 export function getStoredLastRepo(): string {
   try {
-    return localStorage.getItem(LAST_REPO_KEY) || '';
+    return accountStorage.getItem(LAST_REPO_KEY) || '';
   } catch {
     return '';
   }
@@ -99,7 +100,7 @@ export function getStoredLastRepo(): string {
  */
 export function setStoredLastRepo(repo: string): void {
   try {
-    localStorage.setItem(LAST_REPO_KEY, repo);
+    accountStorage.setItem(LAST_REPO_KEY, repo);
   } catch (e) {
     console.error('Failed to store last repo:', e);
   }

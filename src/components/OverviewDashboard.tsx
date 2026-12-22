@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, Bot, Code2, Globe, Sparkles, type LucideIcon } from 'lucide-react';
 import type { AppLanguage, NavTab } from '../types';
@@ -39,7 +40,7 @@ const shortDate = (timestamp: number) => {
 };
 
 function browserCourseProgress() {
-  try { return readCourseProgress(JSON.parse(window.localStorage.getItem(courseProgressKey) || 'null')); } catch { return undefined; }
+  try { return readCourseProgress(JSON.parse(accountStorage.getItem(courseProgressKey) || 'null')); } catch { return undefined; }
 }
 
 function useCourseProgress() {
