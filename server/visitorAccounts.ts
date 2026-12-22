@@ -8,6 +8,7 @@ import { createSupabaseStore, getSupabaseProjectUrl, type SupabaseStore } from '
 const visitorCookie = 'intil_visitor_session';
 
 interface ProviderUser {
+  id?: string;
   email?: string;
   role?: string;
   app_metadata?: { intil_username?: string };
@@ -104,6 +105,23 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     }
     next();
   });
+  // This key opens data encrypted locally in the browser, never server-side
+  // workspace contents. Bind it to the verified immutable auth user UUID.
+  router.get('/vault', asyncRoute(async (req, res) => {
+    res.set('Cache-Control','no-store');
+    const token=readToken(req);
+    if(!configured&&token)return res.status(503).json({code:'unavailable'});
+    if(!configured||!token)return res.json({configured,account:null});
+    const {response,result}=await provider('user',req,undefined,token);
+    if(!response.ok && response.status!==401 && response.status!==403)throw Error('Session unavailable');
+    const account=response.ok&&result?publicAccount(result):null;
+    if(!account){res.clearCookie(visitorCookie,cookieOptions(req));return res.json({configured,account:null})}
+    const userId=result?.id;
+    if(typeof userId!=='string'||userId==='00000000-0000-0000-0000-000000000000'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(userId)))throw Error('Invalid auth identity');
+    const derive=(purpose:string)=>createHmac('sha256',Buffer.from(identityKey!,'hex')).update('intil:vault:v1:'+purpose+':'+userId.toLowerCase()).digest('hex');
+    return res.json({configured,account,vault:{scope:derive('scope'),key:derive('aes-gcm')}});
+  }));
+
   router.use(json({ limit: '2kb' }));
 
   for (const action of ['register', 'login'] as const) {

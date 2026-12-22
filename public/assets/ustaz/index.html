@@ -116,6 +116,7 @@
 </div>
 <footer class="foot">دەرس ۋە سىناق تورسىزمۇ ئىشلىتىلىدۇ. جانلىق ئۇستاز تور تەلەپ قىلىدۇ؛ ئۇنىڭ جاۋابىنى دەرس مەزمۇنى بىلەن سېلىشتۇرۇڭ. نومۇر ۋە ئىلگىرىلەش مۇشۇ ئۈسكۈنىدە ساقلىنىدۇ.</footer>
 </main>
+<script src="/assets/account-vault-v1.js"></script>
 <script src="/ustaz/progress-transfer.js"></script>
 <script>
 'use strict';
@@ -2568,12 +2569,14 @@ const norm=x=>{
  return {active,done,drafts,best,project,review,spacing};
 };
 const judge=(lesson,question,option)=>lessons[lesson]?.questions[question]?.answer===option && Number.isInteger(option);
+const courseVault=window.IntilAccountVault;
+const courseStorage=courseVault?.storage||localStorage;
 const nativeProgress=location.hostname==='appassets.androidplatform.net' && typeof window!=='undefined' && window.UstazOfflineProgress;
 function load(){try{
  const saved=nativeProgress?nativeProgress.read():null;
- return norm(JSON.parse(saved===null?localStorage.getItem(key):saved))
+ return norm(JSON.parse(saved===null?courseStorage.getItem(key):saved))
 }catch{return norm(null)}}
-let state=load();
+let state=courseVault?norm(null):load();
 // The visible lesson may be a temporary review. Keep the learner's deliberate study location.
 let studyBookmark=state.active;
 const by=id=>document.getElementById(id);
@@ -2582,7 +2585,7 @@ const clearChildren=element=>{element.textContent=''};
 function save(){try{
  const data=JSON.stringify({...state,active:studyBookmark});
  if(nativeProgress){if(!nativeProgress.write(data))throw Error('Native storage write failed')}
- else localStorage.setItem(key,data);
+ else courseStorage.setItem(key,data);
  return true;
 }catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.';return false}}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
@@ -3104,6 +3107,8 @@ function render(focus){
  finishActions.append(doneButton,next);
  a.append(finish,msg,firstMistake,finishActions,choose);if(focus)title.focus();
 }
+function startCourse(){
+ if(courseVault){state=load();studyBookmark=state.active;}
 by('lesson-select-open').onclick=()=>selectLesson(Number(by('lesson-select').value));
 if(typeof window.matchMedia==='function'){
  const levelStarts={'#intermediate-start':16,'#engineering-start':24,'#research-start':28};
@@ -3158,5 +3163,7 @@ if(!openLessonHash())render(false);
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')by('home-link').hidden=false;
 if((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/learn'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
 
+}
+if(courseVault){void courseVault.ready.then(mode=>{if(mode!=='locked')startCourse()});}else if(window.document&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){document.getElementById('sync-note').textContent='بىخەتەر ساقلاش قورالى يۈكلەنمىدى. بەتنى قايتا ئېچىڭ.';}else startCourse();
 </script>
 </html>

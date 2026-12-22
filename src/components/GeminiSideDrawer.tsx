@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -56,10 +57,10 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Notebooks state initialized from localStorage
+  // Notebooks state initialized from accountStorage
   const [notebooks, setNotebooks] = useState<NoteItem[]>(() => {
     try {
-      const saved = localStorage.getItem('app_notes');
+      const saved = accountStorage.getItem('app_notes');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -90,7 +91,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
       sourceNotes = [...notes];
     } else {
       try {
-        const saved = localStorage.getItem('app_notes');
+        const saved = accountStorage.getItem('app_notes');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) sourceNotes = parsed;
@@ -151,7 +152,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
     if (changed || mergedNotes.length !== notebooks.length) {
       setNotebooks(mergedNotes);
       try {
-        localStorage.setItem('app_notes', JSON.stringify(mergedNotes));
+        accountStorage.setItem('app_notes', JSON.stringify(mergedNotes));
       } catch (e) {}
     }
   }, [chatSessions, notes, lang, isOpen]);
@@ -168,7 +169,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [generatedImages, setGeneratedImages] = useState<Array<{ id: string; url: string; prompt: string; date: string }>>(() => {
     try {
-      const saved = localStorage.getItem('gemini_saved_images');
+      const saved = accountStorage.getItem('gemini_saved_images');
       if (saved) return JSON.parse(saved);
     } catch (e) {}
     return [
@@ -217,7 +218,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
   const saveNotebooks = (updated: NoteItem[]) => {
     setNotebooks(updated);
     try {
-      localStorage.setItem('app_notes', JSON.stringify(updated));
+      accountStorage.setItem('app_notes', JSON.stringify(updated));
     } catch (e) {}
   };
 
@@ -265,7 +266,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
       const updated = [newImg, ...generatedImages];
       setGeneratedImages(updated);
       try {
-        localStorage.setItem('gemini_saved_images', JSON.stringify(updated));
+        accountStorage.setItem('gemini_saved_images', JSON.stringify(updated));
       } catch (e) {}
       setIsGeneratingImage(false);
       setImagePrompt('');

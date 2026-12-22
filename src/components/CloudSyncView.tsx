@@ -1,3 +1,4 @@
+import { accountStorage, vault } from '../accountVault';
 import React, { useState, useEffect } from 'react';
 import {
   Cloud,
@@ -33,7 +34,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const isRTL = lang === 'ug' || lang === 'ar';
 
   const [snapshots, setSnapshots] = useState<CloudSyncSnapshot[]>(() => {
-    const saved = localStorage.getItem('app_sync_snapshots');
+    const saved = accountStorage.getItem('app_sync_snapshots');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -47,14 +48,14 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const [pendingRestore, setPendingRestore] = useState<BackupEntries | null>(null);
 
   // WebDAV state
-  const [webdavUrl, setWebdavUrl] = useState<string>(() => localStorage.getItem('app_webdav_url') || '');
-  const [webdavUser, setWebdavUser] = useState<string>(() => localStorage.getItem('app_webdav_user') || '');
+  const [webdavUrl, setWebdavUrl] = useState<string>(() => accountStorage.getItem('app_webdav_url') || '');
+  const [webdavUser, setWebdavUser] = useState<string>(() => accountStorage.getItem('app_webdav_user') || '');
   const [webdavStatus, setWebdavStatus] = useState(false);
 
   const handleCreateSnapshot = () => {
     setIsExporting(true);
     let fullState: ReturnType<typeof collectLocalBackup>;
-    try { fullState = collectLocalBackup(localStorage); } catch {
+    try { fullState = collectLocalBackup(accountStorage); } catch {
       setImportStatus(lang === 'ug' ? 'زاپاسلاش مۇۋەپپەقىيەتلىك بولمىدى؛ سانلىق مەلۇمات ئۆزگەرمىدى.' : 'Backup could not be created. Existing data is unchanged.');
       setIsExporting(false); return;
     }
@@ -87,7 +88,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
     const nextSnapshots = [newSnapshot, ...snapshots.slice(0, 9)];
     try {
-      localStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
+      accountStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
       setSnapshots(nextSnapshots);
     } catch {
       setImportStatus(lang === 'ug' ? 'يەرلىك نۇسخا تىزىملىكىگە ساقلىغىلى بولمىدى؛ JSON ھۆججىتىنى چۈشۈرۈۋېلىڭ.' : 'Local snapshot storage is full; keep the downloaded JSON file.');
@@ -113,9 +114,9 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const confirmRestore = () => {
     if (!pendingRestore) return;
     try {
-      applyLocalBackup(localStorage, pendingRestore);
+      applyLocalBackup(accountStorage, pendingRestore);
       setPendingRestore(null);
-      window.location.reload();
+      void vault().reload();
     } catch {
       setImportStatus(lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.' : 'Restore failed. Check browser storage before retrying.');
       setPendingRestore(null);
@@ -136,7 +137,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const handleDeleteSnapshot = (id: string) => {
     const next = snapshots.filter((s) => s.id !== id);
     setSnapshots(next);
-    localStorage.setItem('app_sync_snapshots', JSON.stringify(next));
+    accountStorage.setItem('app_sync_snapshots', JSON.stringify(next));
   };
 
   return (
@@ -245,7 +246,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                   value={webdavUrl}
                   onChange={(e) => {
                     setWebdavUrl(e.target.value);
-                    localStorage.setItem('app_webdav_url', e.target.value);
+                    accountStorage.setItem('app_webdav_url', e.target.value);
                   }}
                   placeholder="https://nextcloud.example.com/remote.php/dav/files/user/"
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
@@ -259,7 +260,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                   value={webdavUser}
                   onChange={(e) => {
                     setWebdavUser(e.target.value);
-                    localStorage.setItem('app_webdav_user', e.target.value);
+                    accountStorage.setItem('app_webdav_user', e.target.value);
                   }}
                   placeholder="your_user_id"
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {webcrypto,createHmac} from 'node:crypto';
+import express from 'express';
+import {once} from 'node:events';
+import {offlineFixtureEnv} from './offline-fixture-env.mjs';
+import {createVisitorAccounts} from '../server/visitorAccounts.ts';
+offlineFixtureEnv();
+const fakeSecret='a'.repeat(64);
+Object.assign(process.env,{SUPABASE_URL:'http://127.0.0.1:43103',SUPABASE_SECRET_KEY:'sb_secret_local_fixture',VISITOR_IDENTITY_KEY:fakeSecret});
+const tokens=['x.a.sig','x.b.sig','x.invalid.sig','x.bad.sig'];
+const username='fixturevisitor';
+const email=createHmac('sha256',fakeSecret).update('intil:visitor:'+username).digest('hex').slice(0,48)+'@visitors.intil.invalid';
+const providerUser=(id)=>({id,role:'authenticated',email,app_metadata:{intil_username:username}});
+const users=[providerUser('11111111-1111-4111-8111-111111111111'),providerUser('22222222-2222-4222-8222-222222222222')];
+const original=globalThis.fetch;
+let providerCalls=0;
+globalThis.fetch=async(input,options)=>{
+ const url=new URL(String(input));assert.equal(url.origin,'http://127.0.0.1:43103');assert.equal(url.pathname,'/auth/v1/user');
+ providerCalls++;
+ const idx=tokens.indexOf(new Headers(options.headers).get('authorization')?.slice(7));
+ return idx===0||idx===1?Response.json(users[idx]):idx===2?Response.json({}, {status:401}):Response.json({...users[0],role:'service_role'});
+};
+const app=express();app.use('/api/account',createVisitorAccounts({configured:true}));
+const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+let A,B;
+try{
+ const url='http://127.0.0.1:'+server.address().port+'/api/account/vault';
+ const get=(token,headers={})=>original(url,{headers:{...(token?{cookie:'intil_visitor_session='+token}:{}),...headers}});
+ const guest=await (await get()).json();assert.deepEqual(guest,{configured:true,account:null});assert.equal(providerCalls,0);
+ const first=await get(tokens[0]);assert.equal(first.status,200);assert.equal(first.headers.get('cache-control'),'no-store');A=await first.json();
+ B=await (await get(tokens[1])).json();
+ assert.equal(A.account.username,B.account.username);
+ assert.notEqual(A.vault.scope,B.vault.scope);assert.notEqual(A.vault.key,B.vault.key);
+ assert.match(A.vault.key,/^[a-f0-9]{64}$/);assert.notEqual(A.vault.key,A.vault.scope);
+ assert.deepEqual((await (await get(tokens[0])).json()).vault,A.vault);
+ assert.equal((await (await get(tokens[2])).json()).account,null);
+ assert.equal((await (await get(tokens[3])).json()).account,null);
+ const count=providerCalls;
+ assert.equal((await get(tokens[0],{'sec-fetch-site':'cross-site'})).status,403);assert.equal(providerCalls,count);
+ assert.equal((await get(tokens[0],{origin:'https://not-the-site.invalid'})).status,403);
+}finally{server.closeAllConnections();server.close();globalThis.fetch=original}
+const source=await readFile('public/assets/account-vault-v1.js','utf8');
+const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
+let quota=false,quotaAfter=null,writes=0;
+async function boot(reply,db=backing){
+ let reloads=0;
+ const w={crypto:webcrypto,TextEncoder,TextDecoder,location:{hostname:'example.test',protocol:'https:',pathname:'/',reload(){reloads++}},btoa,atob,
+  localStorage:{getItem:k=>db.get(k)??null,setItem(k,v){if(k.startsWith('intil-vault-v1:')&&(quota||(quotaAfter!==null&&writes++>=quotaAfter)))throw Error('quota');db.set(k,v)},removeItem:k=>db.delete(k)},
+  fetch:async()=>{if(reply==='offline')throw Error('offline');return Response.json(reply)},
+  setTimeout,clearTimeout,setInterval(){},addEventListener(){}};
+ vm.runInNewContext(source,{window:w,TextEncoder,TextDecoder,AbortController});
+ await w.IntilAccountVault.ready;
+ return w.IntilAccountVault;
+}
+const a=await boot(A);assert.equal(a.mode(),'account');assert.equal(a.storage.getItem('app_tasks'),null);
+const names=['app_tasks','app_notes','app_chat_sessions','app_calendar_events','app_knowledge_docs','app_project_blueprints','app_habits','app_transactions','app_budget_goals','app_flashcard_decks','app_mind_maps','app_prompt_templates','app_standup_history','app_voice_memos','app_okr_goals','app_web_articles','app_mindfulness_journal','app_morning_briefing','app_sync_snapshots','ai_smart_image_history','gemini_user_projects','gemini_saved_images','ai-ustaz-pilot-v1','ustaz-project-notebook-v1','ming_github_token'];
+for(const name of names)a.storage.setItem(name,'A private '+name);
+assert.ok(await a.flush());
+assert.equal(backing.get('app_tasks'),'[{"id":"legacy","title":"old guest"}]');
+assert.doesNotMatch(JSON.stringify([...backing]),/A private/);assert.ok(!JSON.stringify([...backing]).includes(A.vault.key));
+const a2=await boot(A);for(const name of names)assert.equal(a2.storage.getItem(name),'A private '+name);
+const b=await boot(B);for(const name of names)assert.equal(b.storage.getItem(name),null);
+b.storage.setItem('app_tasks','B private');assert.ok(await b.flush());assert.equal((await boot(A)).storage.getItem('app_tasks'),'A private app_tasks');
+const guest=await boot({configured:true,account:null});assert.equal(guest.mode(),'guest');assert.equal(guest.storage.getItem('app_tasks'),backing.get('app_tasks'));
+await boot(A);
+assert.equal((await boot('offline')).mode(),'locked');
+const key='intil-vault-v1:'+A.vault.scope+':app_tasks';
+const saved=backing.get(key);const packet=JSON.parse(saved);packet.ct=(packet.ct[0]==='A'?'B':'A')+packet.ct.slice(1);backing.set(key,JSON.stringify(packet));
+assert.equal((await boot(A)).mode(),'locked');assert.equal(backing.get(key),JSON.stringify(packet));backing.set(key,saved);
+const bKey='intil-vault-v1:'+B.vault.scope+':app_tasks';const bSaved=backing.get(bKey);backing.set(bKey,saved);assert.equal((await boot(B)).mode(),'locked');backing.set(bKey,bSaved);
+const old=await boot(A),other=await boot(A);other.storage.setItem('app_tasks','newer tab');assert.ok(await other.flush());
+old.storage.setItem('app_tasks','stale tab');assert.equal(await old.flush(),false);assert.equal((await boot(A)).storage.getItem('app_tasks'),'newer tab');
+const q=await boot(A);quota=true;q.storage.setItem('app_notes','unsaved');assert.equal(await q.flush(),false);quota=false;assert.equal(await q.flush(),true);assert.equal((await boot(A)).storage.getItem('app_notes'),'unsaved');
+const local=new Map([['app_tasks','[{"id":"legacy"}]'],['ming_github_token','never copy'],['ai-ustaz-pilot-v1','{"done":[1]}']]);
+const migrating=await boot(A,local);assert.equal(migrating.legacyCount(),2);assert.ok(await migrating.copyLegacy());
+assert.equal(migrating.storage.getItem('app_tasks'),local.get('app_tasks'));assert.equal(migrating.storage.getItem('ming_github_token'),null);assert.equal(migrating.storage.getItem('ai-ustaz-pilot-v1'),'{"done":[1]}');assert.equal(local.get('ming_github_token'),'never copy');
+const archive=await (await boot(A)).exportEncrypted();
+assert.doesNotMatch(archive,/A private|newer tab|unsaved/);assert.ok(!archive.includes(A.vault.key));
+assert.ok(!archive.includes('ming_github_token'));
+const restoredDisk=new Map(),restored=await boot(A,restoredDisk);
+assert.ok(await restored.restoreEncrypted(archive));
+assert.equal(restored.storage.getItem('app_tasks'),'newer tab');
+assert.equal(restored.storage.getItem('ming_github_token'),null);
+assert.equal(restored.storage.getItem('ai-ustaz-pilot-v1'),'A private ai-ustaz-pilot-v1');
+await assert.rejects(restored.restoreEncrypted(archive),/empty/);
+const wrong=await boot(B,new Map());await assert.rejects(wrong.restoreEncrypted(archive),/another account/);
+const corrupted=JSON.parse(archive);const firstPacket=JSON.parse(corrupted.records[0][1]);firstPacket.ct=(firstPacket.ct[0]==='A'?'B':'A')+firstPacket.ct.slice(1);corrupted.records[0][1]=JSON.stringify(firstPacket);
+const tamperDisk=new Map(),tamper=await boot(A,tamperDisk);await assert.rejects(tamper.restoreEncrypted(JSON.stringify(corrupted)));assert.ok(![...tamperDisk.keys()].some(k=>k.startsWith('intil-vault-v1:')));
+const fullDisk=new Map(),full=await boot(A,fullDisk);quotaAfter=2;writes=0;await assert.rejects(full.restoreEncrypted(archive));quotaAfter=null;assert.ok(writes>=3);assert.ok(![...fullDisk.keys()].some(k=>k.startsWith('intil-vault-v1:')));
+console.log('PASS same-account portable encrypted backup + restore, excluded credentials, wrong account/tamper/quota rejection and no overwrite.');
+console.log('PASS account vault: verified auth UUID, origin checks, no-store, unauthenticated denial, AES-GCM ciphertext, 25 private keys, distinct accounts and guest, reload, tamper and cross-account rejection, quota and stale writes, explicit legacy copy without credentials.');

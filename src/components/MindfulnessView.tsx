@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import { localDay, storedLocalDay } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
@@ -243,7 +244,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
   // --- Mood & Gratitude Journal State ---
   const [journalEntries, setJournalEntries] = useState<MoodJournalEntry[]>(() => {
-    const saved = localStorage.getItem('app_mindfulness_journal');
+    const saved = accountStorage.getItem('app_mindfulness_journal');
     if (saved) {
       try {
         const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed;
@@ -262,7 +263,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   const saveJournalEntries = (entries: MoodJournalEntry[]) => {
     setJournalEntries(entries);
     try {
-      localStorage.setItem('app_mindfulness_journal', JSON.stringify(entries));
+      accountStorage.setItem('app_mindfulness_journal', JSON.stringify(entries));
     } catch {}
   };
 

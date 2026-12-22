@@ -1,9 +1,9 @@
 'use strict';
-const CACHE = 'ustaz-learning-v21';
+const CACHE = 'ustaz-learning-v22';
 const scope = new URL(self.registration.scope);
 const isCourseScope = scope.pathname === '/ustaz/';
 const pages = new Map([['learn','course'],['projects','projects']].map(([path, marker]) => [new URL(path, scope).href, marker]));
-const assets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'progress-transfer.js'].map(file => new URL(file, scope).href);
+const assets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'progress-transfer.js'].map(file => new URL(file, scope).href).concat(new URL('/assets/account-vault-v1.js', scope).href);
 
 async function isPageResponse(response, marker) {
   if (!response.ok || response.redirected

@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import { cropRaster, safeRasterDataUrl } from '../utils/imageCrop';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
@@ -126,7 +127,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   // silently and never overwrite a corrupt or independently modified gallery.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('ai_smart_image_history');
+      const saved = accountStorage.getItem('ai_smart_image_history');
       storedHistory.current=saved;
       const parsed=saved===null?[]:JSON.parse(saved);
       if(!Array.isArray(parsed)||!parsed.every(item=>item&&typeof item.id==='string'&&typeof item.prompt==='string'&&typeof item.style==='string'&&typeof item.aspectRatio==='string'&&typeof item.createdAt==='string'&&typeof item.imageUrl==='string'))throw Error('Invalid gallery');
@@ -143,9 +144,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const saveHistory = (items: GeneratedImageItem[]) => {
     setHistory(items);
     try {
-      if(!storageReadable.current||localStorage.getItem('ai_smart_image_history')!==storedHistory.current)throw Error('Gallery changed or unavailable');
+      if(!storageReadable.current||accountStorage.getItem('ai_smart_image_history')!==storedHistory.current)throw Error('Gallery changed or unavailable');
       const serialized=JSON.stringify(items);
-      localStorage.setItem('ai_smart_image_history', serialized);
+      accountStorage.setItem('ai_smart_image_history', serialized);
       storedHistory.current=serialized;
       setHistoryError(false);
     } catch {

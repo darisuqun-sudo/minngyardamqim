@@ -68,10 +68,13 @@ ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:
 <p id="save-state" class="subtle" role="status">خاتىرە ۋە ئىلگىرىلەش بۇ توركۆرگۈچتىلا ساقلىنىدۇ.</p>
 </section>
 </main>
+<script src="/assets/account-vault-v1.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY = 'ustaz-project-notebook-v1';
+const projectVault=window.IntilAccountVault;
+const projectStorage=projectVault?.storage||localStorage;
 const EXAMPLE = [
   {title:'گۇرۇپپا كىتاب ئوقۇش كۈنى ئۆتكۈزدى',url:'https://example.org/news/reading-day'},
   {title:'كىتاب ئوقۇش كۈنى: قايتا تارقىتىلغان نۇسخا',url:'https://example.org/news/reading-day?utm_source=class'},
@@ -104,7 +107,7 @@ function uniqueRows(rows) {
 }
 function load() {
   try {
-    const o=JSON.parse(localStorage.getItem(KEY)||'null');
+    const o=JSON.parse(projectStorage.getItem(KEY)||'null');
     if(!o || typeof o!=='object') return {...EMPTY};
     const next={...EMPTY};
     for(const key of Object.keys(LIMIT)) if(typeof o[key]==='string' && o[key].length<=LIMIT[key]) next[key]=o[key];
@@ -120,11 +123,11 @@ function load() {
     return next;
   } catch { return {...EMPTY}; }
 }
-let state=load();
+let state=projectVault?{...EMPTY}:load();
 let rows=state.sourceOk?parseSource(state.source):[];
 let selectedRows=state.dedupeOk?uniqueRows(rows):[];
 function save() {
-  try {localStorage.setItem(KEY,JSON.stringify(state));$('save-state').textContent='خاتىرە ۋە ئىلگىرىلەش بۇ توركۆرگۈچتىلا ساقلاندى.';}
+  try {projectStorage.setItem(KEY,JSON.stringify(state));$('save-state').textContent='خاتىرە ۋە ئىلگىرىلەش بۇ توركۆرگۈچتىلا ساقلاندى.';}
   catch {$('save-state').textContent='بۇ توركۆرگۈچ ساقلاشقا يول قويمىدى. بەتنى ياپسىڭىز، ئۆزگەرتىشلەر ساقلانماسلىقى مۇمكىن.';}
 }
 function resetReview() {state.submitted=null;state.approved=false;}
@@ -155,6 +158,8 @@ function changeSource() {
   state.source=$('source').value;state.sourceOk=false;state.dedupeOk=false;state.selection='';rows=[];selectedRows=[];
   resetReview();populateChoices();render();save();
 }
+function startProject(){
+ if(projectVault){state=load();rows=state.sourceOk?parseSource(state.source):[];selectedRows=state.dedupeOk?uniqueRows(rows):[];}
 $('source').value=state.source;$('notes').value=state.notes;$('draft').value=state.draft;
 $('source').addEventListener('input',changeSource);
 $('restore').addEventListener('click',()=>{$('source').value=EXAMPLE_TEXT;changeSource();});
@@ -187,6 +192,8 @@ populateChoices();render();
 if ((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/projects'&&'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
 }
+}
+if(projectVault){void projectVault.ready.then(mode=>{if(mode!=='locked')startProject()});}else if(window.document&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){document.getElementById('save-state').textContent='بىخەتەر ساقلاش قورالى يۈكلەنمىدى. بەتنى قايتا ئېچىڭ.';}else startProject();
 </script>
 </body>
 </html>

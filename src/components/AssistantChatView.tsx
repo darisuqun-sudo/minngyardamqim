@@ -1,3 +1,4 @@
+import { accountStorage } from '../accountVault';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Send,
@@ -192,7 +193,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   const [userProjects, setUserProjects] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem('gemini_user_projects');
+      const saved = accountStorage.getItem('gemini_user_projects');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -207,7 +208,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   });
 
   const [selectedProject, setSelectedProject] = useState<string>(() => {
-    const saved = localStorage.getItem('gemini_selected_project');
+    const saved = accountStorage.getItem('gemini_selected_project');
     if (saved && !REMOVED_PROJECT_NAMES.has(saved) && saved !== 'No Project') {
       return saved;
     }
@@ -225,7 +226,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   const handleSelectProject = (projectName: string) => {
     setSelectedProject(projectName);
-    localStorage.setItem('gemini_selected_project', projectName);
+    accountStorage.setItem('gemini_selected_project', projectName);
     setIsProjectMenuOpen(false);
     setProjectSearchQuery('');
     setIsCreatingNewFolder(false);
@@ -234,7 +235,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const handleDeleteProject = (projectName: string) => {
     const updated = userProjects.filter((p) => p !== projectName);
     setUserProjects(updated);
-    localStorage.setItem('gemini_user_projects', JSON.stringify(updated));
+    accountStorage.setItem('gemini_user_projects', JSON.stringify(updated));
     if (selectedProject === projectName) {
       handleSelectProject('No Project');
     }
@@ -246,7 +247,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     if (!userProjects.includes(trimmed)) {
       const updated = [trimmed, ...userProjects];
       setUserProjects(updated);
-      localStorage.setItem('gemini_user_projects', JSON.stringify(updated));
+      accountStorage.setItem('gemini_user_projects', JSON.stringify(updated));
     }
     handleSelectProject(trimmed);
     setNewFolderNameInput('');
@@ -288,7 +289,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [autoTTS, setAutoTTS] = useState<boolean>(() => {
-    return localStorage.getItem('assistant_auto_tts') === 'true';
+    return accountStorage.getItem('assistant_auto_tts') === 'true';
   });
   const [isCanvasOpen, setIsCanvasOpen] = useState<boolean>(false);
   const [canvasDoc, setCanvasDoc] = useState<CanvasDocument | null>(null);
@@ -869,7 +870,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           if (!userProjects.includes(folderName)) {
             const updated = [folderName, ...userProjects];
             setUserProjects(updated);
-            localStorage.setItem('gemini_user_projects', JSON.stringify(updated));
+            accountStorage.setItem('gemini_user_projects', JSON.stringify(updated));
           }
           handleSelectProject(folderName);
         }
@@ -955,7 +956,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     if (folderName && !userProjects.includes(folderName)) {
       const updated = [folderName, ...userProjects];
       setUserProjects(updated);
-      localStorage.setItem('gemini_user_projects', JSON.stringify(updated));
+      accountStorage.setItem('gemini_user_projects', JSON.stringify(updated));
     }
     handleSelectProject(folderName);
 
@@ -990,7 +991,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     if (projName && !userProjects.includes(projName)) {
       const updated = [projName, ...userProjects];
       setUserProjects(updated);
-      localStorage.setItem('gemini_user_projects', JSON.stringify(updated));
+      accountStorage.setItem('gemini_user_projects', JSON.stringify(updated));
     }
     handleSelectProject(projName);
 
@@ -1290,7 +1291,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               onClick={() => {
                 const next = !autoTTS;
                 setAutoTTS(next);
-                localStorage.setItem('assistant_auto_tts', String(next));
+                accountStorage.setItem('assistant_auto_tts', String(next));
                 if (!next) {
                   stopSpeakingAi();
                   setSpeakingMsgIdx(null);
