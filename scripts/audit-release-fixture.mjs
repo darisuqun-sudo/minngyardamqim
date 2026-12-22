@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 
-process.env.GEMINI_API_KEY = '';
-delete process.env.APP_RUNTIME;
+import {offlineFixtureEnv,blockNonlocalFixtureFetch} from './offline-fixture-env.mjs';
+offlineFixtureEnv();
+blockNonlocalFixtureFetch();
 const { default: handler } = await import('../api/index.js');
 
 const server = http.createServer(handler);
