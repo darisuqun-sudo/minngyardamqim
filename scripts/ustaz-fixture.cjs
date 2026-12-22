@@ -102,6 +102,9 @@ assert.equal(evidence.children[0].children[1].textContent,'ھۆججەت A · 1-�
 assert.match(evidence.children[1].children[2].textContent,/2-دەرسخانا/);
 question.value='Python دەرسىنىڭ ئوقۇتقۇچىسى كىم؟';question.oninput();actions.children[0].onclick();
 assert.match(status.textContent,/يېتەرلىك دەلىل تېپىلمىدى/);
+question.value='Python دەرسى جۈمە ئوقۇتقۇچىسى؟';question.oninput();actions.children[0].onclick();
+assert.match(status.textContent,/مۇناسىۋەتلىك قۇر تېپىلدى/);
+assert.match(status.textContent,/جاۋابى جەزملەشتۈرۈلمىدى/);
 question.value='Python دەرسى قاچان؟';fieldC.value='Python دەرسىنىڭ ۋاقتى: شەنبە سائەت 09:00.';actions.children[0].onclick();
 assert.match(status.textContent,/پەرقلىق ئۇچۇر/);
 actions.children[1].onclick();
