@@ -1,3 +1,4 @@
+import { cropRaster, safeRasterDataUrl } from '../utils/imageCrop';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect } from 'react';
 import {
@@ -36,6 +37,7 @@ interface GeneratedImageItem {
   id: string;
   prompt: string;
   revisedPrompt?: string;
+  provider?: string;
   style: string;
   aspectRatio: string;
   imageUrl: string;
@@ -45,7 +47,7 @@ interface GeneratedImageItem {
 const STYLE_OPTIONS = [
   { id: 'digital-art', labelUg: 'رەقەملىك سەنئەت (Digital Art)', labelEn: 'Digital Art', icon: '🎨', desc: 'Vibrant concept art with dynamic composition' },
   { id: 'photorealistic', labelUg: 'ھەقىقىي سۈرەت (Photorealistic)', labelEn: 'Photorealistic', icon: '📸', desc: '35mm raw photograph, ultra high-detail lighting' },
-  { id: 'logo', labelUg: 'ۋېكتور لوگو (Vector Logo & Icon)', labelEn: 'Vector Logo', icon: '💎', desc: 'Clean geometric brand identity with companion SVG' },
+  { id: 'logo', labelUg: 'لوگو لايىھىسى (PNG/JPG)', labelEn: 'Logo design (PNG/JPG)', icon: '💎', desc: 'Clean geometric brand identity rendered as a raster image' },
   { id: 'ui-design', labelUg: 'ئەپ & تور UI لايىھىسى (UI/UX Mockup)', labelEn: 'UI/UX Mockup', icon: '📱', desc: 'Figma-style modern dashboard or mobile interface' },
   { id: 'anime', labelUg: 'ئانىمې & كارتون (Anime Aesthetic)', labelEn: 'Anime / Manga', icon: '✨', desc: 'Makoto Shinkai style, vivid cinematic colors' },
   { id: 'watercolor', labelUg: 'سۇ بوياق سەنئىتى (Watercolor)', labelEn: 'Watercolor', icon: '🖌️', desc: 'Soft washes, paper texture, delicate gradients' },
@@ -100,7 +102,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const [selectedStyle, setSelectedStyle] = useState('digital-art');
   const [aspectRatio, setAspectRatio] = useState('1:1');
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generationError, setGenerationError] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [historyError,setHistoryError]=useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [currentImage, setCurrentImage] = useState<GeneratedImageItem | null>(null);
   const [history, setHistory] = useState<GeneratedImageItem[]>([]);
@@ -128,8 +131,9 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     setHistory(items);
     try {
       localStorage.setItem('ai_smart_image_history', JSON.stringify(items.slice(0, 30)));
+      setHistoryError(false);
     } catch (e) {
-      console.warn('Failed to save image history:', e);
+      setHistoryError(true);
     }
   };
 
@@ -148,11 +152,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
       });
       const data = await readToolResult(res, 'image/enhance-prompt');
       if (data.enhancedPromptEn) {
-        if (lang === 'ug' && data.enhancedPromptUg) {
-          setPrompt(`${prompt} (${data.enhancedPromptUg})`);
-        } else {
-          setPrompt(data.enhancedPromptEn);
-        }
+        setPrompt(data.enhancedPromptEn.slice(0,1800));
       }
     } catch (e) {
       setEnhanceError(true);
@@ -168,7 +168,8 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     const styleToUse = customStyle || selectedStyle;
     const ratioToUse = customRatio || aspectRatio;
 
-    setGenerationError(false);
+    setGenerationError(null);
+    if(textToGen.length>1800){setGenerationError("image_invalid_request");return;}
     setIsGenerating(true);
     try {
       const res = await fetch('/api/image/generate', {
@@ -183,14 +184,17 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
       });
 
       const data = await res.json();
-      if (res.ok && data.success && data.imageUrl) {
+      if (res.ok && data.success === true && data.provider === "cloudflare-flux" && safeRasterDataUrl(data.imageUrl)) {
+        let framedImage: string;
+        try {framedImage=await cropRaster(data.imageUrl,ratioToUse);} catch {setGenerationError("image_invalid_response");return;}
         const newItem: GeneratedImageItem = {
           id: `img-${Date.now()}`,
           prompt: data.prompt || textToGen,
           revisedPrompt: data.revisedPrompt,
           style: data.style || styleToUse,
-          aspectRatio: data.aspectRatio || ratioToUse,
-          imageUrl: data.imageUrl,
+          aspectRatio: ratioToUse,
+          imageUrl: framedImage,
+          provider: "cloudflare-flux",
           createdAt: data.createdAt || new Date().toISOString(),
         };
 
@@ -198,10 +202,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         const updated = [newItem, ...history.filter((h) => h.id !== newItem.id)];
         saveHistory(updated);
       } else {
-        setGenerationError(true);
+        setGenerationError(typeof data.code==="string"?data.code:"image_provider_error");
       }
     } catch (e) {
-      setGenerationError(true);
+      setGenerationError("image_provider_error");
     } finally {
       setIsGenerating(false);
     }
@@ -313,6 +317,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     rows={4}
+                    maxLength={1800}
                     placeholder={
                       lang === 'ug'
                         ? 'مەسىلەن: تەڭرىتاغ چوققىسى، ئالتۇن كۈز، قۇياش نۇرىدا جۇلالانغان كۆل ۋە يېشىل قارىغاي دەرەخلىرى...'
@@ -407,9 +412,16 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   </>
                 )}
               </button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'FLUX · Cloudflare ھەقسىز پىلانى. رەسىم تەلىپىڭىز Cloudflare غا يوللىنىدۇ؛ نىسبەت تور كۆرگۈچتە كېسىپ تەڭشىلىدۇ.':'FLUX · Cloudflare Free plan. Your prompt is sent to Cloudflare; the chosen aspect ratio is applied by cropping in the browser.'}</p>
               {generationError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
-                {lang === 'ug' ? 'رەسىم ھاسىل بولمىدى. سەل تۇرۇپ قايتا سىناڭ.' : 'No image was generated. Try again shortly.'}
+                {generationError==='image_not_configured' ? (lang==='ug'?'ھەقسىز رەسىم مۇلازىمىتى تېخى ئۇلانمىدى.':'Free image service has not been configured yet.')
+                  : generationError==='image_quota' ? (lang==='ug'?'ھەقسىز چەككە يەتتى ياكى مۇلازىمەت ئالدىراش. كېيىن قايتا سىناڭ.':'Free quota reached or provider busy. Try again later.')
+                  : generationError==='image_provider_access' ? (lang==='ug'?'Cloudflare رۇخسىتىنى تەكشۈرۈش كېرەك.':'Cloudflare access needs checking.')
+                  : generationError==='image_invalid_request' ? (lang==='ug'?'تەلەپنى 1800 ھەرپ ئىچىدە قايتا يېزىڭ.':'Enter a prompt of at most 1800 characters.')
+                  : generationError==='image_timeout' ? (lang==='ug'?'رەسىم تەييارلاش ۋاقتى ئېشىپ كەتتى.':'Image request timed out.')
+                  : lang==='ug'?'رەسىم ھاسىل بولمىدى. سەل تۇرۇپ قايتا سىناڭ.':'No image was generated. Try again shortly.'}
               </p>}
+              {historyError && <p role="alert" className="text-sm text-amber-700">{lang==='ug'?'رەسىم ھاسىل بولدى، لېكىن تور كۆرگۈچ ساقلاش بوشلۇقى توشتى. ھازىر چۈشۈرۈۋېلىڭ.':'Image generated, but browser history storage is full. Download it now.'}</p>}
             </div>
 
             {/* Inspiration presets */}
