@@ -24,6 +24,11 @@ try {
   assert.equal((await post('/api/analyze-web-article', { articleText: 'Example article.' })).status, 503);
   assert.equal((await post('/api/image/generate', {prompt: 'Example.', aspectRatio: 'not-a-ratio'})).status, 400);
   assert.equal((await post('/api/image/generate', {prompt: 'Example.', aspectRatio: '1:1'})).status, 503);
+  for(const payload of [{prompt:'x'.repeat(1801)},{prompt:'Blue square',style:'unknown'},{prompt:'   '}]){
+    assert.equal((await post('/api/image/enhance-prompt',payload)).status,400);
+  }
+  assert.equal((await post('/api/image/enhance-prompt',{prompt:'Blue square',style:'digital-art'})).status,503);
+
   for (const [route, payload, misleadingField] of [
     ['/api/chat', { messages: [{role:'user',content:'test'}] }, 'reply'],
     ['/api/analyze-doc', {title:'Fixture',content:'Fixture data'}, 'summary'],
