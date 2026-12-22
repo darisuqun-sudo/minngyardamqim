@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {offlineFixtureEnv,blockNonlocalFixtureFetch} from './offline-fixture-env.mjs';
 import { collectLocalBackup, parseLocalBackup, applyLocalBackup } from '../src/localWorkspaceBackup.ts';
 import { requireToolResult, validToolResult } from '../src/utils/toolResults.ts';
 
@@ -59,10 +60,9 @@ for(const [name,result] of Object.entries(sampleResults)){
 }
 assert.ok(!validToolResult('generate-flashcards',{deckTitle:'Empty',cards:[],quizzes:[]}));
 assert.ok(!validToolResult('generate-okr-breakdown',{title:'Goal',objective:'Learn',dueDate:'2027-02-01',keyResults:[{title:'Read',targetValue:0,unit:'books',milestones:[]}]}));
-delete process.env.GEMINI_API_KEY;
-delete process.env.GEMINI_DURABLE_LIMITS;
+offlineFixtureEnv();
+blockNonlocalFixtureFetch();
 const {app}=await import('../server.ts');
-delete process.env.GEMINI_API_KEY;
 const server=app.listen(0,'127.0.0.1');
 try {
  await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});

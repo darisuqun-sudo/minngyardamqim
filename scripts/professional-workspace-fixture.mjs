@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {offlineFixtureEnv,blockNonlocalFixtureFetch} from './offline-fixture-env.mjs';
 import {localDay,storedLocalDay,recordedHabitStreak} from '../src/utils/workspaceDates.ts';
 import {calendarIcs} from '../src/utils/calendarExport.ts';
 import {parseLocalBackup,applyLocalBackup} from '../src/localWorkspaceBackup.ts';
@@ -28,9 +29,9 @@ const app=fs.readFileSync(new URL('../src/App.tsx',import.meta.url),'utf8');
 for(const key of ['TASKS','NOTES','CALENDAR_EVENTS','KNOWLEDGE_DOCS','HABITS','TRANSACTIONS','STANDUP_RECORDS','VOICE_MEMOS','OKR_GOALS','WEB_ARTICLES']) assert.ok(!app.includes('return INITIAL_'+key+';'));
 assert.ok(validToolResult('generate-morning-briefing',{greeting:'Hi',weatherOrVibe:'',dailyWisdomQuote:'',top3Priorities:[],calendarSummary:'No events',aiEnergyRecommendation:'Rest'}));
 assert.ok(!validToolResult('generate-morning-briefing',{greeting:'Hi',top3Priorities:[{}]}));
-delete process.env.GEMINI_API_KEY;delete process.env.GEMINI_DURABLE_LIMITS;
+offlineFixtureEnv();
+blockNonlocalFixtureFetch();
 const {app:serverApp}=await import('../server.ts');
-delete process.env.GEMINI_API_KEY;
 const server=serverApp.listen(0,'127.0.0.1');
 try {
  await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)});

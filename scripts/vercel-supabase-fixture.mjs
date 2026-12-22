@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { defaultSiteConfig, isSiteTabEnabled } from '../src/siteConfig.ts';
 import { createSupabaseStore } from '../server/supabaseStore.ts';
 
+import {offlineFixtureEnv} from './offline-fixture-env.mjs';
+offlineFixtureEnv();
 Object.assign(process.env, {
   VERCEL: '1', VERCEL_ENV: 'fixture', GEMINI_API_KEY: '', APP_RUNTIME: 'vercel-supabase', SUPABASE_URL: 'http://127.0.0.1:43103',
   SUPABASE_SECRET_KEY: 'sb_secret_local_fixture', VISITOR_IDENTITY_KEY: 'a'.repeat(64),
