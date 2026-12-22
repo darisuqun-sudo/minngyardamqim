@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { isIP } from 'node:net';
 import { Router, json, type Request, type RequestHandler, type Response } from 'express';
-import { normalizeVisitorUsername, validateVisitorCredentials, type VisitorAccount } from '../src/visitorAccount';
+import { normalizeVisitorUsername, normalizeVisitorEmail, validateVisitorCredentials, validateVisitorEmailCredentials, type VisitorAccount } from '../src/visitorAccount';
 import { createSupabaseStore, getSupabaseProjectUrl, type SupabaseStore } from './supabaseStore';
 
 const visitorCookie = 'intil_visitor_session';
@@ -10,8 +10,9 @@ const visitorCookie = 'intil_visitor_session';
 interface ProviderUser {
   id?: string;
   email?: string;
+  email_confirmed_at?: string|null;
   role?: string;
-  app_metadata?: { intil_username?: string };
+  app_metadata?: { intil_username?: string; intil_visitor_email?: boolean };
 }
 
 interface ProviderReply extends ProviderUser {
@@ -20,6 +21,7 @@ interface ProviderReply extends ProviderUser {
   user?: ProviderUser;
   access_token?: string;
   expires_in?: number;
+  session?: unknown;
 }
 
 function readToken(req: Request) {
@@ -59,19 +61,27 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
   const identityKey = process.env.VISITOR_IDENTITY_KEY?.trim();
   const configured = Boolean(storage.configured && project && /^[a-f0-9]{64}$/i.test(identityKey ?? ''));
 
+  const verifiedEmailEnabled=process.env.VISITOR_VERIFIED_EMAIL_ENABLED==='1';
   function providerAddress(username: string) {
-    // Supabase receives a non-deliverable identifier. Visitors use only their username.
-    const id = createHmac('sha256', identityKey!).update(`intil:visitor:${username}`).digest('hex').slice(0, 48);
+    // Compatibility only: do not change the legacy non-deliverable identity.
+    const id=createHmac('sha256',identityKey!).update(`intil:visitor:${username}`).digest('hex').slice(0,48);
     return `${id}@visitors.intil.invalid`;
   }
-
-  function publicAccount(user?: ProviderUser): VisitorAccount | null {
-    const username = user?.app_metadata?.intil_username;
-    if (user?.role !== 'authenticated' || typeof username !== 'string' || !username
-      || username !== normalizeVisitorUsername(username) || user.email !== providerAddress(username)) return null;
-    return { username };
+  const verifiedVisitorEmail=(user?:ProviderUser)=>{
+    const email=user?.email;
+    return user?.role==='authenticated'&&typeof email==='string'&&normalizeVisitorEmail(email)===email&&
+      !email.endsWith('@visitors.intil.invalid')&&typeof user.email_confirmed_at==='string'&&
+      Number.isFinite(Date.parse(user.email_confirmed_at))&&user.app_metadata?.intil_username===undefined;
+  };
+  function publicAccount(user?:ProviderUser):VisitorAccount|null{
+    if(user?.role!=='authenticated')return null;
+    if(user.app_metadata?.intil_visitor_email===true){
+      return verifiedVisitorEmail(user)?{username:user.email!,email:user.email!}:null;
+    }
+    const username=user.app_metadata?.intil_username;
+    if(typeof username!=='string'||username!==normalizeVisitorUsername(username)||user.email!==providerAddress(username))return null;
+    return {username};
   }
-
   async function provider(path: string, req: Request, body?: object, token?: string, method = body ? 'POST' : 'GET') {
     const headers = new Headers({ apikey: secret!, 'User-Agent': 'intil-visitor-accounts' });
     if (body) headers.set('Content-Type', 'application/json');
@@ -124,53 +134,146 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
 
   router.use(json({ limit: '2kb' }));
 
-  for (const action of ['register', 'login'] as const) {
-    router.post(`/${action}`, asyncRoute(async (req, res) => {
-      if (!configured) return res.status(503).json({ code: 'unavailable' });
-      const registering = action === 'register';
-      const credentials = validateVisitorCredentials(req.body?.username, req.body?.password, registering);
-      if ('code' in credentials) return res.status(400).json({ code: credentials.code });
-      const { username, password } = credentials;
-      const bucket = createHash('sha256').update(`intil:visitor:${action}:${req.ip || 'unknown'}`).digest('hex');
-      const retry = await storage.takeLoginAttempt(bucket).catch((error: unknown) => {
-        console.warn('Visitor account attempt limit unavailable');
-        throw error;
-      });
-      if (!Number.isSafeInteger(retry) || retry < 0) throw new Error('Invalid rate limit response');
-      if (retry) return res.setHeader('Retry-After', retry).status(429).json({ code: 'rate_limited' });
-      const email = providerAddress(username);
-      if (registering) {
-        const created = await provider('admin/users', req, {
-          email, password, email_confirm: true, app_metadata: { intil_username: username },
-        });
-        if (created.code === 'email_exists' || created.code === 'user_already_exists') return res.status(409).json({ code: 'username_taken' });
-        if (created.code === 'weak_password') return res.status(400).json({ code: 'weak_password' });
-        if (created.response.status === 429) return res.status(429).json({ code: 'rate_limited' });
-        if (!created.response.ok) {
-          console.warn('Visitor account provider rejected registration', {
-            status: created.response.status,
-            code: /^[a-z_]{1,50}$/.test(created.code ?? '') ? created.code : undefined,
-          });
-          throw new Error('Account creation unavailable');
-        }
-      }
-      const signedIn = await provider('token?grant_type=password', req, { email, password }).catch((error: unknown) => {
-        if (!registering) throw error;
-        return null;
-      });
-      const { user, access_token: token, expires_in: expiresIn } = signedIn?.result ?? {};
-      const account = signedIn?.response.ok ? publicAccount(user) : null;
-      if (!account || account.username !== username || typeof token !== 'string' || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)
-        || token.length > 3500 || typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
-        if (registering) return res.status(201).json({ configured, account: null });
-        if (signedIn?.response.status === 429) return res.status(429).json({ code: 'rate_limited' });
-        if (signedIn?.code === 'invalid_credentials') return res.status(401).json({ code: 'invalid_credentials' });
-        throw new Error('Sign-in unavailable');
-      }
-      res.cookie(visitorCookie, token, { ...cookieOptions(req), maxAge: Math.min(expiresIn, 3600) * 1000 });
-      res.status(registering ? 201 : 200).json({ configured, account });
-    }));
+  async function admit(req:Request,res:Response,action:string,email?:string){
+    // Shared distributed IP throttling; mail sends also use a keyed opaque
+    // per-address bucket so one recipient cannot be repeatedly targeted.
+    const buckets=[createHash('sha256').update(`intil:visitor:${action}:${req.ip||'unknown'}`).digest('hex')];
+    if(email)buckets.push(createHmac('sha256',identityKey!).update(`intil:visitor:mail:${email}`).digest('hex'));
+    for(const bucket of buckets){
+      const retry=await storage.takeLoginAttempt(bucket);
+      if(!Number.isSafeInteger(retry)||retry<0)throw Error('Invalid rate guard');
+      if(retry){res.setHeader('Retry-After',retry).status(429).json({code:'rate_limited'});return false}
+    }
+    return true;
   }
+  function newEmail(raw:unknown){
+    const email=typeof raw==='string'?normalizeVisitorEmail(raw):null;
+    return email&&!email.endsWith('@visitors.intil.invalid')?email:null;
+  }
+  const validOtp=(token:unknown):token is string=>typeof token==='string'&&/^[0-9]{6,10}$/.test(token);
+  const validToken=(token:unknown):token is string=>typeof token==='string'&&token.length<=3500&&/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token);
+  function emailServiceReady(res:Response){
+    if(configured&&verifiedEmailEnabled)return true;
+    res.status(503).json({code:'email_unavailable'});return false;
+  }
+  function mailProviderResult(reply:Awaited<ReturnType<typeof provider>>,res:Response){
+    if(reply.response.status===429){res.status(429).json({code:'rate_limited'});return false}
+    if(reply.code==='weak_password'){res.status(400).json({code:'weak_password'});return false}
+    if(!reply.response.ok){
+      // Do not misrepresent SMTP failures or unexpected provider responses as delivery.
+      res.status(503).json({code:'email_unavailable'});return false;
+    }
+    return true;
+  }
+  async function otpAccount(req:Request,email:string,otp:string,type:'email'|'recovery'){
+    const verified=await provider('verify',req,{email,token:otp,type});
+    const token=verified.result?.access_token;
+    if(verified.response.status===429)return {code:'rate_limited' as const};
+    if(verified.response.status>=500)throw Error('Verification unavailable');
+    if(!verified.response.ok||!validToken(token))return {code:'invalid_code' as const};
+    // Never trust claims from the request or decode an unverified JWT.
+    const u=await provider('user',req,undefined,token);
+    const user=u.result;
+    if(u.response.status>=500)throw Error('Verification unavailable');
+    if(!u.response.ok||!verifiedVisitorEmail(user)||user?.email!==email||typeof user.id!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(user.id)))return {code:'invalid_code' as const};
+    return {user,token};
+  }
+  async function markVerifiedVisitor(req:Request,user:ProviderUser,token:string){
+    if(user.app_metadata?.intil_visitor_email===true)return;
+    // Only after a provider-verified OTP establishes ownership, tag this UUID.
+    // The admin update is scoped to one authenticated user.
+    const mark=await provider('admin/users/'+encodeURIComponent(user.id!),req,{app_metadata:{intil_visitor_email:true}},undefined,'PUT');
+    if(!mark.response.ok)throw Error('Visitor marker update failed');
+    const check=await provider('user',req,undefined,token);
+    if(!check.response.ok||check.result?.id!==user.id||publicAccount(check.result)?.email!==user.email)throw Error('Visitor marker not verified');
+  }
+  async function closeOtpSession(req:Request,token:string){
+    try{await provider('logout?scope=local',req,undefined,token,'POST')}catch{/* temporary token is never returned */}
+  }
+  router.post('/register',asyncRoute(async(req,res)=>{
+    if(!emailServiceReady(res))return;
+    if(req.body?.username!==undefined)return res.status(400).json({code:'invalid_email'});
+    const input=validateVisitorEmailCredentials(req.body?.email,req.body?.password,true);
+    if('code' in input)return res.status(400).json({code:input.code});
+    const email=newEmail(input.email);if(!email)return res.status(400).json({code:'invalid_email'});
+    if(!await admit(req,res,'register',email))return;
+    const created=await provider('signup',req,{email,password:input.password});
+    if(!mailProviderResult(created,res))return;
+    // A session at signup means provider confirmation is off. Fail closed.
+    if(created.result?.access_token||created.result?.session)return res.status(503).json({code:'email_unavailable'});
+    return res.status(202).json({confirmationRequired:true});
+  }));
+  router.post('/resend',asyncRoute(async(req,res)=>{
+    if(!emailServiceReady(res))return;
+    const email=newEmail(req.body?.email);if(!email)return res.status(400).json({code:'invalid_email'});
+    if(!await admit(req,res,'resend',email))return;
+    const sent=await provider('resend',req,{email,type:'signup'});
+    if(!mailProviderResult(sent,res))return;
+    return res.status(202).json({confirmationRequired:true});
+  }));
+  router.post('/confirm',asyncRoute(async(req,res)=>{
+    if(!emailServiceReady(res))return;
+    const email=newEmail(req.body?.email);if(!email||!validOtp(req.body?.code))return res.status(400).json({code:'invalid_code'});
+    if(!await admit(req,res,'confirm'))return;
+    const proof=await otpAccount(req,email,req.body.code,'email');
+    if('code' in proof)return res.status(proof.code==='rate_limited'?429:400).json({code:proof.code});
+    try{await markVerifiedVisitor(req,proof.user,proof.token);return res.json({confirmed:true})}
+    finally{await closeOtpSession(req,proof.token)}
+  }));
+  router.post('/recover',asyncRoute(async(req,res)=>{
+    if(!emailServiceReady(res))return;
+    const email=newEmail(req.body?.email);if(!email)return res.status(400).json({code:'invalid_email'});
+    if(!await admit(req,res,'recover',email))return;
+    const sent=await provider('recover',req,{email});
+    if(!mailProviderResult(sent,res))return;
+    return res.status(202).json({recoveryRequired:true});
+  }));
+  router.post('/reset',asyncRoute(async(req,res)=>{
+    if(!emailServiceReady(res))return;
+    const input=validateVisitorEmailCredentials(req.body?.email,req.body?.password,true);
+    if('code' in input)return res.status(400).json({code:input.code});
+    const email=newEmail(input.email);if(!email||!validOtp(req.body?.code))return res.status(400).json({code:'invalid_code'});
+    if(!await admit(req,res,'reset'))return;
+    const proof=await otpAccount(req,email,req.body.code,'recovery');
+    if('code' in proof)return res.status(proof.code==='rate_limited'?429:400).json({code:proof.code});
+    try{
+      const updated=await provider('user',req,{password:input.password},proof.token,'PUT');
+      if(!updated.response.ok){
+        // The recovery OTP was consumed by verification even if the password
+        // update fails. Require a fresh recovery code, not a reused code.
+        if(updated.code==='same_password')return res.status(400).json({code:'same_password'});
+        if(updated.code==='weak_password')return res.status(400).json({code:'reset_weak_password'});
+        return res.status(503).json({code:'reset_retry'});
+      }
+      // Verified recovery can also finish enrollment if a prior confirmation
+      // marker update failed. It cannot enroll a legacy synthetic account.
+      await markVerifiedVisitor(req,proof.user,proof.token);
+      return res.json({reset:true});
+    }finally{await closeOtpSession(req,proof.token)}
+  }));
+  router.post('/login',asyncRoute(async(req,res)=>{
+    if(!configured)return res.status(503).json({code:'unavailable'});
+    if(req.body?.email!==undefined&&req.body?.username!==undefined)return res.status(400).json({code:'invalid_input'});
+    const legacy=req.body?.email===undefined&&req.body?.username!==undefined;
+    const credentials=legacy?validateVisitorCredentials(req.body?.username,req.body?.password,false):validateVisitorEmailCredentials(req.body?.email,req.body?.password,false);
+    if('code' in credentials)return res.status(400).json({code:credentials.code});
+    const identifier='email' in credentials?newEmail(credentials.email):credentials.username;
+    if(!identifier)return res.status(400).json({code:'invalid_email'});
+    if(!await admit(req,res,'login'))return;
+    const email=legacy?providerAddress(identifier):identifier;
+    const signedIn=await provider('token?grant_type=password',req,{email,password:credentials.password});
+    if(signedIn.response.status===429)return res.status(429).json({code:'rate_limited'});
+    if(signedIn.code==='email_not_confirmed')return res.status(401).json({code:'email_unconfirmed'});
+    const {user,access_token:token,expires_in:expiresIn}=signedIn.result??{};
+    const account=signedIn.response.ok?publicAccount(user):null;
+    if(!account||account.username!==identifier||Boolean(account.email)===legacy||!validToken(token)||typeof expiresIn!=='number'||!Number.isSafeInteger(expiresIn)||expiresIn<=0){
+      if(signedIn.response.ok&&validToken(token))await closeOtpSession(req,token);
+      if(signedIn.code==='invalid_credentials'||signedIn.response.ok)return res.status(401).json({code:'invalid_credentials'});
+      throw Error('Sign-in unavailable');
+    }
+    res.cookie(visitorCookie,token,{...cookieOptions(req),maxAge:Math.min(expiresIn,3600)*1000});
+    return res.json({configured,account});
+  }));
 
   router.post('/logout', asyncRoute(async (req, res) => {
     const token = readToken(req);
