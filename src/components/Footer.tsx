@@ -1,31 +1,18 @@
 import React from 'react';
-import { Shield, Cpu, RefreshCw } from 'lucide-react';
+import { Shield, Cpu, Settings } from 'lucide-react';
 import { AppLanguage, NavTab } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
 interface FooterProps {
   lang: AppLanguage;
   setActiveTab: (tab: NavTab) => void;
-  onResetAllData: () => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   lang,
   setActiveTab,
-  onResetAllData,
 }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
-  const [confirmingReset, setConfirmingReset] = React.useState(false);
-
-  const handleReset = () => {
-    if (!confirmingReset) {
-      setConfirmingReset(true);
-      return;
-    }
-    setConfirmingReset(false);
-    onResetAllData();
-  };
-
   return (
     <footer
       id="main-app-footer"
@@ -59,31 +46,9 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Right: Reset local sample data */}
         <div className="flex flex-wrap items-center justify-center gap-3">
-          {confirmingReset ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleReset}
-                className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {lang === 'ug' ? 'جەزملەشتۈرۈش' : 'Confirm Reset'}
-              </button>
-              <button
-                onClick={() => setConfirmingReset(false)}
-                className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleReset}
-              className="text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              title="Reset data"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>{t.resetSampleData}</span>
-            </button>
-          )}
+          <button onClick={()=>setActiveTab('settings')} className="text-slate-500 hover:text-slate-800 flex items-center gap-1">
+            <Settings className="w-3 h-3"/>{lang==='ug'?'زاپاسلاش ۋە تەڭشەك':'Backup & Settings'}
+          </button>
         </div>
       </div>
     </footer>

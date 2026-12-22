@@ -34,6 +34,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
   onUpdateMindMap,
   onDeleteMindMap,
 }) => {
+  const [confirmMapId,setConfirmMapId]=useState<string|null>(null);
   const [toolError, setToolError] = useState(false);
   const [activeMapId, setActiveMapId] = useState<string>(mindMaps[0]?.id || '');
   const [aiTopic, setAiTopic] = useState('');
@@ -42,6 +43,13 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
   const [zoomLevel, setZoomLevel] = useState<number>(100);
 
   const activeMap = mindMaps.find((m) => m.id === activeMapId) || mindMaps[0];
+
+  const createManualMap=()=>{
+    if(!aiTopic.trim())return;
+    const id='mm-'+Date.now();
+    onAddMindMap({id,title:aiTopic.trim(),topic:aiTopic.trim(),createdAt:new Date().toISOString().slice(0,10),root:{id:id+'-root',label:aiTopic.trim(),color:'#6366f1',expanded:true,children:[]}});
+    setActiveMapId(id);setAiTopic('');setToolError(false);
+  };
 
   const handleGenerateMindMap = async () => {
     if (!aiTopic.trim() || isGenerating) return;
@@ -199,7 +207,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         )}
         <div className="absolute left-0 top-0 bottom-0 w-[2px] bg-slate-200 dark:bg-slate-800" />
 
-        <div className="relative inline-flex items-center gap-2 group">
+        <div className="relative inline-flex items-center gap-2 max-w-full">
           {/* Collapse/Expand button */}
           {hasChildren ? (
             <button
@@ -214,7 +222,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
 
           {/* Node pill */}
           <div
-            className={`px-3.5 py-2 rounded-2xl border transition-all flex items-center gap-2 ${
+            className={`px-3.5 py-2 rounded-2xl border transition-all flex flex-wrap items-center gap-2 min-w-0 ${
               depth === 0
                 ? 'bg-indigo-600 text-white font-bold text-sm shadow-md border-indigo-500'
                 : depth === 1
@@ -246,26 +254,26 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
             )}
 
             {/* Quick Actions (Hover) */}
-            <div className="hidden group-hover:flex items-center gap-1 ml-2 shrink-0">
+            <div className="flex items-center gap-1 ms-1 shrink-0">
               <button
                 onClick={() => setIsEditing(!isEditing)}
-                className="p-1 rounded-md bg-black/10 hover:bg-black/20 text-current text-[10px]"
-                title="Edit node"
+                className="p-2 rounded-md bg-black/10 hover:bg-black/20 text-current"
+                title="Edit node" aria-label={lang==="ug"?"نۇقتىنى تەھرىرلەش":"Edit node"}
               >
                 <Edit2 className="w-3 h-3" />
               </button>
               <button
                 onClick={() => addChildNode(node.id)}
-                className="p-1 rounded-md bg-emerald-500 text-white text-[10px]"
-                title="Add child node"
+                className="p-2 rounded-md bg-emerald-500 text-white"
+                title="Add child node" aria-label={lang==="ug"?"تارماق قوشۇش":"Add child node"}
               >
                 <Plus className="w-3 h-3" />
               </button>
               {depth > 0 && (
                 <button
                   onClick={() => deleteNode(node.id)}
-                  className="p-1 rounded-md bg-red-500 text-white text-[10px]"
-                  title="Delete node"
+                  className="p-2 rounded-md bg-red-500 text-white"
+                  title="Delete node" aria-label={lang==="ug"?"نۇقتىنى ئۆچۈرۈش":"Delete node"}
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -326,7 +334,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         </div>
 
         {/* AI Quick Generator Input Bar */}
-        <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md p-2 rounded-2xl border border-white/20">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white/15 backdrop-blur-md p-2 rounded-2xl border border-white/20">
           <Sparkles className="w-4 h-4 text-amber-300 ml-2 shrink-0" />
           <input
             type="text"
@@ -338,8 +346,9 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
                 ? 'AI پىكىر خەرىتىسى ھاسىللاش ئۈچۈن بىر نىشان ياكى تېما يېزىڭ (مەسىلەن: "SaaS Startup Architecture")...'
                 : 'Enter a topic to generate an AI mind map structure...'
             }
-            className="w-full bg-transparent text-xs text-white placeholder-white/60 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder-white/60 focus:outline-none"
           />
+          <button onClick={createManualMap} disabled={!aiTopic.trim()||isGenerating} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs disabled:opacity-50">{lang==='ug'?'قولدا قۇرۇش':'Create blank map'}</button>
           <button
             onClick={handleGenerateMindMap}
             disabled={!aiTopic.trim() || isGenerating}
@@ -351,6 +360,9 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         </div>
       </div>
 
+      {activeMap && <div className="flex flex-wrap gap-2 items-center">
+        {confirmMapId===activeMap.id?<><p role="alert" className="text-xs text-red-700">{lang==='ug'?'پۈتۈن خەرىتە ۋە تارماقلىرى ئۆچۈرۈلىدۇ.':'The entire map and branches will be removed.'}</p><button className="bg-red-700 text-white rounded-lg px-3 py-2 text-xs" onClick={()=>{onDeleteMindMap(activeMap.id);setActiveMapId('');setConfirmMapId(null);}}>{lang==='ug'?'ئۆچۈرۈشنى تەستىقلاش':'Confirm delete map'}</button><button className="border rounded-lg px-3 py-2 text-xs" onClick={()=>setConfirmMapId(null)}>{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></>:<button className="border rounded-lg px-3 py-2 text-xs text-red-700" onClick={()=>setConfirmMapId(activeMap.id)}>{lang==='ug'?'خەرىتىنى ئۆچۈرۈش':'Delete map'}</button>}
+      </div>}
       {/* Map selector + Zoom + Search Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex items-center gap-2 overflow-x-auto">

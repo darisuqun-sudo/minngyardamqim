@@ -158,6 +158,7 @@ export interface TaskItem {
   category: 'dev' | 'design' | 'planning' | 'personal';
   priority: 'high' | 'medium' | 'low';
   completed: boolean;
+  completedAt?: string; // Actual completion timestamp; absent for legacy records.
   createdAt: string;
   dueDate?: string;
   recurring?: 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';

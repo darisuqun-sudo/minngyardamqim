@@ -1,10 +1,8 @@
 import type { TaskItem, HabitItem, FinanceTransaction, DailyStandupRecord } from '../types';
 
-function localDate(date: Date) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-}
+import { localDay as localDate, storedLocalDay } from './workspaceDates';
 
-/** Counts current records by creation date, not historical completion timestamps (which are not stored). */
+/** Counts current records by creation date, not completion timestamps (older records may lack those). */
 export function summarizeAnalyticsRecords(
   tasks: TaskItem[], habits: HabitItem[], transactions: FinanceTransaction[], standups: DailyStandupRecord[],
   period: 'week' | 'month', now = new Date(),
@@ -17,8 +15,7 @@ export function summarizeAnalyticsRecords(
   });
   const included = new Set(dates);
   const taskDate = (task: TaskItem) => {
-    const date = new Date(task.createdAt);
-    return Number.isFinite(date.getTime()) ? localDate(date) : '';
+    return storedLocalDay(task.createdAt);
   };
   const periodTasks = tasks.filter(task => included.has(taskDate(task)));
   const totalTasks = periodTasks.length;

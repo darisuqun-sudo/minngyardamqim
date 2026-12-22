@@ -1,3 +1,5 @@
+import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { calendarIcs } from '../utils/calendarExport';
 import { readToolResult, toolFailure, validTime } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
@@ -42,7 +44,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [toolError, setToolError] = useState(false);
   const [timeError, setTimeError] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().slice(0, 10);
+    return localDay();
   });
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
   const [isOptimizing, setIsOptimizing] = useState<boolean>(false);
@@ -104,14 +106,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleExportIcs = () => {
-    let icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Smart Assistant & Planner//EN\nCALSCALE:GREGORIAN\n`;
-    events.forEach((evt) => {
-      const d = evt.date.replace(/-/g, '');
-      const s = evt.startTime.replace(/:/g, '') + '00';
-      const e = evt.endTime.replace(/:/g, '') + '00';
-      icsContent += `BEGIN:VEVENT\nSUMMARY:${evt.title}\nDTSTART:${d}T${s}\nDTEND:${d}T${e}\nDESCRIPTION:${evt.description || ''}\nSTATUS:${evt.completed ? 'COMPLETED' : 'CONFIRMED'}\nEND:VEVENT\n`;
-    });
-    icsContent += `END:VCALENDAR`;
+    const icsContent = calendarIcs(events);
 
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -190,7 +185,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <button
-            onClick={() => setSelectedDate(new Date().toISOString().slice(0, 10))}
+            onClick={() => setSelectedDate(localDay())}
             className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
           >
             {t.today}

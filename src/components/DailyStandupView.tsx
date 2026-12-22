@@ -1,3 +1,4 @@
+import { localDay, storedLocalDay } from '../utils/workspaceDates';
 import React, { useState } from 'react';
 import {
   ClipboardList,
@@ -31,6 +32,7 @@ interface DailyStandupViewProps {
   habits: HabitItem[];
   standupHistory: DailyStandupRecord[];
   onSaveStandup: (record: DailyStandupRecord) => void;
+  onOpenMorningBriefing?:()=>void;
 }
 
 export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
@@ -40,6 +42,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   habits,
   standupHistory,
   onSaveStandup,
+  onOpenMorningBriefing,
 }) => {
   const [mood, setMood] = useState<'great' | 'good' | 'neutral' | 'tired' | 'stressed'>('great');
   const [energyLevel, setEnergyLevel] = useState<number>(5);
@@ -54,8 +57,8 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   );
   const [copied, setCopied] = useState<boolean>(false);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const completedTasks = tasks.filter((t) => t.completed);
+  const todayStr = localDay();
+  const completedTasks = tasks.filter((t) => t.completed && storedLocalDay(t.completedAt)===todayStr);
   const pendingTasks = tasks.filter((t) => !t.completed);
   const habitsDone = habits.filter((h) => h.completedDates.includes(todayStr));
   const eventsDone = events.filter((e) => e.date === todayStr && e.completed);
@@ -144,6 +147,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-2">{onOpenMorningBriefing && <button onClick={onOpenMorningBriefing} className="px-4 py-2.5 rounded-xl border border-white/50 bg-white/20 text-white text-xs font-bold">{lang==='ug'?'ئەتىگەنلىك پىلان':'Morning briefing'}</button>}
           <button
             onClick={handleGenerateStandup}
             disabled={isGenerating}
@@ -163,7 +167,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                 ? 'AI دوكلاتى ھاسىللاش'
                 : 'Generate AI Standup'}
             </span>
-          </button>
+          </button></div>
         </div>
       </div>
 
@@ -181,7 +185,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/50">
                 <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 block">
-                  {lang === 'ug' ? 'تاماملانغان ۋەزىپە' : 'Done Tasks'}
+                  {lang === 'ug' ? 'بۈگۈن تاماملانغان ۋەزىپە' : 'Tasks completed today'}
                 </span>
                 <span className="text-lg font-black text-emerald-700 dark:text-emerald-300">
                   {completedTasks.length}

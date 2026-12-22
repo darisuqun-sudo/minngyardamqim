@@ -55,12 +55,26 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [showNewDeckModal, setShowNewDeckModal] = useState(false);
 
+  const [manualMode,setManualMode]=useState<'deck'|'card'|'edit'|null>(null);
+  const [manualTitle,setManualTitle]=useState('');
+  const [confirmDeckId,setConfirmDeckId]=useState<string|null>(null);
+  const [manualQuestion,setManualQuestion]=useState('');
+  const [manualAnswer,setManualAnswer]=useState('');
   const activeDeck = decks.find((d) => d.id === activeDeckId) || decks[0];
   const cards = activeDeck?.cards || [];
   const currentCard = cards[currentCardIndex];
   const quizzes = activeDeck?.quizzes || [];
   const currentQuiz = quizzes[quizIndex];
 
+  const saveManualCard=()=>{
+    if(!manualQuestion.trim()||!manualAnswer.trim()||(manualMode==='deck'&&!manualTitle.trim()))return;
+    if(manualMode==='edit'&&activeDeck&&currentCard){onUpdateDeck({...activeDeck,cards:activeDeck.cards.map(c=>c.id===currentCard.id?{...c,front:manualQuestion.trim(),back:manualAnswer.trim()}:c)});setManualMode(null);setManualQuestion('');setManualAnswer('');setIsFlipped(false);return;}
+    const deckId=manualMode==='card'&&activeDeck?activeDeck.id:'deck-manual-'+Date.now();
+    const card:Flashcard={id:'fc-manual-'+Date.now(),deckId,front:manualQuestion.trim(),back:manualAnswer.trim(),repetitionCount:0};
+    if(manualMode==='card'&&activeDeck){onUpdateDeck({...activeDeck,cards:[...activeDeck.cards,card]});setCurrentCardIndex(activeDeck.cards.length);}
+    else{onAddDeck({id:deckId,title:manualTitle.trim(),category:'Manual',description:'',cards:[card],quizzes:[],createdAt:new Date().toISOString().slice(0,10)});setActiveDeckId(deckId);setCurrentCardIndex(0);}
+    setMode('study');setIsFlipped(false);setShowHint(false);setManualMode(null);setManualTitle('');setManualQuestion('');setManualAnswer('');
+  };
   const handleNextCard = () => {
     setIsFlipped(false);
     setShowHint(false);
@@ -195,7 +209,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={()=>setManualMode('deck')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'قولدا كارتا توپلىمى قۇرۇش':'Create manual deck'}</button>
+            {activeDeck && <button onClick={()=>setManualMode('card')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'كارتا قوشۇش':'Add card'}</button>}
             <button
               onClick={() => setShowNewDeckModal(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-indigo-900 font-bold text-xs shadow-md hover:bg-white/90 transition-all cursor-pointer"
@@ -209,6 +225,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         </div>
       </div>
 
+      <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'دەسلەپكى توپلاملار ئۆگىنىش مىسالى؛ ئۆزىڭىزنىڭ كارتىسىنى قولدا ياكى AI ئارقىلىق قوشۇڭ.':'Starter decks are learning examples; add your own cards manually or with AI.'}</p>
       {/* Decks Selection Bar */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {decks.map((deck) => {
@@ -218,6 +235,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               key={deck.id}
               onClick={() => {
                 setActiveDeckId(deck.id);
+                setConfirmDeckId(null);
                 setCurrentCardIndex(0);
                 setIsFlipped(false);
                 setShowHint(false);
@@ -245,6 +263,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         })}
       </div>
 
+      {activeDeck && <div className="flex flex-wrap items-center gap-2">
+        {currentCard && mode==='study' && <button className="rounded-lg border px-3 py-2 text-xs" onClick={()=>{setManualQuestion(currentCard.front);setManualAnswer(currentCard.back);setManualMode('edit');}}>{lang==='ug'?'كارتىنى تەھرىرلەش':'Edit card'}</button>}
+        {confirmDeckId===activeDeck.id?<><span role="alert" className="text-xs text-red-700">{lang==='ug'?'بۇ توپلامدىكى بارلىق كارتا ۋە سىناقلار ئۆچۈرۈلىدۇ.':'All cards and quizzes in this deck will be removed.'}</span><button className="rounded-lg bg-red-700 text-white px-3 py-2 text-xs" onClick={()=>{onDeleteDeck(activeDeck.id);setActiveDeckId('');setCurrentCardIndex(0);setQuizIndex(0);setMode('study');setConfirmDeckId(null);}}>{lang==='ug'?'ئۆچۈرۈشنى تەستىقلاش':'Confirm delete deck'}</button><button className="text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(null)}>{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></>:<button className="text-red-700 text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(activeDeck.id)}>{lang==='ug'?'توپلامنى ئۆچۈرۈش':'Delete deck'}</button>}
+      </div>}
       {/* Mode Switcher: Study Cards vs. Interactive Quiz */}
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
@@ -501,6 +523,15 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         )
       )}
 
+      {manualMode && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60" role="dialog" aria-label={lang==='ug'?'قولدا كارتا قوشۇش':'Manual card'}>
+        <section className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 space-y-3">
+          <h3 className="font-bold">{lang==='ug'?'سوئال ۋە جاۋابنى يېزىڭ':'Write a question and answer'}</h3>
+          {manualMode==='deck'&&<input aria-label={lang==='ug'?'توپلام نامى':'Deck name'} value={manualTitle} maxLength={100} onChange={e=>setManualTitle(e.target.value)} className="w-full p-2 border rounded-lg" placeholder={lang==='ug'?'توپلام نامى':'Deck name'}/>}
+          <textarea aria-label={lang==='ug'?'سوئال':'Question'} value={manualQuestion} maxLength={2000} onChange={e=>setManualQuestion(e.target.value)} className="w-full p-2 border rounded-lg" placeholder={lang==='ug'?'سوئال':'Question'}/>
+          <textarea aria-label={lang==='ug'?'جاۋاب':'Answer'} value={manualAnswer} maxLength={4000} onChange={e=>setManualAnswer(e.target.value)} className="w-full p-2 border rounded-lg" placeholder={lang==='ug'?'جاۋاب':'Answer'}/>
+          <div className="flex flex-wrap gap-2"><button onClick={saveManualCard} disabled={!manualQuestion.trim()||!manualAnswer.trim()||(manualMode==='deck'&&!manualTitle.trim())} className="rounded-lg bg-indigo-700 text-white p-2 disabled:opacity-50">{lang==='ug'?'ساقلاش':'Save card'}</button><button onClick={()=>setManualMode(null)} className="rounded-lg border p-2">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></div>
+        </section>
+      </div>}
       {/* AI Generate New Deck Modal */}
       {showNewDeckModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in-50">

@@ -30,6 +30,7 @@ export function validToolResult(name: string, value: unknown): boolean {
     case 'run-prompt-template': case 'ai-tool': return text(v.result);
     case 'generate-plan': return text(v.planMarkdown)||text(v.plan);
     case 'finance-advisor': return text(v.advice);
+    case 'generate-morning-briefing': return text(v.greeting)&&typeof v.weatherOrVibe==='string'&&typeof v.dailyWisdomQuote==='string'&&typeof v.calendarSummary==='string'&&typeof v.aiEnergyRecommendation==='string'&&rows(v.top3Priorities,['id','title','whyImportant'])&&v.top3Priorities.length<=3;
     case 'optimize-schedule': return Array.isArray(v.schedule)&&v.schedule.length>0&&v.schedule.length<=40&&v.schedule.every(e=>record(e)&&text(e.title)&&validTime(e.startTime)&&validTime(e.endTime)&&e.startTime<e.endTime&&typeof e.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&['work','meeting','study','personal','health','code'].includes(e.category)&&typeof e.color==='string');
     case 'mindfulness/reflect-mood': return text(v.empathyMessage)&&text(v.mindfulQuote)&&text(v.actionableAdvice);
     case 'image/enhance-prompt': return text(v.enhancedPromptEn)&&text(v.enhancedPromptUg)&&strings(v.suggestedTags);

@@ -273,9 +273,9 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
           {selectedArticle ? (
             <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-6 shadow-sm space-y-6">
               {/* Header */}
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-700">
-                <div>
-                  <div className="flex items-center gap-2 mb-1 text-xs text-neutral-400 font-mono">
+              <div className="flex flex-col sm:flex-row items-start justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-700 min-w-0">
+                <div className="min-w-0 max-w-full">
+                  <div className="flex flex-wrap items-center gap-2 mb-1 text-xs text-neutral-400 font-mono">
                     <span className="flex items-center gap-1 text-cyan-600 dark:text-cyan-400 font-semibold">
                       <Clock className="w-3.5 h-3.5" />
                       {selectedArticle.readingTimeMin} {language === 'ug' ? 'مىنۇتلۇق ئوقۇش' : 'min read'}
@@ -283,15 +283,15 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                     <span>•</span>
                     <span>{selectedArticle.authors}</span>
                   </div>
-                  <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">
+                  <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 break-words">
                     {selectedArticle.originalTitle}
                   </h2>
-                  {selectedArticle.url && (
+                  {selectedArticle.url && /^https?:\/\//i.test(selectedArticle.url) && (
                     <a
                       href={selectedArticle.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 mt-1"
+                      className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 mt-1 [overflow-wrap:anywhere]"
                     >
                       <ExternalLink className="w-3 h-3" />
                       {selectedArticle.url}

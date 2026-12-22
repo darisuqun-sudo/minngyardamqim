@@ -1,3 +1,4 @@
+import { localDay, storedLocalDay } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
@@ -67,7 +68,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
   const [isAdvising, setIsAdvising] = useState(false);
   const [adviceResult, setAdviceResult] = useState<{ advice: string; tips: string[] } | null>(null);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDay();
 
   const handleHabitToggle = (id: string) => {
     onToggleHabitToday(id);
