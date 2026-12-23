@@ -1,5 +1,5 @@
 import type { CalendarEvent } from '../types';
-import { validTime } from './toolResults';
+import { validCalendarTime } from './calendarWorkflow';
 const escapeText=(v:unknown)=>String(v??'').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
 function fold(line:string){
   let size=0, out='';
@@ -16,7 +16,7 @@ export function calendarIcs(events:CalendarEvent[], now=new Date()){
   const stamp=now.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
   for(const evt of events){
     // Skip malformed legacy entries rather than generating an invalid event.
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(evt.date)||!validTime(evt.startTime)||!validTime(evt.endTime)||evt.startTime>=evt.endTime)continue;
+    if(!validCalendarTime(evt))continue;
     const d=evt.date.replace(/-/g,'');
     lines.push('BEGIN:VEVENT','UID:'+escapeText(evt.id)+'@intil.umutwar.com','DTSTAMP:'+stamp,
       'DTSTART:'+d+'T'+evt.startTime.replace(':','')+'00','DTEND:'+d+'T'+evt.endTime.replace(':','')+'00',

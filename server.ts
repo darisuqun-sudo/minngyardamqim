@@ -652,7 +652,7 @@ ${content.slice(0, 8000)}`;
 // Smart Schedule Optimizer & Time-Blocking
 app.post("/api/optimize-schedule", async (req, res) => {
   try {
-    const { tasks, date, language } = req.body;
+    const { tasks, date, language, busy } = req.body;
     const ai = getGeminiClient();
     const langName = language === "ug" ? "Uyghur" : language === "tr" ? "Turkish" : language === "ar" ? "Arabic" : "English";
 
@@ -661,12 +661,15 @@ app.post("/api/optimize-schedule", async (req, res) => {
         const prompt = `Act as an elite productivity coach. Given the user's tasks for date ${date || "today"}:
 ${JSON.stringify(tasks, null, 2)}
 
-Create an optimal daily time-blocked schedule between 08:30 and 21:00 with work sessions, deep work blocks, rest breaks, and review time.
+Existing occupied time intervals (do not schedule over them):
+${JSON.stringify(Array.isArray(busy) ? busy : [])}
+
+Create a suggested daily time-blocked schedule between 08:30 and 21:00 for the supplied tasks. Only use supplied tasks, each at most once; copy its taskRef and title exactly, and use exactly its estimatedMinutes duration. Omit tasks that cannot fit. Do not overlap existing intervals or your own proposed events. Do not change the supplied date. The user will review the proposal before adding it.
 Respond strictly in JSON format matching this array schema:
 [
   {
-    "id": "evt-1",
-    "title": "Clear event title in ${langName}",
+    "taskRef": 0,
+    "title": "Exact title from supplied task",
     "startTime": "09:00",
     "endTime": "10:30",
     "date": "${date || "2026-08-27"}",
