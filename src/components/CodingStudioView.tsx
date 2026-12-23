@@ -116,7 +116,8 @@ KeyError: 'amount'`);
   const [runnerLanguage, setRunnerLanguage] = useState<'javascript' | 'python' | 'html'>('javascript');
   const [webViewport, setWebViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [isExecutingRunner, setIsExecutingRunner] = useState<boolean>(false);
-  const [runnerCode, setRunnerCode] = useState<string>(`// 🚀 JavaScript / TypeScript Live Sandbox
+  const [runnerDrafts, setRunnerDrafts] = useState<Record<'javascript' | 'python' | 'html', string>>({
+    javascript: `// 🚀 JavaScript Live Sandbox
 function calculateStats(numbers) {
   console.log("سانلار تەھلىل قىلىنىۋاتىدۇ:", numbers);
   const sum = numbers.reduce((acc, curr) => acc + curr, 0);
@@ -135,7 +136,12 @@ function calculateStats(numbers) {
 const data = [12, 45, 67, 89, 34, 99, 23, 56];
 const result = calculateStats(data);
 console.log("تەھلىل نەتىجىسى:", result);
-result;`);
+result;`,
+    python: `# 🐍 Python 3 — run locally\ndef analyze(records):\n    print("Python نەتىجىسى:")\n    for r in records:\n        print(f"• {r['name']}: {r['score']} نومۇر")\n    avg = sum(r['score'] for r in records) / len(records)\n    return f"ئوتتۇرىچە: {avg:.1f}"\n\ndata = [{"name": "ئالىم", "score": 96}, {"name": "دىلنۇر", "score": 89}]\nprint(analyze(data))`,
+    html: `<!DOCTYPE html>\n<html>\n<head>\n  <style>body{background:#0f172a;color:white;font:16px system-ui;display:grid;place-items:center;min-height:90vh}main{padding:24px;border-radius:16px;background:#1e293b;text-align:center}button{background:#059669;color:white;border:0;padding:10px 18px;border-radius:8px;cursor:pointer}</style>\n</head>\n<body><main><h3>نەق مەيدان Web سەھىپىسى</h3><p>HTML &amp; CSS</p><button onclick="this.textContent='سالام دۇنيا!'">بېسىپ كۆرۈڭ</button></main></body>\n</html>`,
+  });
+  const runnerCode = runnerDrafts[runnerLanguage];
+  const setRunnerCode = (code: string) => setRunnerDrafts(previous => ({ ...previous, [runnerLanguage]: code }));
   const [runnerLogs, setRunnerLogs] = useState<string[]>([]);
   const [runnerOutput, setRunnerOutput] = useState<string>('');
   const [runnerError, setRunnerError] = useState<string>('');
@@ -152,12 +158,16 @@ result;`);
   const [regexResult, setRegexResult] = useState<any>(null);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [clipboardError, setClipboardError] = useState(false);
   const [gitHubExportData, setGitHubExportData] = useState<{ code: string; language: string; filename: string } | null>(null);
 
-  const copyToClipboard = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
+  const copyToClipboard = async (text: string, key: string) => {
+    setCopiedKey(null); setClipboardError(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    } catch { setClipboardError(true); }
   };
 
   // Handler: Generate Code
@@ -322,7 +332,8 @@ result;`);
       targetLang = 'javascript';
     }
     setRunnerLanguage(targetLang);
-    setRunnerCode(code);
+    setRunnerDrafts(previous => ({ ...previous, [targetLang]: code }));
+    setRunnerOutput(''); setRunnerLogs([]); setRunnerError(''); setRunnerExecTime(null);
     setActiveSubTab('runner');
   };
 
@@ -387,6 +398,7 @@ result;`);
   return (
     <div id="coding-studio-view" className="space-y-6 pb-12">
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
+      {clipboardError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{{ug:"كود كۆچۈرۈلمىدى. قايتا سىناڭ ياكى كودنى قولدا تاللاڭ.",en:"Code was not copied. Try again or select the code manually.",tr:"Kod kopyalanamadı. Tekrar deneyin veya kodu elle seçin.",ar:"لم يتم نسخ الرمز. أعد المحاولة أو حدده يدوياً."}[lang]}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl">
         <div className="space-y-1">
@@ -413,7 +425,7 @@ result;`);
         <div className="flex items-center gap-2">
           <span className="text-xs font-mono px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 flex items-center gap-2">
             <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Gemini Engine Ready</span>
+            <span>{lang === 'ug' ? 'AI مۇلازىمىتى تەلەپ قىلغاندا تەكشۈرۈلىدۇ' : 'AI availability checked on request'}</span>
           </span>
         </div>
       </div>
@@ -1288,11 +1300,10 @@ result;`);
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
                   <button
                     type="button"
+                    disabled={isExecutingRunner}
                     onClick={() => {
                       setRunnerLanguage('javascript');
-                      if (!runnerCode.includes('calculateStats') && !runnerCode.includes('console.log')) {
-                        setRunnerCode(`// 🚀 JavaScript / TypeScript Live Sandbox\nfunction calculateStats(numbers) {\n  const sum = numbers.reduce((a, b) => a + b, 0);\n  return { sum, avg: sum / numbers.length, max: Math.max(...numbers) };\n}\nconsole.log("نەتىجە:", calculateStats([10, 20, 30, 40, 50]));`);
-                      }
+                      setRunnerOutput(''); setRunnerLogs([]); setRunnerError(''); setRunnerExecTime(null);
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
                       runnerLanguage === 'javascript'
@@ -1300,13 +1311,14 @@ result;`);
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
-                    ⚡ JS/TS
+                    ⚡ JS
                   </button>
                   <button
                     type="button"
+                    disabled={isExecutingRunner}
                     onClick={() => {
                       setRunnerLanguage('python');
-                      setRunnerCode(`# 🐍 Python 3 Live Runner\ndef analyze(records):\n    print("Python نەق مەيداندا ئىجرا بولۇۋاتىدۇ:")\n    for r in records:\n        print(f"• {r['name']}: {r['score']} نومۇر")\n    avg = sum(r['score'] for r in records) / len(records)\n    return f"ئوتتۇرىچە: {avg:.1f}"\n\ndata = [{"name": "ئالىم", "score": 96}, {"name": "دىلنۇر", "score": 89}]\nprint(analyze(data))`);
+                      setRunnerOutput(''); setRunnerLogs([]); setRunnerError(''); setRunnerExecTime(null);
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
                       runnerLanguage === 'python'
@@ -1318,9 +1330,10 @@ result;`);
                   </button>
                   <button
                     type="button"
+                    disabled={isExecutingRunner}
                     onClick={() => {
                       setRunnerLanguage('html');
-                      setRunnerCode(`<!DOCTYPE html>\n<html>\n<head>\n  <script src="https://cdn.tailwindcss.com"></script>\n</head>\n<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center p-4 font-sans">\n  <div class="max-w-sm w-full bg-slate-800 border border-slate-700 rounded-3xl p-6 text-center space-y-4 shadow-2xl">\n    <div class="text-3xl">✨</div>\n    <h3 class="font-bold text-lg">نەق مەيدان Web سەھىپىسى</h3>\n    <p class="text-xs text-slate-400">Tailwind CSS ۋە كۆرۈنمە يۈز كودلىرى.</p>\n    <button onclick="alert('سالام دۇنيا!')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs transition-all shadow-md">\n      بېسىپ كۆرۈڭ\n    </button>\n  </div>\n</body>\n</html>`);
+                      setRunnerOutput(''); setRunnerLogs([]); setRunnerError(''); setRunnerExecTime(null);
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
                       runnerLanguage === 'html'

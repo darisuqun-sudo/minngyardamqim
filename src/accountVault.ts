@@ -8,6 +8,7 @@ type Vault={
   flush():Promise<boolean>;
   downloadEncrypted():Promise<void>;
   reload():Promise<boolean>;
+  replaceBackupEntries(entries:ReadonlyArray<readonly [string,string]>):Promise<boolean>;
   sessionChanged():Promise<void>;
 };
 declare global { interface Window { IntilAccountVault?:Vault } }

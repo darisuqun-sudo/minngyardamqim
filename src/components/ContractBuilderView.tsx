@@ -40,6 +40,8 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
   const [generatedDoc, setGeneratedDoc] = useState<ContractDocument | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [generatedLanguage, setGeneratedLanguage] = useState<'ug' | 'tr' | 'en' | 'ar'>('ug');
+  const [copyFailed, setCopyFailed] = useState(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [editableMarkdown, setEditableMarkdown] = useState<string>('');
@@ -126,6 +128,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
       const data = await readToolResult(res, 'contract/generate');
       setGeneratedDoc(data);
+      setGeneratedLanguage(targetDocLang);
       setEditableMarkdown(data.documentMarkdown || '');
       setIsEditing(false);
     } catch (err) {
@@ -135,16 +138,18 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
     }
   };
 
-  const handleCopy = () => {
-    const textToCopy = isEditing ? editableMarkdown : (generatedDoc?.documentMarkdown || '');
-    if (!textToCopy) return;
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!generatedDoc || !editableMarkdown) return;
+    setCopyFailed(false);
+    try {
+      await navigator.clipboard.writeText(editableMarkdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setCopied(false); setCopyFailed(true); }
   };
 
   const handlePrint = () => {
-    const content = isEditing ? editableMarkdown : (generatedDoc?.documentMarkdown || '');
+    const content = editableMarkdown;
     if (!content) return;
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
@@ -156,23 +161,14 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
     document.body.appendChild(iframe);
     const doc = iframe.contentWindow?.document;
     if (doc) {
-      doc.open();
-      doc.write(`
-        <html>
-          <head>
-            <title>${docTitle}</title>
-            <style>
-              body { font-family: "Microsoft Uighur", "Segoe UI", Arial, sans-serif; padding: 40px; line-height: 1.8; direction: ${targetDocLang === 'ug' || targetDocLang === 'ar' ? 'rtl' : 'ltr'}; }
-              h1, h2, h3 { color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
-              hr { border: 0; border-top: 1px solid #cbd5e1; margin: 20px 0; }
-            </style>
-          </head>
-          <body>
-            <pre style="white-space: pre-wrap; font-family: inherit;">${content}</pre>
-          </body>
-        </html>
-      `);
-      doc.close();
+      // Treat generated and hand-edited document text as text, never iframe HTML.
+      doc.title = generatedDoc?.title || 'Document';
+      doc.documentElement.dir = generatedLanguage === 'ug' || generatedLanguage === 'ar' ? 'rtl' : 'ltr';
+      doc.body.style.cssText = 'font-family: Microsoft Uighur, Segoe UI, Arial, sans-serif; padding: 40px; line-height: 1.8;';
+      const pre = doc.createElement('pre');
+      pre.style.cssText = 'white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit;';
+      pre.textContent = content;
+      doc.body.replaceChildren(pre);
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
     }
@@ -184,19 +180,20 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
   };
 
   const handleDownload = () => {
-    const content = isEditing ? editableMarkdown : (generatedDoc?.documentMarkdown || '');
+    const content = editableMarkdown;
     if (!content) return;
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${(docTitle || 'document').replace(/\s+/g, '_')}.md`;
+    link.download = `${(generatedDoc?.title || 'document').replace(/[\s<>:"/\\|?*]+/g, '_').slice(0, 100)}.md`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
+      {copyFailed && <p role="alert" className="text-sm text-red-700">{lang === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى؛ تېكىستنى قولدا كۆچۈرۈڭ.' : 'Copy failed. Select and copy the document manually.'}</p>}
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-violet-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-indigo-500/10">
@@ -359,6 +356,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
               <div className="flex items-center gap-1.5">
                 <button
+                  disabled={!generatedDoc}
                   onClick={() => setIsEditing(!isEditing)}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                     isEditing ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
@@ -370,6 +368,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
                 </button>
 
                 <button
+                  disabled={!generatedDoc || !editableMarkdown}
                   onClick={handleCopy}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 flex items-center gap-1 transition-colors cursor-pointer"
                   title="Copy Document"
@@ -379,6 +378,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
                 </button>
 
                 <button
+                  disabled={!generatedDoc || !editableMarkdown}
                   onClick={handlePrint}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 flex items-center gap-1 transition-colors cursor-pointer"
                   title="Print Document"
@@ -388,6 +388,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
                 </button>
 
                 <button
+                  disabled={!generatedDoc || !editableMarkdown}
                   onClick={handleDownload}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 flex items-center gap-1 transition-colors cursor-pointer"
                   title="Download .md"
@@ -418,9 +419,9 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
                 ) : (
                   <div
                     className="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-[500px] overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-sans shadow-inner whitespace-pre-wrap select-text"
-                    dir={targetDocLang === 'ug' || targetDocLang === 'ar' ? 'rtl' : 'ltr'}
+                    dir={generatedLanguage === 'ug' || generatedLanguage === 'ar' ? 'rtl' : 'ltr'}
                   >
-                    {editableMarkdown || generatedDoc.documentMarkdown}
+                    {editableMarkdown}
                   </div>
                 )}
 

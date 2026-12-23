@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   FileText,
   UploadCloud,
@@ -125,10 +125,23 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
 
   // Grounded Q&A State
   const [docQuestion, setDocQuestion] = useState('');
-  const [qaAnswer, setQaAnswer] = useState('');
+  const [qaAnswer, setQaAnswer] = useState<{ docId: string; text: string } | null>(null);
+  const qaRequestVersion = useRef(0);
   const [isAnswering, setIsAnswering] = useState(false);
 
   const selectedDoc = docs.find((d) => d.id === selectedDocId) || docs[0];
+  const selectDoc = (docId: string) => {
+    qaRequestVersion.current += 1;
+    setSelectedDocId(docId);
+    setDocQuestion('');
+    setQaAnswer(null);
+    setIsAnswering(false);
+  };
+  const deleteCurrentDoc = () => {
+    if (!selectedDoc) return;
+    onDeleteDoc(selectedDoc.id);
+    selectDoc(docs.find(doc => doc.id !== selectedDoc.id)?.id || '');
+  };
 
   // All unique tags
   const allTags = Array.from(new Set(docs.flatMap((d) => d.tags || [])));
@@ -142,9 +155,10 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
       const content = (event.target?.result as string) || '';
       const title = file.name.replace(/\.[^/.]+$/, '');
       let fileType: KnowledgeDoc['fileType'] = 'text';
-      if (file.name.endsWith('.md')) fileType = 'markdown';
-      else if (file.name.endsWith('.json')) fileType = 'json';
-      else if (file.name.endsWith('.ts') || file.name.endsWith('.js')) fileType = 'code';
+      const filename = file.name.toLowerCase();
+      if (filename.endsWith('.md')) fileType = 'markdown';
+      else if (filename.endsWith('.json')) fileType = 'json';
+      else if (['.ts','.js','.py','.html','.css'].some(ext => filename.endsWith(ext))) fileType = 'code';
 
       await processAndAddDoc(title, content, fileType);
     };
@@ -177,12 +191,12 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
         keyInsights: analyzed ? data.insights! : [],
         tags: analyzed ? data.suggestedTags! : [],
         uploadedAt: new Date().toISOString().slice(0, 10),
-        sizeKb: parseFloat((content.length / 1024).toFixed(1)),
+        sizeKb: parseFloat((new TextEncoder().encode(content).length / 1024).toFixed(1)),
         pinned: false,
       };
 
       onAddDoc(newDoc);
-      setSelectedDocId(newDoc.id);
+      selectDoc(newDoc.id);
       setShowUploadModal(false);
       setNewTitle('');
       setNewContent('');
@@ -207,10 +221,12 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
 
   const handleAskDocQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docQuestion.trim() || !selectedDoc) return;
+    if (!docQuestion.trim() || !selectedDoc || isAnswering) return;
+    const requestVersion = ++qaRequestVersion.current;
+    const docId = selectedDoc.id;
 
     setIsAnswering(true);
-    setQaAnswer('');
+    setQaAnswer(null);
 
     try {
       const res = await fetch('/api/chat', {
@@ -224,11 +240,11 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
       if (!res.ok) throw new Error('AI response unavailable');
       const data = await res.json();
       if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') throw new Error('Invalid AI response');
-      setQaAnswer(data.reply);
+      if (requestVersion === qaRequestVersion.current) setQaAnswer({ docId, text: data.reply });
     } catch {
-      setQaAnswer(lang === 'ug' ? 'AI جاۋابى ئېلىنمىدى؛ كېيىن قايتا سىناڭ.' : 'AI answer unavailable. Please try again.');
+      if (requestVersion === qaRequestVersion.current) setQaAnswer({ docId, text: lang === 'ug' ? 'AI جاۋابى ئېلىنمىدى؛ كېيىن قايتا سىناڭ.' : 'AI answer unavailable. Please try again.' });
     } finally {
-      setIsAnswering(false);
+      if (requestVersion === qaRequestVersion.current) setIsAnswering(false);
     }
   };
 
@@ -236,6 +252,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
     .filter((d) => {
       const matchesSearch =
         d.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        d.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
         d.tags.some((tItem) => tItem.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesTag = selectedTag === 'all' || d.tags.includes(selectedTag);
       return matchesSearch && matchesTag;
@@ -326,7 +343,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
               return (
                 <div
                   key={doc.id}
-                  onClick={() => setSelectedDocId(doc.id)}
+                  onClick={() => selectDoc(doc.id)}
                   className={`p-3.5 rounded-2xl border transition-all cursor-pointer group relative ${
                     isSelected
                       ? 'bg-violet-50 dark:bg-violet-950/40 border-violet-300 dark:border-violet-700 shadow-xs'
@@ -433,7 +450,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                     <Copy className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => onDeleteDoc(selectedDoc.id)}
+                    onClick={deleteCurrentDoc}
                     title="Delete Document"
                     className="p-2 rounded-xl border border-transparent text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                   >
@@ -506,12 +523,12 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                   </button>
                 </form>
 
-                {qaAnswer && (
+                {qaAnswer?.docId === selectedDoc.id && (
                   <div className="p-4 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 text-xs text-slate-800 dark:text-slate-200 leading-relaxed animate-in fade-in">
                     <p className="font-semibold text-violet-600 dark:text-violet-400 mb-1">
                       AI Answer:
                     </p>
-                    <p>{qaAnswer}</p>
+                    <p>{qaAnswer.text}</p>
                   </div>
                 )}
               </div>

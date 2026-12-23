@@ -1,5 +1,5 @@
 import { accountStorage } from '../accountVault';
-import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { localDay } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -38,6 +38,8 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
   const [toolError, setToolError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [audioError, setAudioError] = useState(false);
   const [activeTab, setActiveTab] = useState<'breathing' | 'ambient' | 'journal'>('breathing');
 
   // --- Breathing State ---
@@ -107,54 +109,51 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     } catch {}
   };
 
-  // Breathing Loop Timer
+  // Keep state updaters pure. React StrictMode can invoke an updater twice.
   useEffect(() => {
     if (!isBreathingActive) return;
-
-    const interval = setInterval(() => {
-      setPhaseSecondsLeft((prev) => {
-        if (prev > 1) return prev - 1;
-
-        // Transition to next phase
-        if (breathPhase === 'inhale') {
-          if (selectedPreset.holdSec > 0) {
-            setBreathPhase('hold');
-            playSoftChime(520);
-            return selectedPreset.holdSec;
-          } else {
-            setBreathPhase('exhale');
-            playSoftChime(380);
-            return selectedPreset.exhaleSec;
-          }
-        } else if (breathPhase === 'hold') {
-          setBreathPhase('exhale');
-          playSoftChime(380);
-          return selectedPreset.exhaleSec;
-        } else if (breathPhase === 'exhale') {
-          if (selectedPreset.holdPostSec && selectedPreset.holdPostSec > 0) {
-            setBreathPhase('holdPost');
-            playSoftChime(440);
-            return selectedPreset.holdPostSec;
-          } else {
-            setBreathPhase('inhale');
-            setTotalCyclesDone((c) => c + 1);
-            playSoftChime(440);
-            return selectedPreset.inhaleSec;
-          }
-        } else {
-          setBreathPhase('inhale');
-          setTotalCyclesDone((c) => c + 1);
-          playSoftChime(440);
-          return selectedPreset.inhaleSec;
-        }
-      });
+    const timeout = setTimeout(() => {
+      if (phaseSecondsLeft > 1) { setPhaseSecondsLeft(phaseSecondsLeft - 1); return; }
+      if (breathPhase === 'inhale' && selectedPreset.holdSec > 0) {
+        setBreathPhase('hold');
+        setPhaseSecondsLeft(selectedPreset.holdSec);
+        playSoftChime(520);
+      } else if (breathPhase === 'inhale' || breathPhase === 'hold') {
+        setBreathPhase('exhale');
+        setPhaseSecondsLeft(selectedPreset.exhaleSec);
+        playSoftChime(380);
+      } else if (breathPhase === 'exhale' && selectedPreset.holdPostSec) {
+        setBreathPhase('holdPost');
+        setPhaseSecondsLeft(selectedPreset.holdPostSec);
+        playSoftChime(440);
+      } else {
+        setBreathPhase('inhale');
+        setPhaseSecondsLeft(selectedPreset.inhaleSec);
+        setTotalCyclesDone(c => c + 1);
+        playSoftChime(440);
+      }
     }, 1000);
+    return () => clearTimeout(timeout);
+  }, [isBreathingActive, breathPhase, phaseSecondsLeft, selectedPreset]);
 
-    return () => clearInterval(interval);
-  }, [isBreathingActive, breathPhase, selectedPreset]);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      try {
+        (noiseSourceRef.current as any)?.stop?.();
+        noiseSourceRef.current?.disconnect();
+      } catch {}
+      noiseSourceRef.current = null;
+      ambientGainRef.current = null;
+      void audioCtxRef.current?.close().catch(() => {});
+      audioCtxRef.current = null;
+    };
+  }, []);
 
   const startBreathing = () => {
-    getAudioContext();
+    setAudioError(false);
     setIsBreathingActive(true);
     setBreathPhase('inhale');
     setPhaseSecondsLeft(selectedPreset.inhaleSec);
@@ -179,11 +178,14 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
       } catch {}
       noiseSourceRef.current = null;
     }
+    ambientGainRef.current=null;
     setActiveSound('none');
   };
 
   const playAmbientSound = (soundType: 'rain' | 'waves' | 'forest') => {
     stopAmbientSound();
+    setAudioError(false);
+    try {
     const ctx = getAudioContext();
 
     // Create pink/brown noise buffer for natural soothing texture
@@ -233,6 +235,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     whiteNoise.start();
     noiseSourceRef.current = whiteNoise;
     setActiveSound(soundType);
+    } catch { stopAmbientSound(); setAudioError(true); }
   };
 
   const handleVolumeChange = (vol: number) => {
@@ -258,42 +261,21 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   const [gratitudeInputs, setGratitudeInputs] = useState<string[]>(['', '']);
   const [reflectionInput, setReflectionInput] = useState<string>('');
   const [isSubmittingJournal, setIsSubmittingJournal] = useState<boolean>(false);
-  const [latestEmpathyReply, setLatestEmpathyReply] = useState<string | null>(null);
-
   const saveJournalEntries = (entries: MoodJournalEntry[]) => {
-    setJournalEntries(entries);
     try {
       accountStorage.setItem('app_mindfulness_journal', JSON.stringify(entries));
-    } catch {}
+      setJournalEntries(entries);
+      return true;
+    } catch {
+      setSaveError(true);
+      return false;
+    }
   };
 
-  const handleAddJournalEntry = async () => {
-    const cleanGratitudes = gratitudeInputs.filter((g) => g.trim().length > 0);
-    setToolError(false); setLatestEmpathyReply(null);
-    setIsSubmittingJournal(true);
-
-    let empathyMsg = '';
-    try {
-      const res = await fetch('/api/mindfulness/reflect-mood', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mood: currentMoodTag,
-          moodLevel: currentMoodLevel,
-          reflectionText: reflectionInput,
-          gratitudeNotes: cleanGratitudes,
-          language: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'mindfulness/reflect-mood');
-      empathyMsg = data.empathyMessage || '';
-      setLatestEmpathyReply(empathyMsg);
-    } catch {
-      setToolError(true);
-    } finally {
-      setIsSubmittingJournal(false);
-    }
-
+  const handleAddJournalEntry = async (withReflection: boolean) => {
+    if (isSubmittingJournal) return;
+    const cleanGratitudes = gratitudeInputs.map(g=>g.trim()).filter(Boolean);
+    setToolError(false); setSaveError(false);
     const newEntry: MoodJournalEntry = {
       id: `mood-${Date.now()}`,
       timestamp: new Date().toISOString(),
@@ -301,18 +283,51 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
       moodLevel: currentMoodLevel,
       moodTag: currentMoodTag,
       gratitudeNotes: cleanGratitudes,
-      reflectionText: reflectionInput,
-      aiEmpathyMessage: empathyMsg,
+      reflectionText: reflectionInput.trim(),
+      aiEmpathyMessage: '',
     };
+    // Record the user's own words first, without any network dependency.
+    const entries = [newEntry, ...journalEntries];
+    if (!saveJournalEntries(entries)) return;
+    setReflectionInput(''); setGratitudeInputs(['', '']);
+    if (!withReflection) return;
 
-    saveJournalEntries([newEntry, ...journalEntries]);
-    setReflectionInput('');
-    setGratitudeInputs(['', '']);
+    setIsSubmittingJournal(true);
+    try {
+      const res = await fetch('/api/mindfulness/reflect-mood', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mood: newEntry.moodTag,
+          moodLevel: newEntry.moodLevel,
+          reflectionText: newEntry.reflectionText,
+          gratitudeNotes: newEntry.gratitudeNotes,
+          language: lang,
+        }),
+      });
+      const data = await readToolResult(res, 'mindfulness/reflect-mood');
+      if (mounted.current) saveJournalEntries(entries.map(entry =>
+        entry.id === newEntry.id ? {...entry, aiEmpathyMessage:data.empathyMessage} : entry));
+    } catch {
+      if (mounted.current) setToolError(true);
+    } finally {
+      if (mounted.current) setIsSubmittingJournal(false);
+    }
+  };
+
+  const changeTab = (tab: 'breathing'|'ambient'|'journal') => {
+    if(tab!==activeTab){
+      if(isBreathingActive) stopBreathing();
+      if(activeSound!=='none') stopAmbientSound();
+      setActiveTab(tab);
+    }
   };
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
       {toolError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]} {lang==="ug"?"ئەسلى خاتىرە ساقلاندى.":"Original journal entry saved."}</p>}
+      {saveError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'خاتىرىنى ساقلاش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.':'Could not save the journal update. Check storage and try again.'}</p>}
+      {audioError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'ئاۋاز قويغىلى بولمىدى.':'Audio playback unavailable.'}</p>}
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-emerald-600 via-teal-700 to-cyan-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-500/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -333,7 +348,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
           <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 self-start md:self-auto">
             <button
-              onClick={() => setActiveTab('breathing')}
+              onClick={() => changeTab('breathing')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'breathing' ? 'bg-white text-slate-900 shadow-md' : 'text-white/80 hover:bg-white/20'
               }`}
@@ -341,7 +356,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               {lang === 'ug' ? '🌬️ نەپەس مەشىقى' : 'Breathwork'}
             </button>
             <button
-              onClick={() => setActiveTab('ambient')}
+              onClick={() => changeTab('ambient')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'ambient' ? 'bg-white text-slate-900 shadow-md' : 'text-white/80 hover:bg-white/20'
               }`}
@@ -349,7 +364,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               {lang === 'ug' ? '🌧️ تەبىئەت ئاۋازى' : 'Nature Sounds'}
             </button>
             <button
-              onClick={() => setActiveTab('journal')}
+              onClick={() => changeTab('journal')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'journal' ? 'bg-white text-slate-900 shadow-md' : 'text-white/80 hover:bg-white/20'
               }`}
@@ -644,6 +659,12 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {lang === 'ug' ? 'بۈگۈن شۈكۈر قىلىدىغان 2 مۇھىم ئىش:' : 'Two things you feel grateful for today:'}
               </label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                {lang==='ug'?'كەيپىيات تۈرى':'Mood tag'}
+                <select aria-label={lang==='ug'?'كەيپىيات تۈرى':'Mood tag'} value={currentMoodTag} onChange={event=>setCurrentMoodTag(event.target.value as MoodJournalEntry['moodTag'])} className="w-full p-2 rounded-xl border bg-slate-50 dark:bg-slate-800">
+                {(['calm','energized','tired','stressed','focused','grateful'] as const).map(tag=><option key={tag} value={tag}>{lang==='ug'?({calm:'خاتىرجەم',energized:'جۇشقۇن',tired:'ھارغىن',stressed:'جىددىي',focused:'زېھنىنى مەركەزلەشتۈرگەن',grateful:'مىننەتدار'}[tag]):tag}</option>)}
+                </select>
+              </label>
               {gratitudeInputs.map((val, idx) => (
                 <input
                   key={idx}
@@ -675,7 +696,13 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
             </div>
 
             <button
-              onClick={handleAddJournalEntry}
+              onClick={()=>void handleAddJournalEntry(false)}
+              disabled={isSubmittingJournal}
+              className="w-full py-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold disabled:opacity-50"
+            >{lang==='ug'?'AI غا يوللىماي ساقلاش':'Save journal without AI'}</button>
+            <p className="text-xs text-slate-500">{lang==='ug'?'AI ئىنكاسى تەلەپ قىلىنسا، خاتىرە مەزمۇنى AI مۇلازىمىتىگە يوللىنىدۇ.':'AI reflection sends the journal text and mood to the AI service.'}</p>
+            <button
+              onClick={()=>void handleAddJournalEntry(true)}
               disabled={isSubmittingJournal}
               className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
@@ -687,7 +714,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               ) : (
                 <>
                   <Check className="w-3.5 h-3.5" />
-                  <span>{lang === 'ug' ? 'كەيپىياتنى ساقلاش (AI Empathy Coach)' : 'Record & Reflect'}</span>
+                  <span>{lang === 'ug' ? 'ساقلاش ۋە AI ئىنكاسى ئېلىش' : 'Save & get AI reflection'}</span>
                 </>
               )}
             </button>

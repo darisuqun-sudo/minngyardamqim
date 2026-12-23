@@ -49,6 +49,8 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   const [userNotes, setUserNotes] = useState<string>('');
   const [reportError, setReportError] = useState(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [reportDate, setReportDate] = useState(standupHistory[0]?.date || localDay());
+  const [copyError, setCopyError] = useState(false);
   const [currentReport, setCurrentReport] = useState<string | null>(
     standupHistory[0]?.reportMarkdown || null
   );
@@ -88,6 +90,9 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
       const reportMarkdown = data.reportMarkdown || '';
       const quote = data.motivationalQuote || '';
 
+      setCopied(false);
+      setCopyError(false);
+      setReportDate(todayStr);
       setCurrentReport(reportMarkdown);
       setCurrentQuote(quote);
 
@@ -113,11 +118,14 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
     }
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!currentReport) return;
-    navigator.clipboard.writeText(currentReport);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(currentReport);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setCopyError(true); }
   };
 
   return (
@@ -172,6 +180,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
       </div>
 
       {reportError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{lang === 'ug' ? 'AI دوكلاتى ئېلىنمىدى. بۇرۇنقى خاتىرىلەر ئۆزگەرمىدى. كېيىن قايتا سىناڭ.' : 'AI report unavailable. Previous records are unchanged. Try again later.'}</p>}
+      {copyError && <p role="alert" className="text-sm text-red-600">{lang === 'ug' ? 'نۇسخىلاش مۇمكىن بولمىدى.' : 'Could not copy to clipboard.'}</p>}
       {/* Two Column Layout: Daily Stats & Reflection Controls + Generated Standup Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Input and Today Metrics */}
@@ -276,7 +285,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <CalendarDays className="w-4 h-4 text-orange-500" />
-                  {todayStr}
+                  {currentReport ? reportDate : todayStr}
                 </span>
               </div>
 
@@ -335,11 +344,14 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
               <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {lang === 'ug' ? 'ئىلگىرىكى خۇلاسىلەر خاتىرىسى' : 'Past Standup History'}
               </h4>
-              <div className="space-y-2">
-                {standupHistory.slice(0, 3).map((hist) => (
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {standupHistory.map((hist) => (
                   <button
                     key={hist.id}
                     onClick={() => {
+                      setCopied(false);
+                      setCopyError(false);
+                      setReportDate(hist.date);
                       setCurrentReport(hist.reportMarkdown);
                       setCurrentQuote(hist.motivationalQuote || null);
                     }}

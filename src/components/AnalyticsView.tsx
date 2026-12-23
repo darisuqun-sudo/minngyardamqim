@@ -159,8 +159,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </h1>
             <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1 max-w-2xl">
               {language === 'ug'
-                ? 'ۋەزىپە پۈتتۈرۈش نىسبىتى، زېھىن مەشىقى مىنۇتلىرى، ئادەت ئىنتىزامى ۋە سۈنئىي ئىدراك ئىستراتېگىيىلىك مەسلىھەتلىرى بىر جايدا.'
-                : 'Track task velocity, focus minutes, habit streaks, and generate AI strategic audits.'}
+                ? 'ۋەزىپە پۈتتۈرۈش نىسبىتى، مۆلچەرلەنگەن ۋەزىپە ۋاقتى، ئادەت ئىنتىزامى ۋە سۈنئىي ئىدراك ئىستراتېگىيىلىك مەسلىھەتلىرى بىر جايدا.'
+                : 'Track task completion, estimated task time, recorded habit streaks, and generate AI strategic audits.'}
             </p>
           </div>
 

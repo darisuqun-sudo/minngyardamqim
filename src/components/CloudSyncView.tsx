@@ -1,5 +1,5 @@
 import { accountStorage, vault } from '../accountVault';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Cloud,
   Download,
@@ -20,7 +20,18 @@ import {
   Laptop,
 } from 'lucide-react';
 import { AppLanguage, CloudSyncSnapshot } from '../types';
-import { applyLocalBackup, collectLocalBackup, parseLocalBackup, maxLocalBackupBytes, type BackupEntries } from '../localWorkspaceBackup';
+import { collectLocalBackup, parseLocalBackup, maxLocalBackupBytes, type BackupEntries } from '../localWorkspaceBackup';
+
+// Invalid history must not crash the screen or be silently replaced by a new snapshot.
+function readSnapshotHistory(): { items: CloudSyncSnapshot[]; valid: boolean } {
+  try {
+    const raw = accountStorage.getItem('app_sync_snapshots');
+    if (raw === null) return { items: [], valid: true };
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data) || !data.every(s => s && typeof s.id === 'string' && typeof s.timestamp === 'string' && Number.isFinite(s.dataSizeKb) && typeof s.rawJsonString === 'string' && s.itemCounts && ['tasks','sessions','events','notes','docs','habits'].every(k => Number.isFinite(s.itemCounts[k])))) return { items: [], valid: false };
+    return { items: data, valid: true };
+  } catch { return { items: [], valid: false }; }
+}
 
 interface CloudSyncViewProps {
   lang: AppLanguage;
@@ -33,27 +44,21 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
-  const [snapshots, setSnapshots] = useState<CloudSyncSnapshot[]>(() => {
-    const saved = accountStorage.getItem('app_sync_snapshots');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
-
-  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [history] = useState(readSnapshotHistory);
+  const [snapshots, setSnapshots] = useState(history.items);
+  const [isExporting, setIsExporting] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupEntries | null>(null);
+  const uploadSequence = useRef(0);
 
   // WebDAV state
   const [webdavUrl, setWebdavUrl] = useState<string>(() => accountStorage.getItem('app_webdav_url') || '');
   const [webdavUser, setWebdavUser] = useState<string>(() => accountStorage.getItem('app_webdav_user') || '');
   const [webdavStatus, setWebdavStatus] = useState(false);
 
-  const handleCreateSnapshot = () => {
-    setIsExporting(true);
+  const handleCreateSnapshot = async () => {
+    setIsExporting(true); setImportStatus(null);
     let fullState: ReturnType<typeof collectLocalBackup>;
     try { fullState = collectLocalBackup(accountStorage); } catch {
       setImportStatus(lang === 'ug' ? 'زاپاسلاش مۇۋەپپەقىيەتلىك بولمىدى؛ سانلىق مەلۇمات ئۆزگەرمىدى.' : 'Backup could not be created. Existing data is unchanged.');
@@ -73,7 +78,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
       id: `snapshot-${Date.now()}`,
       timestamp: new Date().toISOString(),
       deviceLabel: navigator.userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop Browser',
-      version: '3.0',
+      version: '3.1',
       dataSizeKb: sizeKb,
       itemCounts: {
         tasks: tasksCount,
@@ -86,12 +91,14 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
       rawJsonString: jsonStr,
     };
 
-    const nextSnapshots = [newSnapshot, ...snapshots.slice(0, 9)];
+    const nextSnapshots = [newSnapshot, ...snapshots];
     try {
+      if (!history.valid || snapshots.length >= 10) throw Error('History unavailable or full');
       accountStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
+      if (!await vault().flush()) throw Error('Snapshot save not confirmed');
       setSnapshots(nextSnapshots);
     } catch {
-      setImportStatus(lang === 'ug' ? 'يەرلىك نۇسخا تىزىملىكىگە ساقلىغىلى بولمىدى؛ JSON ھۆججىتىنى چۈشۈرۈۋېلىڭ.' : 'Local snapshot storage is full; keep the downloaded JSON file.');
+      setImportStatus(lang === 'ug' ? 'يەرلىك نۇسخا تىزىملىكىگە ساقلاش جەزملەشمىدى؛ بۇرۇنقى نۇسخىلارنى ئۆچۈرمىدۇق. چۈشۈرۈلگەن JSON ھۆججىتىنى ساقلاڭ.' : 'Local snapshot save was not confirmed (history unavailable or full). Keep the downloaded JSON file; older snapshots were not removed.');
     }
 
     // Trigger file download
@@ -101,7 +108,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
     a.href = url;
     a.download = `SmartAI_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setTimeout(() => setIsExporting(false), 500);
   };
@@ -111,33 +118,45 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
     try { setPendingRestore(parseLocalBackup(rawJson)); }
     catch { setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت ماس كەلمىدى؛ مەلۇمات ئۆزگەرمىدى.' : 'Invalid backup. No data was changed.'); }
   };
-  const confirmRestore = () => {
-    if (!pendingRestore) return;
+  const confirmRestore = async () => {
+    if (!pendingRestore || restoring) return;
+    setRestoring(true);
     try {
-      applyLocalBackup(accountStorage, pendingRestore);
+      await vault().replaceBackupEntries(pendingRestore);
       setPendingRestore(null);
-      void vault().reload();
+      if (!await vault().reload()) throw Error('Restore save not confirmed');
     } catch {
       setImportStatus(lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.' : 'Restore failed. Check browser storage before retrying.');
       setPendingRestore(null);
-    }
+    } finally { setRestoring(false); }
   };
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
-    if (!file) return;
-    setPendingRestore(null);
+    if (!file || restoring) return;
+    const seq = ++uploadSequence.current;
+    setPendingRestore(null); setImportStatus(null);
     if (file.size > maxLocalBackupBytes) {
       setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت بەك چوڭ.' : 'Backup file is too large.');
       return;
     }
-    try { handleRestoreFromSnapshot(await file.text()); }
-    catch { setImportStatus(lang === 'ug' ? 'ھۆججەت ئوقۇلمىدى.' : 'Could not read backup file.'); }
+    try { const raw = await file.text(); if (seq === uploadSequence.current) handleRestoreFromSnapshot(raw); }
+    catch { if (seq === uploadSequence.current) setImportStatus(lang === 'ug' ? 'ھۆججەت ئوقۇلمىدى.' : 'Could not read backup file.'); }
   };
 
-  const handleDeleteSnapshot = (id: string) => {
-    const next = snapshots.filter((s) => s.id !== id);
-    setSnapshots(next);
-    accountStorage.setItem('app_sync_snapshots', JSON.stringify(next));
+  const handleDeleteSnapshot = async (id: string) => {
+    if (!history.valid || isExporting || restoring) return;
+    const next = snapshots.filter(s => s.id !== id);
+    try { accountStorage.setItem('app_sync_snapshots', JSON.stringify(next)); if (!await vault().flush()) throw Error('Save not confirmed'); setSnapshots(next); }
+    catch { setImportStatus(lang === 'ug' ? 'ئۆچۈرۈش جەزملەشمىدى.' : 'Snapshot deletion could not be confirmed.'); }
+  };
+  const saveWebdavSettings = async () => {
+    setWebdavStatus(false);
+    try {
+      const url = webdavUrl.trim();
+      if (url && !['https:', 'http:'].includes(new URL(url).protocol)) throw Error('Invalid URL');
+      accountStorage.setItem('app_webdav_url', url); accountStorage.setItem('app_webdav_user', webdavUser.trim());
+      if (!await vault().flush()) throw Error('Save not confirmed'); setWebdavStatus(true);
+    } catch { setImportStatus(lang === 'ug' ? 'تەڭشەكنى ساقلىغىلى بولمىدى.' : 'Settings could not be saved. Check the URL and storage.'); }
   };
 
   return (
@@ -183,6 +202,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
         </div>
       </div>
 
+      {!history.valid && <p role="alert" className="p-4 rounded-xl bg-amber-50 text-amber-900">{lang === 'ug' ? 'كونا نۇسخا تىزىملىكىنى ئوقۇغىلى بولمىدى؛ ئەسلى نۇسخا ساق، يېڭى ھۆججەتنى چۈشۈرەلەيسىز.' : 'Old snapshot history could not be read. It has not been replaced; you can still download a new backup.'}</p>}
       {importStatus && (
         <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm font-semibold text-indigo-900 dark:text-indigo-200 flex items-center justify-between">
           <span>{importStatus}</span>
@@ -192,8 +212,8 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
       {pendingRestore && <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 text-slate-900 p-4 space-y-3">
         <p>{lang === 'ug' ? pendingRestore.length + ' بۆلەك تەكشۈرۈلدى. تەستىقلىسىڭىز بۇ بۆلەكلەرنىڭ مەۋجۇت خاتىرىلىرى ئالماشتۇرۇلىدۇ؛ باشقا بۆلەكلەر ساقلىنىدۇ.' : pendingRestore.length + ' sections validated. Confirm to replace only these sections; omitted sections are preserved.'}</p>
-        <div className="flex gap-3"><button className="rounded-lg bg-indigo-700 text-white px-4 py-2" onClick={confirmRestore}>{lang === 'ug' ? 'ئەسلىگە كەلتۈرۈشنى تەستىقلاش' : 'Confirm restore'}</button>
-        <button className="rounded-lg border border-slate-400 px-4 py-2" onClick={() => setPendingRestore(null)}>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button></div>
+        <div className="flex gap-3"><button className="rounded-lg bg-indigo-700 text-white px-4 py-2" onClick={confirmRestore} disabled={restoring}>{lang === 'ug' ? 'ئەسلىگە كەلتۈرۈشنى تەستىقلاش' : 'Confirm restore'}</button>
+        <button className="rounded-lg border border-slate-400 px-4 py-2" onClick={() => { ++uploadSequence.current; setPendingRestore(null); }} disabled={restoring}>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button></div>
       </section>}
       {/* Main Grid: Backup Actions & WebDAV Bridge */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -231,7 +251,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Server className="w-4 h-4 text-sky-600" />
-                <span>WebDAV / NextCloud Bridge</span>
+                <span>WebDAV / NextCloud {lang === 'ug' ? 'تەڭشىكى' : 'settings only'}</span>
               </h3>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
                 Optional
@@ -246,7 +266,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                   value={webdavUrl}
                   onChange={(e) => {
                     setWebdavUrl(e.target.value);
-                    accountStorage.setItem('app_webdav_url', e.target.value);
+                    setWebdavStatus(false);
                   }}
                   placeholder="https://nextcloud.example.com/remote.php/dav/files/user/"
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
@@ -260,7 +280,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                   value={webdavUser}
                   onChange={(e) => {
                     setWebdavUser(e.target.value);
-                    accountStorage.setItem('app_webdav_user', e.target.value);
+                    setWebdavStatus(false);
                   }}
                   placeholder="your_user_id"
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
@@ -268,12 +288,10 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
               </div>
 
               <button
-                onClick={() => {
-                  setWebdavStatus(true);
-                }}
+                onClick={saveWebdavSettings}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
-                {webdavStatus ? (lang === 'ug' ? 'تەڭشەك ساقلاندى؛ ئۇلىنىش سىنالمىدى' : 'Settings saved; connection not tested') : (lang === 'ug' ? 'ئۇلىنىشنى ساقلاش' : 'Save Connection')}
+                {webdavStatus ? (lang === 'ug' ? 'تەڭشەك ساقلاندى؛ ئۇلىنىش سىنالمىدى' : 'Settings saved; connection not tested') : (lang === 'ug' ? 'تەڭشەكنى ساقلاش' : 'Save settings only')}
               </button>
             </div>
           </div>
@@ -320,7 +338,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
                   <div className="flex items-center gap-2 self-end sm:self-auto">
                     <button
-                      onClick={() => handleRestoreFromSnapshot(snap.rawJsonString)}
+                      onClick={() => { ++uploadSequence.current; handleRestoreFromSnapshot(snap.rawJsonString); }} disabled={restoring}
                       className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
                     >
                       {lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش' : 'Restore'}
@@ -328,7 +346,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                     <button
                       onClick={() => handleDeleteSnapshot(snap.id)}
                       className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                      title="Delete"
+                      title="Delete" disabled={restoring || isExporting}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

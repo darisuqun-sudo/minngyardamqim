@@ -142,13 +142,13 @@ try{
  }finally{paused.closeAllConnections();paused.close();process.env.VISITOR_VERIFIED_EMAIL_ENABLED=previous}
  console.log('PASS verified email signup/eight-digit OTP/login/recovery/reset with no cookie before password login, invalid/reused codes, auto-confirm rejection, old UUID and vault preserved.');
 }finally{server.closeAllConnections();server.close();globalThis.fetch=original}
-const source=await readFile('public/assets/account-vault-v1.js','utf8');
+const source=await readFile('public/assets/account-vault-v2.js','utf8');
 const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
-let quota=false,quotaAfter=null,writes=0;
+let quota=false,quotaAfter=null,oneShotAfter=null,writes=0;
 async function boot(reply,db=backing){
  let reloads=0;
  const w={crypto:webcrypto,TextEncoder,TextDecoder,location:{hostname:'example.test',protocol:'https:',pathname:'/',reload(){reloads++}},btoa,atob,
-  localStorage:{getItem:k=>db.get(k)??null,setItem(k,v){if(k.startsWith('intil-vault-v1:')&&(quota||(quotaAfter!==null&&writes++>=quotaAfter)))throw Error('quota');db.set(k,v)},removeItem:k=>db.delete(k)},
+  localStorage:{getItem:k=>db.get(k)??null,setItem(k,v){if(k.startsWith('intil-vault-v1:')&&oneShotAfter!==null&&writes++>=oneShotAfter){oneShotAfter=null;throw Error('quota once')}if(k.startsWith('intil-vault-v1:')&&(quota||(quotaAfter!==null&&writes++>=quotaAfter)))throw Error('quota');db.set(k,v)},removeItem:k=>db.delete(k)},
   fetch:async()=>{if(reply==='offline')throw Error('offline');return Response.json(reply)},
   setTimeout,clearTimeout,setInterval(){},addEventListener(){}};
  vm.runInNewContext(source,{window:w,TextEncoder,TextDecoder,AbortController});
@@ -192,3 +192,17 @@ const tamperDisk=new Map(),tamper=await boot(A,tamperDisk);await assert.rejects(
 const fullDisk=new Map(),full=await boot(A,fullDisk);quotaAfter=2;writes=0;await assert.rejects(full.restoreEncrypted(archive));quotaAfter=null;assert.ok(writes>=3);assert.ok(![...fullDisk.keys()].some(k=>k.startsWith('intil-vault-v1:')));
 console.log('PASS same-account portable encrypted backup + restore, excluded credentials, wrong account/tamper/quota rejection and no overwrite.');
 console.log('PASS account vault: verified auth UUID, origin checks, no-store, unauthenticated denial, AES-GCM ciphertext, 25 private keys, distinct accounts and guest, reload, tamper and cross-account rejection, quota and stale writes, explicit legacy copy without credentials.');
+
+// Plain backup import must stage encrypted packets, preserve omitted sections,
+// reject credential keys and roll back if the second write runs out of space.
+const txDisk=new Map(),tx=await boot(A,txDisk);
+tx.storage.setItem('app_tasks','[{"id":"old"}]');tx.storage.setItem('app_notes','[{"id":"original-note"}]');tx.storage.setItem('app_calendar_events','[]');assert.ok(await tx.flush());
+const oldDisk=new Map(txDisk);
+oneShotAfter=1;writes=0;await assert.rejects(tx.replaceBackupEntries([['app_tasks','[{"id":"new"}]'],['app_notes','[]']]));oneShotAfter=null;
+assert.deepEqual([...txDisk],[...oldDisk]);assert.equal(tx.storage.getItem('app_tasks'),'[{"id":"old"}]');assert.equal(tx.storage.getItem('app_notes'),'[{"id":"original-note"}]');
+await assert.rejects(tx.replaceBackupEntries([['ming_github_token','not allowed']]));assert.deepEqual([...txDisk],[...oldDisk]);
+assert.ok(await tx.replaceBackupEntries([['app_tasks','[{"id":"restored"}]'],['app_theme_mode','dark']]));
+assert.equal(tx.storage.getItem('app_calendar_events'),'[]');assert.equal(tx.storage.getItem('app_notes'),'[{"id":"original-note"}]');
+const txAgain=await boot(A,txDisk);assert.equal(txAgain.storage.getItem('app_tasks'),'[{"id":"restored"}]');assert.equal(txAgain.storage.getItem('app_theme_mode'),'dark');assert.doesNotMatch(JSON.stringify([...txDisk]),/restored|original-note/);
+const txGuest=await boot({configured:true,account:null},new Map());assert.ok(await txGuest.replaceBackupEntries([['app_tasks','[]']]));assert.equal(txGuest.storage.getItem('app_tasks'),'[]');
+console.log('PASS transactional plaintext backup restore: staged encryption, rollback on mid-write quota exception, credential rejection, omitted sections, guest mode.');

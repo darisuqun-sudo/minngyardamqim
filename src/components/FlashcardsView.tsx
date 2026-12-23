@@ -66,13 +66,23 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const quizzes = activeDeck?.quizzes || [];
   const currentQuiz = quizzes[quizIndex];
 
+  const resetQuiz = () => {
+    setQuizIndex(0); setSelectedOption(null); setQuizScore(0); setQuizSubmitted(false);
+  };
+  const resetDeckView = () => {
+    setCurrentCardIndex(0); setIsFlipped(false); setShowHint(false); setMode('study');
+    setConfirmDeckId(null); resetQuiz();
+  };
+  const openManual = (kind: 'deck'|'card') => {
+    setManualTitle(''); setManualQuestion(''); setManualAnswer(''); setManualMode(kind);
+  };
   const saveManualCard=()=>{
     if(!manualQuestion.trim()||!manualAnswer.trim()||(manualMode==='deck'&&!manualTitle.trim()))return;
     if(manualMode==='edit'&&activeDeck&&currentCard){onUpdateDeck({...activeDeck,cards:activeDeck.cards.map(c=>c.id===currentCard.id?{...c,front:manualQuestion.trim(),back:manualAnswer.trim()}:c)});setManualMode(null);setManualQuestion('');setManualAnswer('');setIsFlipped(false);return;}
     const deckId=manualMode==='card'&&activeDeck?activeDeck.id:'deck-manual-'+Date.now();
     const card:Flashcard={id:'fc-manual-'+Date.now(),deckId,front:manualQuestion.trim(),back:manualAnswer.trim(),repetitionCount:0};
     if(manualMode==='card'&&activeDeck){onUpdateDeck({...activeDeck,cards:[...activeDeck.cards,card]});setCurrentCardIndex(activeDeck.cards.length);}
-    else{onAddDeck({id:deckId,title:manualTitle.trim(),category:'Manual',description:'',cards:[card],quizzes:[],createdAt:new Date().toISOString().slice(0,10)});setActiveDeckId(deckId);setCurrentCardIndex(0);}
+    else{onAddDeck({id:deckId,title:manualTitle.trim(),category:'Manual',description:'',cards:[card],quizzes:[],createdAt:new Date().toISOString().slice(0,10)});setActiveDeckId(deckId);resetDeckView();}
     setMode('study');setIsFlipped(false);setShowHint(false);setManualMode(null);setManualTitle('');setManualQuestion('');setManualAnswer('');
   };
   const handleNextCard = () => {
@@ -126,8 +136,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         deckId: newDeckId,
         front: c.front,
         back: c.back,
-        hint: c.hint,
-        difficulty: c.difficulty || 'medium',
+        hint: typeof c.hint==='string' ? c.hint : undefined,
+        difficulty: ['easy','medium','hard'].includes(c.difficulty) ? c.difficulty : 'medium',
         repetitionCount: 0,
       }));
 
@@ -142,7 +152,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       const newDeck: FlashcardDeck = {
         id: newDeckId,
         title: data.deckTitle || aiTopic,
-        description: data.description || 'AI تەلىم كارتىلىرى',
+        description: typeof data.description==='string' ? data.description : 'AI تەلىم كارتىلىرى',
         category: 'AI Generated',
         cards: newCards,
         quizzes: newQuizzes,
@@ -151,8 +161,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
       onAddDeck(newDeck);
       setActiveDeckId(newDeckId);
-      setCurrentCardIndex(0);
-      setIsFlipped(false);
+      resetDeckView();
       setAiTopic('');
       setShowNewDeckModal(false);
     } catch (e) {
@@ -176,9 +185,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   };
 
   const handleNextQuiz = () => {
+    if (quizIndex >= quizzes.length - 1) { resetQuiz(); return; }
     setSelectedOption(null);
     setQuizSubmitted(false);
-    setQuizIndex((prev) => (prev + 1) % (quizzes.length || 1));
+    setQuizIndex((prev) => prev + 1);
   };
 
   return (
@@ -210,8 +220,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={()=>setManualMode('deck')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'قولدا كارتا توپلىمى قۇرۇش':'Create manual deck'}</button>
-            {activeDeck && <button onClick={()=>setManualMode('card')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'كارتا قوشۇش':'Add card'}</button>}
+            <button onClick={()=>openManual('deck')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'قولدا كارتا توپلىمى قۇرۇش':'Create manual deck'}</button>
+            {activeDeck && <button onClick={()=>openManual('card')} className="px-3 py-2 rounded-xl bg-white/20 border border-white/40 text-white text-xs font-bold">{lang==='ug'?'كارتا قوشۇش':'Add card'}</button>}
             <button
               onClick={() => setShowNewDeckModal(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-indigo-900 font-bold text-xs shadow-md hover:bg-white/90 transition-all cursor-pointer"
@@ -235,13 +245,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               key={deck.id}
               onClick={() => {
                 setActiveDeckId(deck.id);
-                setConfirmDeckId(null);
-                setCurrentCardIndex(0);
-                setIsFlipped(false);
-                setShowHint(false);
-                setQuizIndex(0);
-                setQuizSubmitted(false);
-                setSelectedOption(null);
+                resetDeckView();
               }}
               className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-2 border ${
                 isActive
@@ -265,7 +269,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
       {activeDeck && <div className="flex flex-wrap items-center gap-2">
         {currentCard && mode==='study' && <button className="rounded-lg border px-3 py-2 text-xs" onClick={()=>{setManualQuestion(currentCard.front);setManualAnswer(currentCard.back);setManualMode('edit');}}>{lang==='ug'?'كارتىنى تەھرىرلەش':'Edit card'}</button>}
-        {confirmDeckId===activeDeck.id?<><span role="alert" className="text-xs text-red-700">{lang==='ug'?'بۇ توپلامدىكى بارلىق كارتا ۋە سىناقلار ئۆچۈرۈلىدۇ.':'All cards and quizzes in this deck will be removed.'}</span><button className="rounded-lg bg-red-700 text-white px-3 py-2 text-xs" onClick={()=>{onDeleteDeck(activeDeck.id);setActiveDeckId('');setCurrentCardIndex(0);setQuizIndex(0);setMode('study');setConfirmDeckId(null);}}>{lang==='ug'?'ئۆچۈرۈشنى تەستىقلاش':'Confirm delete deck'}</button><button className="text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(null)}>{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></>:<button className="text-red-700 text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(activeDeck.id)}>{lang==='ug'?'توپلامنى ئۆچۈرۈش':'Delete deck'}</button>}
+        {confirmDeckId===activeDeck.id?<><span role="alert" className="text-xs text-red-700">{lang==='ug'?'بۇ توپلامدىكى بارلىق كارتا ۋە سىناقلار ئۆچۈرۈلىدۇ.':'All cards and quizzes in this deck will be removed.'}</span><button className="rounded-lg bg-red-700 text-white px-3 py-2 text-xs" onClick={()=>{onDeleteDeck(activeDeck.id);setActiveDeckId('');resetDeckView();}}>{lang==='ug'?'ئۆچۈرۈشنى تەستىقلاش':'Confirm delete deck'}</button><button className="text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(null)}>{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></>:<button className="text-red-700 text-xs border rounded-lg px-3 py-2" onClick={()=>setConfirmDeckId(activeDeck.id)}>{lang==='ug'?'توپلامنى ئۆچۈرۈش':'Delete deck'}</button>}
       </div>}
       {/* Mode Switcher: Study Cards vs. Interactive Quiz */}
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -514,7 +518,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   onClick={handleNextQuiz}
                   className="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>{lang === 'ug' ? 'كېيىنكى سوئال' : 'Next Question'}</span>
+                  <span>{quizIndex===quizzes.length-1 ? (lang==='ug'?'سىناقنى قايتا باشلاش':'Restart quiz') : (lang === 'ug' ? 'كېيىنكى سوئال' : 'Next Question')}</span>
                   <ArrowIcon className="w-3.5 h-3.5" />
                 </button>
               )}

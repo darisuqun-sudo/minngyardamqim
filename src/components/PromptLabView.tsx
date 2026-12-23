@@ -1,5 +1,5 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Terminal,
   Sparkles,
@@ -34,12 +34,15 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   onDeleteTemplate,
   onSaveResultAsNote,
 }) => {
+  const activeRun = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRun.current?.abort(), []);
   const [toolError, setToolError] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(templates[0]?.id || '');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [outputResult, setOutputResult] = useState<string>('');
+  const [copyFailed, setCopyFailed] = useState(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [savedNote, setSavedNote] = useState<boolean>(false);
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
@@ -61,6 +64,17 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
       ? templates
       : templates.filter((t) => t.category === categoryFilter);
 
+  const resetRun = () => {
+    activeRun.current?.abort();
+    activeRun.current = null;
+    setIsRunning(false);
+    setVariableValues({});
+    setOutputResult('');
+    setToolError(false);
+    setSavedNote(false);
+    setCopied(false);
+    setCopyFailed(false);
+  };
   const getVariableValue = (varName: string, defaultValue = '') => {
     return variableValues[varName] !== undefined ? variableValues[varName] : defaultValue;
   };
@@ -70,43 +84,45 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   };
 
   const handleRunPrompt = async () => {
-    if (!selectedTemplate || isRunning) return;
+    if (!selectedTemplate || activeRun.current) return;
+    const request = new AbortController();
+    activeRun.current = request;
     setToolError(false);
     setIsRunning(true);
     setOutputResult('');
     setSavedNote(false);
-
-    let filledPrompt = selectedTemplate.userPromptTemplate;
-    selectedTemplate.variables.forEach((v) => {
-      const val = getVariableValue(v.name, v.defaultValue);
-      filledPrompt = filledPrompt.replace(new RegExp(`{{${v.name}}}`, 'g'), val);
-    });
-
+    setCopied(false);
+    setCopyFailed(false);
+    // Substitute each original placeholder once; values are always literal.
+    const values = new Map(selectedTemplate.variables.map(v => [v.name, getVariableValue(v.name, v.defaultValue)]));
+    const filledPrompt = selectedTemplate.userPromptTemplate.replace(/\{\{([^{}]+)\}\}/g, (match, name) => values.get(name) ?? match);
     try {
       const res = await fetch('/api/run-prompt-template', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemPrompt: selectedTemplate.systemPrompt,
-          filledPrompt,
-          language: lang,
-        }),
+        body: JSON.stringify({ systemPrompt: selectedTemplate.systemPrompt, filledPrompt, language: lang }),
+        signal: request.signal,
       });
-
       const data = await readToolResult(res, 'run-prompt-template');
-      setOutputResult(data.result);
-    } catch (e: any) {
-      setToolError(true);
+      if (activeRun.current === request) setOutputResult(data.result);
+    } catch {
+      if (activeRun.current === request && !request.signal.aborted) setToolError(true);
     } finally {
-      setIsRunning(false);
+      if (activeRun.current === request) {
+        activeRun.current = null;
+        setIsRunning(false);
+      }
     }
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!outputResult) return;
-    navigator.clipboard.writeText(outputResult);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopyFailed(false);
+    try {
+      await navigator.clipboard.writeText(outputResult);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setCopied(false); setCopyFailed(true); }
   };
 
   const handleSaveNote = () => {
@@ -120,7 +136,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   };
 
   const handleAddVarToNew = () => {
-    if (!newVarName.trim() || !newVarLabel.trim()) return;
+    if (!newVarName.trim() || !newVarLabel.trim() || /[{}]/.test(newVarName) || newVarList.some(v => v.name === newVarName.trim())) return;
     setNewVarList((prev) => [
       ...prev,
       {
@@ -149,8 +165,10 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
       isCustom: true,
     };
 
+    resetRun();
     onAddTemplate(newTpl);
     setSelectedTemplateId(newTpl.id);
+    setCategoryFilter('all');
     setShowCreateModal(false);
     setNewTitle('');
     setNewDesc('');
@@ -176,6 +194,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
   return (
     <div id="prompt-lab-container" className="space-y-6 pb-16">
+      {copyFailed && <p role="alert" className="text-sm text-red-700">{lang === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى.' : 'Copy failed.'}</p>}
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg space-y-3 border border-indigo-900/50">
@@ -244,11 +263,11 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
             const Icon = getCategoryIcon(tpl.category);
             const isSelected = tpl.id === selectedTemplate?.id;
             return (
+              <div key={tpl.id} className="relative group">
               <button
-                key={tpl.id}
+                type="button"
                 onClick={() => {
-                  setSelectedTemplateId(tpl.id);
-                  setOutputResult('');
+                  if (!isSelected) { resetRun(); setSelectedTemplateId(tpl.id); }
                 }}
                 className={`w-full p-4 rounded-3xl text-start border transition-all relative group ${
                   isSelected
@@ -274,19 +293,21 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                   </div>
                 </div>
 
+              </button>
                 {tpl.isCustom && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (isSelected) { resetRun(); setSelectedTemplateId(''); }
                       onDeleteTemplate(tpl.id);
                     }}
-                    className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-red-500 opacity-100 transition-opacity"
                     title="Delete template"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>

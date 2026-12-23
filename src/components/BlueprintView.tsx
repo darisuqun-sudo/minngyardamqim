@@ -141,6 +141,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
   const [selectedPillarId, setSelectedPillarId] = useState<string>(LOCALIZED_PILLARS[0].id);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(ARCHITECTURE_TEMPLATES[0].id);
   const [copiedAscii, setCopiedAscii] = useState(false);
+  const [copyError, setCopyError] = useState(false);
 
   // Custom AI Plan Generator State
   const [projectIdea, setProjectIdea] = useState('');
@@ -153,10 +154,13 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
   const selectedTemplate =
     ARCHITECTURE_TEMPLATES.find((t) => t.id === selectedTemplateId) || ARCHITECTURE_TEMPLATES[0];
 
-  const handleCopyAscii = () => {
-    navigator.clipboard.writeText(selectedTemplate.diagramAscii);
-    setCopiedAscii(true);
-    setTimeout(() => setCopiedAscii(false), 2000);
+  const handleCopyAscii = async () => {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(selectedTemplate.diagramAscii);
+      setCopiedAscii(true);
+      setTimeout(() => setCopiedAscii(false), 2000);
+    } catch { setCopyError(true); }
   };
 
   const handleApplyTemplateToCustomPlan = (tpl: ArchTemplate) => {
@@ -170,7 +174,6 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
 
     setToolError(false);
     setIsGeneratingPlan(true);
-    setGeneratedPlan(null);
 
     const langName =
       lang === 'ug'
@@ -216,6 +219,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
   return (
     <div id="blueprint-view-container" className="space-y-8 pb-16">
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
+      {copyError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{lang === 'ug' ? 'نۇسخىلاش مۇمكىن بولمىدى.' : 'Could not copy to clipboard.'}</p>}
       {/* Top Header Card */}
       <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

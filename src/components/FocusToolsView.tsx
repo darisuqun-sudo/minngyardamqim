@@ -1,5 +1,5 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Timer,
   Play,
@@ -41,6 +41,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
   const [timeLeft, setTimeLeft] = useState(25 * 60);
   const [isRunning, setIsRunning] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
+  const deadlineRef = useRef(0);
 
   // Soundscape State
   const [activeSound, setActiveSound] = useState<'none' | 'rain' | 'whitenoise' | 'zen'>('none');
@@ -53,28 +54,42 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
   const [toolOutput, setToolOutput] = useState<string | null>(null);
   const [isToolLoading, setIsToolLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const [soundError, setSoundError] = useState(false);
   const [savedToNotes, setSavedToNotes] = useState(false);
 
-  // Pomodoro countdown effect
+  // Derive remaining seconds from the real deadline, even when the browser throttles timers.
   useEffect(() => {
-    let interval: any = null;
-    if (isRunning && timeLeft > 0) {
-      interval = setInterval(() => {
-        setTimeLeft((prev) => prev - 1);
-      }, 1000);
-    } else if (timeLeft === 0) {
-      setIsRunning(false);
-      if (timerMode === 'focus') {
-        setCompletedSessions((prev) => prev + 1);
-        setTimeLeft(5 * 60);
-        setTimerMode('shortBreak');
-      } else {
-        setTimeLeft(25 * 60);
-        setTimerMode('focus');
-      }
-    }
+    if (!isRunning) return;
+    const tick = () => setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+    tick();
+    const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (!isRunning || timeLeft !== 0) return;
+    setIsRunning(false);
+    if (timerMode === 'focus') {
+      setCompletedSessions(prev => prev + 1);
+      setTimeLeft(5 * 60);
+      setTimerMode('shortBreak');
+    } else {
+      setTimeLeft(25 * 60);
+      setTimerMode('focus');
+    }
   }, [isRunning, timeLeft, timerMode]);
+
+  const handleStartPause = () => {
+    if (isRunning) {
+      const remaining = Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining > 0) setIsRunning(false);
+    } else {
+      deadlineRef.current = Date.now() + timeLeft * 1000;
+      setIsRunning(true);
+    }
+  };
 
   const handleModeChange = (mode: 'focus' | 'shortBreak' | 'longBreak') => {
     setIsRunning(false);
@@ -92,12 +107,13 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
 
   // Soundscape handlers
   const handleToggleSound = (type: 'rain' | 'whitenoise' | 'zen') => {
+    setSoundError(false);
     if (activeSound === type) {
       soundSynth.stop();
       setActiveSound('none');
     } else {
-      soundSynth.play(type, soundVolume);
-      setActiveSound(type);
+      try { soundSynth.play(type, soundVolume); setActiveSound(type); }
+      catch { soundSynth.stop(); setActiveSound('none'); setSoundError(true); }
     }
   };
 
@@ -118,6 +134,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
     setToolError(false);
     setIsToolLoading(true);
     setToolOutput(null);
+    setCopyError(false);
     setSavedToNotes(false);
     try {
       const res = await fetch('/api/ai-tool', {
@@ -137,10 +154,15 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
     }
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async (text: string) => {
+    setCopyError(false); setCopied(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   const handleSaveResultToNotes = () => {
@@ -226,7 +248,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
             {/* Play/Pause/Reset Controls */}
             <div className="flex items-center justify-center gap-3">
               <button
-                onClick={() => setIsRunning(!isRunning)}
+                onClick={handleStartPause}
                 className={`px-6 py-3 rounded-2xl font-bold text-sm text-white flex items-center gap-2 shadow-md transition-all cursor-pointer ${
                   isRunning
                     ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
@@ -319,6 +341,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
               </button>
             </div>
 
+            {soundError && <p role="alert" className="text-xs text-red-700">{lang==='ug'?'ئاۋاز قويغىلى بولمىدى.':'Audio playback unavailable.'}</p>}
             {/* Volume Slider */}
             {activeSound !== 'none' && (
               <div className="pt-2 flex items-center gap-3">
@@ -362,8 +385,9 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
                     key={tool.id}
                     onClick={() => {
                       setSelectedTool(tool);
-                      setToolOutput(null);
+                      setToolOutput(null); setCopyError(false);
                     }}
+                    disabled={isToolLoading}
                     className={`p-3 rounded-2xl text-xs font-semibold border flex flex-col items-center text-center gap-1.5 transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500'
@@ -392,7 +416,8 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
                     <span className="text-[11px] text-slate-400">{t.toLang}</span>
                     <select
                       value={targetLang}
-                      onChange={(e) => setTargetLang(e.target.value)}
+                      onChange={(e) => {setTargetLang(e.target.value);setToolOutput(null);setCopyError(false);}}
+                      disabled={isToolLoading}
                       className="p-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
                       <option value="Uyghur (ئۇيغۇرچە)">ئۇيغۇرچە (Uyghur)</option>
@@ -408,7 +433,8 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
               <textarea
                 rows={4}
                 value={toolInput}
-                onChange={(e) => setToolInput(e.target.value)}
+                onChange={(e) => {setToolInput(e.target.value);setToolOutput(null);setCopyError(false);}}
+                disabled={isToolLoading}
                 placeholder={selectedTool.placeholder[lang] || selectedTool.placeholder.en}
                 className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
               />
@@ -459,6 +485,7 @@ export const FocusToolsView: React.FC<FocusToolsViewProps> = ({
                   </div>
                 </div>
 
+                {copyError && <p role="alert" className="text-xs text-red-700">{lang==='ug'?'كۆچۈرگىلى بولمىدى؛ تېكىستنى قولدا كۆچۈرۈڭ.':'Could not copy. Select and copy the text manually.'}</p>}
                 <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed prose dark:prose-invert max-w-none">
                   <ReactMarkdown>{toolOutput}</ReactMarkdown>
                 </div>

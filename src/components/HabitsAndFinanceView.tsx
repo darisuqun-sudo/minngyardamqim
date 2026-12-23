@@ -1,4 +1,4 @@
-import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { localDay, recordedHabitStreak } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
@@ -85,7 +85,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
     if (!habitTitle.trim()) return;
 
     onAddHabit({
-      title: habitTitle,
+      title: habitTitle.trim(),
       frequency: 'daily',
       category: habitCategory,
       icon: 'sparkles',
@@ -98,11 +98,11 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   const handleCreateTx = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!txTitle.trim() || txAmount <= 0) return;
+    if (!txTitle.trim() || !Number.isFinite(txAmount) || txAmount < 0.01 || Math.abs(txAmount*100-Math.round(txAmount*100))>1e-6 || !Number.isSafeInteger(Math.round(txAmount*100))) return;
 
     onAddTransaction({
-      title: txTitle,
-      amount: txAmount,
+      title: txTitle.trim(),
+      amount: Math.round(txAmount*100)/100,
       type: txType,
       category: txCategory,
       date: todayStr,
@@ -117,6 +117,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   const handleGetAiAdvice = async () => {
     setToolError(false);
+    setAdviceResult(null);
     setIsAdvising(true);
     try {
       const res = await fetch('/api/finance-advisor', {
@@ -138,13 +139,13 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + t.amount, 0);
+    .reduce((acc, t) => acc + Math.round(t.amount*100), 0) / 100;
 
   const totalExpense = transactions
     .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + t.amount, 0);
+    .reduce((acc, t) => acc + Math.round(t.amount*100), 0) / 100;
 
-  const netSavings = totalIncome - totalExpense;
+  const netSavings = Math.round((totalIncome-totalExpense)*100)/100;
 
   return (
     <div id="habits-finance-container" className="space-y-6 pb-12">
@@ -213,6 +214,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {habits.map((habit) => {
               const isCompletedToday = habit.completedDates.includes(todayStr);
+              const {streak,bestStreak} = recordedHabitStreak(habit.completedDates,todayStr,habit.frequency);
               return (
                 <div
                   key={habit.id}
@@ -244,11 +246,11 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
                         <Flame className="w-5 h-5 fill-amber-500" />
-                        <span className="text-lg font-extrabold font-mono">{habit.streak}</span>
+                        <span className="text-lg font-extrabold font-mono">{streak}</span>
                         <span className="text-[10px] uppercase text-slate-400">days</span>
                       </div>
                       <span className="text-[11px] text-slate-400 font-mono">
-                        (Best: {habit.bestStreak}d)
+                        (Best: {bestStreak}d)
                       </span>
                     </div>
 
@@ -282,7 +284,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <ArrowUpRight className="w-4 h-4 text-emerald-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                ${totalIncome.toLocaleString()}
+                ${totalIncome.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
 
@@ -292,7 +294,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <ArrowDownLeft className="w-4 h-4 text-red-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-red-600 dark:text-red-400">
-                ${totalExpense.toLocaleString()}
+                ${totalExpense.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
 
@@ -302,7 +304,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <TrendingUp className="w-4 h-4 text-indigo-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
-                ${netSavings.toLocaleString()}
+                ${netSavings.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
           </div>
@@ -521,7 +523,8 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
+                    step="0.01"
                     required
                     value={txAmount}
                     onChange={(e) => setTxAmount(parseFloat(e.target.value) || 0)}

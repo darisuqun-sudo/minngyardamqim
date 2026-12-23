@@ -1,6 +1,6 @@
 import type { TaskItem, HabitItem, FinanceTransaction, DailyStandupRecord } from '../types';
 
-import { localDay as localDate, storedLocalDay } from './workspaceDates';
+import { localDay as localDate, storedLocalDay, recordedHabitStreak } from './workspaceDates';
 
 /** Counts current records by creation date, not completion timestamps (older records may lack those). */
 export function summarizeAnalyticsRecords(
@@ -25,7 +25,7 @@ export function summarizeAnalyticsRecords(
   const recordedHabitDays = habits.reduce((count, habit) =>
     count + new Set(habit.completedDates.filter(date => included.has(date))).size, 0);
   const habitConsistency = totalHabits ? Math.round(100 * recordedHabitDays / (totalHabits * days)) : 0;
-  const avgHabitStreak = totalHabits ? Math.round(habits.reduce((count, habit) => count + habit.streak, 0) / totalHabits) : 0;
+  const avgHabitStreak = totalHabits ? Math.round(habits.reduce((count, habit) => count + recordedHabitStreak(habit.completedDates, dates[dates.length - 1], habit.frequency).streak, 0) / totalHabits) : 0;
   const categoryCounts: Record<string, number> = Object.create(null);
   for (const task of periodTasks) categoryCounts[task.category] = (categoryCounts[task.category] || 0) + 1;
   const estimatedTaskMinutes = periodTasks.filter(task => task.completed && typeof task.estimatedMinutes === 'number' && Number.isFinite(task.estimatedMinutes) && task.estimatedMinutes > 0)

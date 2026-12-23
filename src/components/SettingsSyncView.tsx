@@ -25,8 +25,8 @@ interface SettingsSyncViewProps {
   themeMode: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
   onExportAllData: () => boolean;
-  onImportAllData: (jsonData: unknown) => boolean;
-  onResetDefaults: () => boolean;
+  onImportAllData: (jsonData: unknown) => Promise<boolean>;
+  onResetDefaults: () => Promise<boolean>;
 }
 
 export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
@@ -43,25 +43,30 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
   const [importSuccess, setImportSuccess] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const uploadSequence=useRef(0);
   const [pendingBackup,setPendingBackup]=useState<{raw:string,count:number}|null>(null);
 
   const importFailure = {ug:'زاپاس ھۆججىتى ماس كەلمىدى ياكى ساقلاش مەغلۇپ بولدى.',en:'Backup could not be validated or saved.',tr:'Yedek doğrulanamadı veya kaydedilemedi.',ar:'تعذّر التحقق من النسخة الاحتياطية أو حفظها.'}[lang];
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file=e.target.files?.[0]; e.target.value='';
-    if(!file)return;
+    if(!file || busy)return;
+    const seq=++uploadSequence.current;
     setPendingBackup(null); setImportError(null); setImportSuccess(false);
     try {
       if(file.size>maxLocalBackupBytes)throw Error('Too large');
       const raw=await file.text();const entries=parseLocalBackup(raw);
-      setPendingBackup({raw,count:entries.length});
-    } catch {setImportError(importFailure);}
+      if(seq===uploadSequence.current)setPendingBackup({raw,count:entries.length});
+    } catch {if(seq===uploadSequence.current)setImportError(importFailure);}
   };
-  const confirmImport=()=>{
-    if(!pendingBackup)return;
+  const confirmImport=async()=>{
+    if(!pendingBackup || busy)return;
+    setBusy(true);setImportError(null);
     try {
-      if(!onImportAllData(JSON.parse(pendingBackup.raw)))throw Error('Invalid backup');
+      if(!await onImportAllData(JSON.parse(pendingBackup.raw)))throw Error('Backup save not confirmed');
       setImportSuccess(true);setPendingBackup(null);
     } catch {setImportError(importFailure);setPendingBackup(null);}
+    finally {setBusy(false);}
   };
 
   const themes: { id: ThemeMode; label: string; desc: string; bg: string }[] = [
@@ -206,7 +211,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
           <button
-            onClick={()=>{setImportError(null);if(!onExportAllData())setImportError(importFailure);}}
+            disabled={busy} onClick={()=>{setImportError(null);if(!onExportAllData())setImportError(importFailure);}}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-all"
           >
             <Download className="w-4 h-4" />
@@ -214,7 +219,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
           </button>
 
           <button
-            onClick={() => fileInputRef.current?.click()}
+            disabled={busy} onClick={() => fileInputRef.current?.click()}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all border border-slate-200 dark:border-slate-700"
           >
             <Upload className="w-4 h-4" />
@@ -232,9 +237,9 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
           {confirmReset ? (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => {
-                  setConfirmReset(false);
-                  if(!onResetDefaults())setImportError(importFailure);
+                disabled={busy} onClick={async () => {
+                  if(busy)return;setBusy(true);setConfirmReset(false);setImportError(null);
+                  try {if(!await onResetDefaults())setImportError(importFailure);} catch {setImportError(importFailure);} finally {setBusy(false);}
                 }}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -249,7 +254,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             </div>
           ) : (
             <button
-              onClick={() => setConfirmReset(true)}
+              disabled={busy} onClick={() => setConfirmReset(true)}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
@@ -261,13 +266,13 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
         {confirmReset && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'ئاۋۋال زاپاس نۇسخا ئېلىڭ. بۇ مەشغۇلات يەرلىك ۋەزىپە، خاتىرە، كالېندار، سۆھبەت، ئادەت، كارتا ۋە باشقا خىزمەت خاتىرىلىرىنى تازىلايدۇ؛ دەرس نومۇرى ۋە ھېسابات ئۆزگەرمەيدۇ.':'Download a backup first. Clearing replaces local tasks, notes, calendar, chats, habits, cards and other workspace records; course progress and account stay unchanged.'}</p>}
         {pendingBackup && <section role="alert" className="p-3 border border-amber-300 bg-amber-50 text-slate-900 rounded-xl space-y-2">
           <p>{lang==='ug'?pendingBackup.count+' بۆلەك تەكشۈرۈلدى. تەستىقلىسىڭىز شۇ بۆلەكلەر ئالماشتۇرۇلىدۇ.':pendingBackup.count+' sections validated. Confirm to replace only those sections.'}</p>
-          <button onClick={confirmImport} className="px-3 py-2 rounded-lg bg-indigo-700 text-white">{lang==='ug'?'ئەسلىگە كەلتۈرۈشنى تەستىقلاش':'Confirm restore'}</button>
-          <button onClick={()=>setPendingBackup(null)} className="mx-2 px-3 py-2 border rounded-lg">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
+          <button onClick={confirmImport} disabled={busy} className="px-3 py-2 rounded-lg bg-indigo-700 text-white">{lang==='ug'?'ئەسلىگە كەلتۈرۈشنى تەستىقلاش':'Confirm restore'}</button>
+          <button onClick={()=>{++uploadSequence.current;setPendingBackup(null);}} disabled={busy} className="mx-2 px-3 py-2 border rounded-lg">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
         </section>}
         {importSuccess && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4" />
-            <span>{lang === 'ug' ? 'بارلىق سانلىق مەلۇماتلار مۇۋەپپەقىيەتلىك ئەسلىگە كەلتۈرۈلدى!' : 'All data successfully imported and synced!'}</span>
+            <span>{lang === 'ug' ? 'تاللانغان خاتىرىلەر مۇۋەپپەقىيەتلىك ئەسلىگە كەلتۈرۈلدى.' : 'Selected sections restored locally.'}</span>
           </div>
         )}
 

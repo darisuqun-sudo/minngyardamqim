@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { VoiceMemo, AppLanguage, TaskItem, NoteItem } from '../types';
 import { transcribeVoiceAudio } from '../utils/aiVoiceService';
+import { localDay } from '../utils/workspaceDates';
 
 interface VoiceMemosViewProps {
   voiceMemos: VoiceMemo[];
@@ -49,6 +50,8 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
 }) => {
   const [toolError, setToolError] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -63,127 +66,157 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   const [addedTaskId, setAddedTaskId] = useState<string | null>(null);
   const [manualNoteInput, setManualNoteInput] = useState('');
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-
-  // Setup Web Speech API for real-time dictation
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang =
-        language === 'ug' ? 'ug-CN' : language === 'tr' ? 'tr-TR' : language === 'ar' ? 'ar-SA' : 'en-US';
-
-      recognition.onresult = (event: any) => {
-        let transcript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
-        }
-        setLiveTranscript(transcript);
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn('Speech recognition warning:', event.error);
-      };
-
-      recognitionRef.current = recognition;
+  const transcriptRef = useRef('');
+  const alive = useRef(true);
+  const captureId = useRef(0);
+  const startingRef = useRef(false);
+  const processingRef = useRef(false);
+  const recordingRef = useRef(false);
+  const clearTimer = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
+  const stopTracks = () => {
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+  };
+  const stopRecognition = () => {
+    try { recognitionRef.current?.stop(); } catch {}
+  };
+  const discardRecording = () => {
+    ++captureId.current;
+    clearTimer();
+    stopRecognition();
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
     }
+    stopTracks();
+    audioChunksRef.current = [];
+    transcriptRef.current = '';
+    recordingRef.current = false;
+    startingRef.current = false;
+  };
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; discardRecording(); };
+  }, []);
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = language === 'ug' ? 'ug-CN' : language === 'tr' ? 'tr-TR' : language === 'ar' ? 'ar-SA' : 'en-US';
+    recognition.onresult = (event: any) => {
+      if (!alive.current || !recordingRef.current) return;
+      const transcript = Array.from(event.results as ArrayLike<any>).map(result => result[0].transcript).join(' ');
+      transcriptRef.current = transcript;
+      setLiveTranscript(transcript);
+    };
+    recognitionRef.current = recognition;
+    return () => { try { recognition.abort(); } catch {} recognitionRef.current = null; };
   }, [language]);
 
   const startRecording = async () => {
+    if (startingRef.current || recordingRef.current || processingRef.current) return;
+    startingRef.current = true;
+    const current = ++captureId.current;
+    setIsStarting(true);
+    setToolError(false);
+    setLiveTranscript('');
+    transcriptRef.current = '';
+    audioChunksRef.current = [];
+    setRecordingSeconds(0);
     try {
-      setLiveTranscript('');
-      audioChunksRef.current = [];
-      setRecordingSeconds(0);
-
-      // Start MediaRecorder if microphone is available
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      let audioStarted = false;
+      let speechStarted = false;
+      if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mediaRecorder = new MediaRecorder(stream);
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) {
-            audioChunksRef.current.push(e.data);
-          }
-        };
-        mediaRecorderRef.current = mediaRecorder;
-        mediaRecorder.start();
-      }
-
-      // Start speech recognition
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.start();
-        } catch {
-          // ignore if already active
+        if (!alive.current || current !== captureId.current) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
         }
+        streamRef.current = stream;
+        const recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = event => {
+          if (current === captureId.current && event.data.size > 0) audioChunksRef.current.push(event.data);
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start();
+        audioStarted = true;
       }
-
+      if (recognitionRef.current) {
+        try { recognitionRef.current.start(); speechStarted = true; } catch {}
+      }
+      if (!audioStarted && !speechStarted) throw new Error('Recording unavailable');
+      recordingRef.current = true;
       setIsRecording(true);
-      timerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
-    } catch (err) {
-      console.error('Failed to access microphone:', err);
-      setIsRecording(true); // Still allow speech dictation or fallback
-      timerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
+      timerRef.current = setInterval(() => setRecordingSeconds(prev => prev + 1), 1000);
+    } catch {
+      if (alive.current && current === captureId.current) {
+        discardRecording();
+        setIsRecording(false);
+        setToolError(true);
+        setIsStarting(false);
+      }
+    } finally {
+      if (alive.current && current === captureId.current) { startingRef.current = false; setIsStarting(false); }
     }
   };
 
   const stopAndProcessRecording = async () => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setIsRecording(false);
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-    }
-
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-
+    if (processingRef.current || startingRef.current) return;
+    const wasRecording = recordingRef.current;
+    if (!wasRecording && !manualNoteInput.trim()) return;
+    processingRef.current = true;
     setToolError(false);
     setIsProcessing(true);
-    const actualDuration = isRecording ? recordingSeconds : 0;
-
-    let transcriptToProcess = liveTranscript.trim() || manualNoteInput.trim();
-
-    // Fallback: If browser speech recognition failed or was empty, transcribe recorded audio via Gemini
-    if (!transcriptToProcess && isRecording && audioChunksRef.current.length > 0) {
+    clearTimer();
+    setIsRecording(false);
+    stopRecognition();
+    const actualDuration = wasRecording ? recordingSeconds : 0;
+    // MediaRecorder emits its last audio blob asynchronously before the stop
+    // event. Await that event before reading chunks, then release the mic.
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>(resolve => {
+        let settled = false;
+        const finish = () => { if (!settled) { settled = true; clearTimeout(timeout); resolve(); } };
+        const timeout = setTimeout(finish, 3000);
+        recorder.addEventListener('stop', finish, { once: true });
+        try { recorder.stop(); } catch { finish(); }
+      });
+    }
+    stopTracks();
+    recordingRef.current = false;
+    if (!alive.current) { processingRef.current = false; return; }
+    let transcriptToProcess = wasRecording ? transcriptRef.current.trim() : manualNoteInput.trim();
+    if (!transcriptToProcess && wasRecording && audioChunksRef.current.length > 0) {
       try {
-        const audioBlob = new Blob(audioChunksRef.current, { type: audioChunksRef.current[0]?.type || 'audio/webm' });
-        const reader = new FileReader();
-        const base64Promise = new Promise<string>((resolve) => {
-          reader.onloadend = () => {
-            const res = reader.result as string;
-            resolve(res.split(',')[1] || '');
-          };
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder?.mimeType || audioChunksRef.current[0]?.type || 'audio/webm' });
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = reject;
           reader.readAsDataURL(audioBlob);
         });
-        const base64 = await base64Promise;
-        if (base64) {
-          const geminiTranscribed = await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language);
-          if (geminiTranscribed && geminiTranscribed.trim()) {
-            transcriptToProcess = geminiTranscribed.trim();
-          }
-        }
-      } catch (e) {
-        console.warn('Fallback audio transcription failed:', e);
-      }
+        if (base64 && alive.current) transcriptToProcess = (await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language)).trim();
+      } catch {}
     }
-
-    if (!transcriptToProcess) {
-      setToolError(true); setIsProcessing(false); setRecordingSeconds(0); audioChunksRef.current = []; return;
+    if (!alive.current || !transcriptToProcess) {
+      if (alive.current) { setToolError(true); setIsProcessing(false); setRecordingSeconds(0); }
+      processingRef.current = false;
+      audioChunksRef.current = [];
+      return;
     }
 
     try {
@@ -197,6 +230,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       });
 
       const data = await readToolResult(res, 'process-voice-memo');
+      if (!alive.current) return;
 
       const newMemo: VoiceMemo = {
         id: `memo-${Date.now()}`,
@@ -215,6 +249,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       setLiveTranscript('');
       setManualNoteInput('');
     } catch (err) {
+      if (!alive.current) return;
       setToolError(true);
       // Fallback local memo
       const fallbackMemo: VoiceMemo = {
@@ -233,31 +268,25 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       setManualNoteInput('');
       setLiveTranscript('');
     } finally {
-      setIsProcessing(false);
-      setRecordingSeconds(0);
+      processingRef.current = false;
+      if (alive.current) { setIsProcessing(false); setRecordingSeconds(0); }
       audioChunksRef.current = [];
+      transcriptRef.current = '';
     }
   };
 
   const cancelRecording = () => {
-    if (timerRef.current) clearInterval(timerRef.current);
+    discardRecording();
     setIsRecording(false);
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
+    setIsStarting(false);
     setLiveTranscript('');
     setRecordingSeconds(0);
   };
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (text: string, id: string) => {
+    setCopyFailed(false);
+    try { await navigator.clipboard.writeText(text); setCopiedId(id); setTimeout(() => setCopiedId(null), 2000); }
+    catch { setCopiedId(null); setCopyFailed(true); }
   };
 
   const handleConvertToTask = (actionItem: string, index: number) => {
@@ -268,7 +297,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       priority: 'high',
       category: selectedMemo?.category === 'meeting' ? 'planning' : 'personal',
       createdAt: new Date().toISOString(),
-      dueDate: new Date().toISOString().split('T')[0],
+      dueDate: localDay(new Date()),
     };
     onAddTask(newTask);
     setAddedTaskId(`${selectedMemo?.id}-${index}`);
@@ -322,6 +351,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
+      {copyFailed && <p role="alert" className="text-sm text-red-700">{language === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى.' : 'Copy failed.'}</p>}
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[language]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-emerald-600/15 via-teal-600/10 to-indigo-600/15 border border-emerald-500/25 rounded-2xl p-6 relative overflow-hidden backdrop-blur-sm">
@@ -353,12 +383,12 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
               <button
                 id="start-voice-recording-btn"
                 onClick={startRecording}
-                disabled={isProcessing}
+                disabled={isProcessing || isStarting}
                 className="flex items-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium rounded-xl shadow-lg shadow-emerald-600/25 transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
                 <Mic className="w-5 h-5 animate-pulse" />
                 <span>
-                  {language === 'ug' ? 'ئاۋاز كىرگۈزۈشنى باشلاش' : 'Start Voice Recording'}
+                  {isStarting ? (language === 'ug' ? 'مىكروفون تەييارلىنىۋاتىدۇ...' : 'Opening microphone...') : (language === 'ug' ? 'ئاۋاز كىرگۈزۈشنى باشلاش' : 'Start Voice Recording')}
                 </span>
               </button>
             ) : (
@@ -466,9 +496,10 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
               <input
                 type="text"
                 value={manualNoteInput}
+                disabled={isRecording || isProcessing || isStarting}
                 onChange={(e) => setManualNoteInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && !isProcessing && manualNoteInput.trim()) {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && !isProcessing && !isRecording && !isStarting && manualNoteInput.trim()) {
                     stopAndProcessRecording();
                   }
                 }}
@@ -478,7 +509,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
               />
               <button
                 onClick={stopAndProcessRecording}
-                disabled={!manualNoteInput.trim() || isProcessing}
+                disabled={!manualNoteInput.trim() || isProcessing || isRecording || isStarting}
                 className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium rounded-lg cursor-pointer"
               >
                 {language === 'ug' ? 'ئايلاندۇرۇش' : 'Process'}

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { requireArticleResult } from '../utils/webReaderResults';
+import { localDay } from '../utils/workspaceDates';
 import {
   Globe,
   Sparkles,
@@ -20,6 +22,11 @@ import {
   Zap
 } from 'lucide-react';
 import { WebArticleSummary, AppLanguage, KnowledgeDoc, TaskItem } from '../types';
+
+function isSourceLink(value: string) {
+  try { const parsed = new URL(value); return /^https?:\/\//i.test(value) && ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname; }
+  catch { return false; }
+}
 
 interface WebReaderViewProps {
   articles: WebArticleSummary[];
@@ -51,12 +58,12 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedVaultId, setSavedVaultId] = useState<string | null>(null);
   const [addedTaskId, setAddedTaskId] = useState<string | null>(null);
-  const [activeLangTab, setActiveLangTab] = useState<'ug' | 'en' | 'tr' | 'ar'>('ug');
+  const [activeLangTab, setActiveLangTab] = useState<'ug' | 'en' | 'tr' | 'ar'>(language);
 
   const handleAnalyze = async () => {
     if (!pasteTextInput.trim() || isLoading) return;
     const source = urlInput.trim();
-    if (source && !/^https?:\/\//i.test(source)) {
+    if (source && !isSourceLink(source)) {
       setAnalysisError(language === 'ug' ? 'مەنبە ئۇلانمىسى http:// ياكى https:// بىلەن باشلىنىشى كېرەك.' : 'Enter an HTTP or HTTPS source link.');
       return;
     }
@@ -75,21 +82,13 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       });
 
       if (!res.ok) throw new Error('Analysis failed');
-      const data = await res.json();
+      const data = requireArticleResult(await res.json());
 
       const newArticle: WebArticleSummary = {
         id: `art-${Date.now()}`,
         url: urlInput.trim() || undefined,
-        originalTitle: data.originalTitle || (urlInput ? urlInput.slice(0, 40) : 'Web Article Analysis'),
-        authors: data.authors || 'Online Publisher',
-        readingTimeMin: data.readingTimeMin || 5,
-        tldr: data.tldr || '',
-        keyTakeaways: data.keyTakeaways || [],
-        inDepthSummary: data.inDepthSummary || '',
-        actionItems: data.actionItems || [],
-        translations: data.translations || {},
-        tags: data.tags || ['WebReader', 'Research'],
-        analyzedAt: new Date().toISOString().split('T')[0],
+        ...data,
+        analyzedAt: localDay(),
       };
 
       onAddArticle(newArticle);
@@ -112,9 +111,10 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       summary: article.tldr,
       keyInsights: article.keyTakeaways,
       tags: article.tags,
-      uploadedAt: new Date().toISOString().split('T')[0],
-      sizeKb: 2.4,
+      uploadedAt: localDay(),
+      sizeKb: 0,
     };
+    newDoc.sizeKb = new TextEncoder().encode(newDoc.content).length / 1024;
     onAddKnowledgeDoc(newDoc);
     setSavedVaultId(article.id);
     setTimeout(() => setSavedVaultId(null), 2500);
@@ -128,17 +128,21 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       priority: 'medium',
       category: 'personal',
       createdAt: new Date().toISOString(),
-      dueDate: new Date().toISOString().split('T')[0],
+      dueDate: localDay(),
     };
     onAddTask(newTask);
     setAddedTaskId(`${selectedArticle?.id}-${idx}`);
     setTimeout(() => setAddedTaskId(null), 2500);
   };
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setAnalysisError(language === 'ug' ? 'نۇسخىلاش مۇمكىن بولمىدى.' : 'Could not copy to clipboard.');
+    }
   };
 
   const filteredArticles = articles.filter(
@@ -281,12 +285,12 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                       {selectedArticle.readingTimeMin} {language === 'ug' ? 'مىنۇتلۇق ئوقۇش' : 'min read'}
                     </span>
                     <span>•</span>
-                    <span>{selectedArticle.authors}</span>
+                    <span>{selectedArticle.authors || (language === 'ug' ? 'ئاپتور نامەلۇم' : 'Author unknown')}</span>
                   </div>
                   <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 break-words">
                     {selectedArticle.originalTitle}
                   </h2>
-                  {selectedArticle.url && /^https?:\/\//i.test(selectedArticle.url) && (
+                  {selectedArticle.url && isSourceLink(selectedArticle.url) && (
                     <a
                       href={selectedArticle.url}
                       target="_blank"
@@ -443,7 +447,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                     </div>
                   </div>
                   <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed italic">
-                    {selectedArticle.translations[activeLangTab] || selectedArticle.tldr}
+                    {selectedArticle.translations[activeLangTab] || (language === 'ug' ? 'بۇ تىلدىكى تەرجىمە تېخى يوق.' : 'Translation unavailable in this language.')}
                   </p>
                 </div>
               )}

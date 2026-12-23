@@ -1,4 +1,4 @@
-import { accountStorage } from '../accountVault';
+import { accountStorage, vault } from '../accountVault';
 import { cropRaster, safeRasterDataUrl } from '../utils/imageCrop';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
@@ -114,6 +114,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   const storedHistory=useRef<string|null>(null);
   const storageReadable=useRef(false);
   const busy=useRef(false);
+  const activeRequest=useRef<AbortController | null>(null);
+  const scope=useRef('');
+  const currentScope=()=>JSON.stringify([vault().mode(),vault().account()?.username||'']);
+  useEffect(()=>()=>activeRequest.current?.abort(),[]);
 
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [currentImage, setCurrentImage] = useState<GeneratedImageItem | null>(null);
@@ -127,6 +131,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
   // silently and never overwrite a corrupt or independently modified gallery.
   useEffect(() => {
     try {
+      scope.current=currentScope();
       const saved = accountStorage.getItem('ai_smart_image_history');
       storedHistory.current=saved;
       const parsed=saved===null?[]:JSON.parse(saved);
@@ -141,25 +146,30 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     }
   }, []);
 
-  const saveHistory = (items: GeneratedImageItem[]) => {
-    setHistory(items);
+  const saveHistory = (items: GeneratedImageItem[], showUnsaved=false): boolean => {
     try {
-      if(!storageReadable.current||accountStorage.getItem('ai_smart_image_history')!==storedHistory.current)throw Error('Gallery changed or unavailable');
+      if(currentScope()!==scope.current||!storageReadable.current||accountStorage.getItem('ai_smart_image_history')!==storedHistory.current)throw Error('Gallery changed or unavailable');
       const serialized=JSON.stringify(items);
       accountStorage.setItem('ai_smart_image_history', serialized);
       storedHistory.current=serialized;
+      setHistory(items);
       setHistoryError(false);
+      return true;
     } catch {
+      if(showUnsaved) setHistory(items);
       setHistoryError(true);
+      return false;
     }
   };
 
   const handleEnhancePrompt = async () => {
     if (!prompt.trim() || busy.current || !storageReady) return;
     busy.current=true;
+    const request=new AbortController(); activeRequest.current=request;
     setEnhanceError(false); setIsEnhancing(true);
     try {
       const res = await fetch('/api/image/enhance-prompt', {
+        signal: request.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -169,15 +179,15 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
         }),
       });
       const data = await readToolResult(res, 'image/enhance-prompt');
+      if (request.signal.aborted || currentScope()!==scope.current) return;
       if (data.enhancedPromptEn) {
         if(data.enhancedPromptEn.length>1800)throw Error('Enhanced prompt too long');
         setPrompt(data.enhancedPromptEn);
       }
     } catch (e) {
-      setEnhanceError(true);
+      if (!request.signal.aborted) setEnhanceError(true);
     } finally {
-      busy.current=false;
-      setIsEnhancing(false);
+      if(activeRequest.current===request) { activeRequest.current=null; busy.current=false; setIsEnhancing(false); }
     }
   };
 
@@ -191,9 +201,11 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     setGenerationError(null);
     if(textToGen.length>1800){setGenerationError("image_invalid_request");return;}
     busy.current=true;
+    const request=new AbortController(); activeRequest.current=request;
     setIsGenerating(true);
     try {
       const res = await fetch('/api/image/generate', {
+        signal: request.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -205,9 +217,11 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
       });
 
       const data = await res.json();
+      if (request.signal.aborted || currentScope()!==scope.current) return;
       if (res.ok && data.success === true && data.provider === "cloudflare-flux" && safeRasterDataUrl(data.imageUrl)) {
         let framedImage: string;
         try {framedImage=await cropRaster(data.imageUrl,ratioToUse);} catch {setGenerationError("image_invalid_response");return;}
+        if (request.signal.aborted || currentScope()!==scope.current) return;
         const newItem: GeneratedImageItem = {
           id: `img-${Date.now()}-${Math.random().toString(36).slice(2,10)}`,
           prompt: data.prompt || textToGen,
@@ -221,15 +235,14 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
 
         setCurrentImage(newItem);
         const updated = [newItem, ...history.filter((h) => h.id !== newItem.id)];
-        saveHistory(updated);
+        saveHistory(updated,true);
       } else {
         setGenerationError(res.status===429?"image_quota":typeof data.code==="string"?data.code:"image_provider_error");
       }
     } catch (e) {
-      setGenerationError("image_provider_error");
+      if(!request.signal.aborted) setGenerationError("image_provider_error");
     } finally {
-      busy.current=false;
-      setIsGenerating(false);
+      if(activeRequest.current===request) { activeRequest.current=null; busy.current=false; setIsGenerating(false); }
     }
   };
 
@@ -259,7 +272,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
     e.stopPropagation();
     if(busy.current||!window.confirm(lang==='ug'?'بۇ رەسىمنى ئامباردىن ئۆچۈرەمسىز؟':'Delete this image from the gallery?'))return;
     const updated = history.filter((item) => item.id !== id);
-    saveHistory(updated);
+    if(!saveHistory(updated)) return;
     if (currentImage?.id === id) setCurrentImage(updated[0] || null);
   };
 
@@ -535,6 +548,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       )}
 
                       <button
+                        disabled={!safeRasterDataUrl(currentImage.imageUrl)}
                         onClick={() => setZoomImage(currentImage.imageUrl)}
                         className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                         title={lang === 'ug' ? 'چوڭايتىپ كۆرۈش' : 'Zoom image'}
@@ -543,6 +557,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                       </button>
 
                       <button
+                        disabled={!safeRasterDataUrl(currentImage.imageUrl)}
                         onClick={() => handleDownload(currentImage)}
                         className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
                       >
@@ -554,11 +569,11 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
 
                   {/* Artwork Preview Area */}
                   <div className="flex-1 flex flex-col items-center justify-center bg-slate-950 rounded-2xl p-4 overflow-hidden relative group min-h-[360px]">
-                    <img
+                    {safeRasterDataUrl(currentImage.imageUrl) ? <img
                       src={currentImage.imageUrl}
                       alt={currentImage.prompt}
                       className="max-h-[460px] w-auto max-w-full rounded-xl object-contain shadow-2xl transition-transform duration-300 group-hover:scale-[1.01]"
-                    />
+                    /> : <p className="text-sm text-white">{lang==='ug'?'بۇرۇنقى رەسىم مەنبەسىنى بىخەتەر كۆرسەتكىلى بولمايدۇ؛ خاتىرە ساقلانغان.':'Legacy image source cannot be displayed safely; its gallery record is preserved.'}</p>}
 
 
                   </div>
@@ -609,8 +624,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                 disabled={working}
                 onClick={() => {
                   if(busy.current||!window.confirm(lang==='ug'?'ئامباردىكى بارلىق رەسىملەرنى ئۆچۈرەمسىز؟':'Delete all images from the gallery?'))return;
-                  saveHistory([]);
-                  setCurrentImage(null);
+                  if(saveHistory([])) setCurrentImage(null);
                 }}
                 className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1 font-bold cursor-pointer"
               >
@@ -636,11 +650,11 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                   className="group relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-indigo-500 cursor-pointer shadow-md transition-all flex flex-col"
                 >
                   <div className="aspect-square w-full overflow-hidden bg-black flex items-center justify-center">
-                    <img
+                    {safeRasterDataUrl(item.imageUrl) ? <img
                       src={item.imageUrl}
                       alt={item.prompt}
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
+                    /> : <span className="text-xs text-white">{lang==='ug'?'بۇرۇنقى رەسىم خاتىرىسى':'Legacy image record'}</span>}
                   </div>
                   <div className="p-3 bg-white dark:bg-slate-900 flex-1 flex flex-col justify-between space-y-2">
                     <p className="text-xs font-medium text-slate-800 dark:text-slate-200 line-clamp-2">
@@ -655,6 +669,7 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
                             handleDownload(item);
                           }}
                           className="p-1 text-slate-400 hover:text-indigo-600"
+                          disabled={!safeRasterDataUrl(item.imageUrl)}
                           title={lang==='ug'?'چۈشۈرۈۋېلىش':'Download'}
                         >
                           <Download className="w-3.5 h-3.5" />

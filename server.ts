@@ -1,3 +1,4 @@
+import { requireArticleResult } from './src/utils/webReaderResults';
 import express from "express";
 import { requireToolResult } from "./src/utils/toolResults";
 import { fluxConfig, generateFluxImage, validFluxInput } from "./server/fluxImage";
@@ -1215,12 +1216,7 @@ Return strictly a JSON object:
       contents: prompt,
       config: { responseMimeType: "application/json", temperature: 0.4 },
     });
-    const summary = JSON.parse(result.text);
-    if (!summary || typeof summary.tldr !== "string" || typeof summary.inDepthSummary !== "string"
-      || !Array.isArray(summary.keyTakeaways) || !Array.isArray(summary.actionItems)) {
-      return res.status(502).json({ error: "The article summary could not be generated." });
-    }
-    return res.json(summary);
+    return res.json(requireArticleResult(JSON.parse(result.text)));
   } catch {
     return res.status(502).json({ error: "The article summary could not be generated." });
   }
