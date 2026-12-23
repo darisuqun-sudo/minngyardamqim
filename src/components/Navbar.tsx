@@ -11,6 +11,7 @@ interface NavbarProps {
   setActiveTab: (tab: NavTab) => void;
   onOpenVoiceModal: () => void;
   onOpenCommandPalette?: () => void;
+  inlineNavigation?: React.ReactNode;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -21,6 +22,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   onOpenVoiceModal,
   onOpenCommandPalette,
+  inlineNavigation,
 }) => {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
@@ -93,7 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       className="sticky top-0 z-50 w-full bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"
     >
       <div className="w-full px-3 sm:px-6 lg:px-8">
-        <div className="workspace-header-row flex h-16 min-w-0 items-center justify-between gap-2">
+        <div className={`workspace-header-row flex h-16 min-w-0 items-center justify-between gap-2 ${inlineNavigation ? "chat-inline-header" : ""}`}>
           {/* Brand Logo & Title */}
           <button
             type="button"
@@ -112,6 +114,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
           </button>
+
+          {inlineNavigation && <div className="chat-inline-navigation">{inlineNavigation}</div>}
 
           {/* Action Buttons: Search/Command Palette + Voice AI + Language + Theme + Mobile Menu */}
           <div className="workspace-header-actions flex shrink-0 items-center gap-1 sm:gap-2">

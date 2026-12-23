@@ -142,6 +142,23 @@ function WorkspaceApp() {
   const [requestedTab, setRequestedTab] = useState<NavTab>(() => tabFromHash(window.location.hash) ?? 'dashboard');
   const [moduleUnavailable, setModuleUnavailable] = useState(false);
   const activeTab = isSiteTabEnabled(requestedTab, siteConfig?.modules) ? requestedTab : 'tools';
+  // Move the single existing navigation (including account dialog) into the
+  // desktop chat title bar. Keep the phone's existing bottom navigation.
+  const [wideChatHeader,setWideChatHeader] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1100px)').matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query=window.matchMedia('(min-width: 1100px)');
+    const update=()=>setWideChatHeader(query.matches);
+    update();
+    if (query.addEventListener) {
+      query.addEventListener('change',update);
+      return ()=>query.removeEventListener('change',update);
+    }
+    query.addListener(update);
+    return ()=>query.removeListener(update);
+  }, []);
+  const inlineChatNav = activeTab === 'assistant' && wideChatHeader;
+
   const chatShellRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (activeTab !== 'assistant') return;
@@ -1106,6 +1123,8 @@ function WorkspaceApp() {
     catch {return 'rejected';}
   };
 
+  const workspaceNavigation = <ThreePageNavigation lang={lang} active={activeTab} navigate={setActiveTab} account={<VisitorAccountControl lang={lang} />} />;
+
   return (
     <div ref={chatShellRef} data-chat-page={activeTab === 'assistant'} className="workspace-shell min-h-screen flex flex-col bg-slate-100/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 font-sans">
       <button type="button" className="studio-skip-link" onClick={() => document.getElementById('workspace-main')?.focus()}>
@@ -1119,9 +1138,10 @@ function WorkspaceApp() {
         setThemeMode={setThemeMode}
         onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        inlineNavigation={inlineChatNav ? workspaceNavigation : undefined}
       />
 
-      <ThreePageNavigation lang={lang} active={activeTab} navigate={setActiveTab} account={<VisitorAccountControl lang={lang} />} />
+      {!inlineChatNav && workspaceNavigation}
       <div className="studio-route-body flex flex-1">
         <main id="workspace-main" tabIndex={-1} className="studio-app-main min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
           {activeTab !== 'assistant' && siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">

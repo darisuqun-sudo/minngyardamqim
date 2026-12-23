@@ -23,8 +23,8 @@ def within(loc):
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or p.chromium.executable_path,args=['--no-sandbox','--disable-dev-shm-usage'])
-        for lang,w,h,theme in [('ug',320,568,'light'),('ug',390,844,'light'),('ug',1440,900,'light'),('ug',1440,900,'dark'),('en',390,844,'dark'),('tr',390,844,'light'),('ar',390,844,'light')]:
-            ctx=browser.new_context(viewport={'width':w,'height':h},service_workers='block',color_scheme=theme)
+        for lang,w,h,theme in [('ug',320,568,'light'),('ug',390,844,'light'),('ug',1100,800,'light'),('ug',1440,900,'light'),('ug',1600,900,'sepia'),('ug',1440,900,'dark'),('en',1100,800,'light'),('tr',1100,800,'light'),('ar',1100,800,'light'),('en',390,844,'dark'),('tr',390,844,'light'),('ar',390,844,'light')]:
+            ctx=browser.new_context(viewport={'width':w,'height':h},service_workers='block',color_scheme='dark' if theme=='dark' else 'light')
             values={'app_lang':lang,'app_theme_mode':theme,'app_chat_sessions':json.dumps(sessions),'app_active_session_id':'example-chat'}
             ctx.add_init_script('if(window===window.top){for(const [k,v] of Object.entries('+json.dumps(values)+'))if(!localStorage.getItem(k))localStorage.setItem(k,v)}')
             calls=[]
@@ -53,7 +53,45 @@ try:
                 assert within(el),(lang,w,selector,el.bounding_box())
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
             assert page.locator('.chat-message-scroll').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-            if args.screenshots and lang=='ug' and w in (390,1440):
+            # Three existing site links and the account control appear once,
+            # integrated in the wide chat header but at the bottom on phones.
+            expect(page.locator('.split-topbar')).to_have_count(1)
+            expect(page.locator('.split-nav a')).to_have_count(3)
+            expect(page.locator('#visitor-account-button')).to_have_count(1)
+            if w >= 1100:
+                expect(page.locator('#main-app-header .chat-inline-navigation .split-topbar')).to_be_visible()
+                header=page.locator('#main-app-header').bounding_box()
+                toolbar=page.locator('.chat-toolbar').bounding_box()
+                assert toolbar['y'] <= header['y']+header['height']+1, (header, toolbar)
+                assert header['height']+toolbar['height'] <= 120, (header, toolbar)
+                boxes=[page.locator(sel).bounding_box() for sel in ['.workspace-header-brand','.chat-inline-navigation','.workspace-header-actions']]
+                for i, a in enumerate(boxes):
+                    for b in boxes[i+1:]:
+                        assert a['x']+a['width']<=b['x']+1 or b['x']+b['width']<=a['x']+1, (lang,w,boxes)
+                for selector in ['.split-nav a[href="#/home"]','.split-nav a[href="#/workspace"]','.split-nav a[href="#/tools"]','#visitor-account-button','#command-palette-trigger-btn','#lang-selector-btn','#theme-toggle-btn']:
+                    expect(page.locator(selector)).to_be_visible()
+                    assert within(page.locator(selector)), (lang,w,selector)
+                if w==1440 and theme=='light':
+                    page.locator('#visitor-account-button').click()
+                    expect(page.locator('#visitor-account-dialog')).to_be_visible()
+                    page.locator('#visitor-account-dialog').press('Escape')
+                    expect(page.locator('#visitor-account-dialog')).not_to_be_visible()
+                    draft=page.locator('#chat-user-input-textarea')
+                    draft.fill('Resize draft fixture')
+                    page.set_viewport_size({'width':390,'height':844})
+                    expect(page.locator('#main-app-header .split-topbar')).to_have_count(0)
+                    expect(page.locator('.split-topbar')).to_be_visible()
+                    expect(draft).to_have_value('Resize draft fixture')
+                    page.set_viewport_size({'width':w,'height':h})
+                    expect(page.locator('#main-app-header .split-topbar')).to_be_visible()
+                    expect(draft).to_have_value('Resize draft fixture')
+                    draft.fill('')
+            elif w<768:
+                expect(page.locator('#main-app-header .split-topbar')).to_have_count(0)
+                bar=page.locator('.split-topbar').bounding_box()
+                assert bar['y']+bar['height'] >= h-2, bar
+
+            if args.screenshots and lang=='ug' and w in (390,1100,1440,1600):
                 args.screenshots.mkdir(parents=True,exist_ok=True)
                 page.evaluate('document.fonts.ready')
                 page.locator('.chat-message-scroll').evaluate('el=>el.scrollTop=0')
@@ -71,7 +109,7 @@ try:
             draft=page.locator('#chat-user-input-textarea')
             expect(draft).not_to_have_value('')
             assert not calls,'Starter unexpectedly sent a message'
-            if args.screenshots and lang=='ug' and w in (390,1440):
+            if args.screenshots and lang=='ug' and w in (390,1100,1440,1600):
                 draft.fill('')
                 draft.blur()
                 page.screenshot(path=str(args.screenshots/f'chat-empty-{w}-{theme}.png'),animations='disabled')
