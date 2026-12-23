@@ -1,3 +1,4 @@
+import { upgradeProjectTemplates } from './data/projectTemplates';
 import { chatFailureText } from './utils/chatFailure';
 import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
@@ -336,12 +337,12 @@ function WorkspaceApp() {
   });
 
   // Project Blueprints
-  const [blueprints, setBlueprints] = useState<ProjectBlueprint[]>(() => {
+  const [blueprints] = useState<ProjectBlueprint[]>(() => {
     const saved = appStorage.getItem('app_project_blueprints');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return upgradeProjectTemplates(parsed);
       } catch (e) {}
     }
     return INITIAL_PROJECT_BLUEPRINTS;
@@ -892,11 +893,6 @@ function WorkspaceApp() {
     setDocs((prev) => prev.filter((d) => d.id !== id));
   };
 
-  // Project Blueprint Handlers
-  const handleAddProjectBlueprint = (bp: ProjectBlueprint) => {
-    setBlueprints((prev) => [bp, ...prev]);
-  };
-
   // Habits Handlers
   const handleToggleHabitToday = (id: string) => {
     const todayStr = localDay();
@@ -1315,7 +1311,6 @@ function WorkspaceApp() {
           <ProjectsHubView
             lang={lang}
             blueprints={blueprints}
-            onAddBlueprint={handleAddProjectBlueprint}
           />
         )}
 
