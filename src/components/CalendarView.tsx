@@ -33,6 +33,12 @@ const formDraft=(date:string):Draft=>({title:'',date,startTime:'09:00',endTime:'
 export const CalendarView:React.FC<CalendarViewProps> = ({lang,events,tasks,onToggleEvent,onDeleteEvent,onBulkSetEvents})=>{
   const t=TRANSLATIONS[lang]||TRANSLATIONS.en, c=ui[lang]||ui.en;
   const rtl=lang==='ug'||lang==='ar';
+  const compact = {
+    ug:{title:'ئەقلىي كالېندار',ai:'AI پىلان',day:'كۈن (.ics)',all:'ھەممىسى (.ics)'},
+    en:{title:'Smart Calendar',ai:'AI plan',day:'Day (.ics)',all:'All (.ics)'},
+    tr:{title:'Akıllı Takvim',ai:'AI planı',day:'Gün (.ics)',all:'Tümü (.ics)'},
+    ar:{title:'تقويم ذكي',ai:'خطة AI',day:'اليوم (.ics)',all:'الكل (.ics)'}
+  }[lang];
   const [selectedDate,setSelectedDate]=useState(()=>localDay());
   const [filter,setFilter]=useState<string>('all');
   const [allHours,setAllHours]=useState(false);
@@ -145,12 +151,12 @@ export const CalendarView:React.FC<CalendarViewProps> = ({lang,events,tasks,onTo
   </article>;
   return <div id="calendar-view-container" className="space-y-4 min-w-0 pb-12">
     <header className={card+' flex flex-wrap justify-between gap-3 items-center'}>
-      <div className="min-w-0"><h1 className="text-xl font-bold flex gap-2 items-center"><CalendarDays className="text-indigo-600 shrink-0"/>{t.calendarTitle}</h1><p className="text-sm text-slate-500">{t.calendarDesc}</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button id="add-calendar-event-btn" className="min-h-10 rounded-xl px-3 bg-indigo-600 text-white flex gap-2 items-center" onClick={()=>openForm()}><Plus size={16}/>{t.addEvent}</button>
-        <button id="ai-optimize-schedule-btn" className={button+' flex gap-2 items-center disabled:opacity-50'} disabled={loading||!unscheduled.length} onClick={optimize}><Sparkles size={16}/>{loading?t.optimizingSchedule:t.aiOptimizeSchedule}</button>
-        <button title="Export .ics" aria-label={c.exportDay} className={button+' flex gap-2 items-center'} disabled={!dayEvents.some(validCalendarTime)} onClick={()=>exportIcs(false)}><Download size={16}/>{c.exportDay}</button>
-        <button className={button} disabled={!events.some(validCalendarTime)} onClick={()=>exportIcs(true)}>{c.exportAll}</button>
+      <div className="min-w-0"><h1 className="text-lg sm:text-xl font-bold flex gap-2 items-center"><CalendarDays className="text-indigo-600 shrink-0"/><span className="sm:hidden">{compact.title}</span><span className="hidden sm:inline">{t.calendarTitle}</span></h1><p className="text-sm text-slate-500">{t.calendarDesc}</p></div>
+      <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+        <button id="add-calendar-event-btn" className="min-h-10 rounded-xl px-2 sm:px-3 bg-indigo-600 text-white flex gap-1.5 items-center justify-center text-sm" onClick={()=>openForm()}><Plus size={16}/>{t.addEvent}</button>
+        <button id="ai-optimize-schedule-btn" aria-label={loading?t.optimizingSchedule:t.aiOptimizeSchedule} className={button+' flex gap-1.5 items-center justify-center disabled:opacity-50'} disabled={loading||!unscheduled.length} onClick={optimize}><Sparkles size={16}/><span className='hidden sm:inline'>{loading?t.optimizingSchedule:t.aiOptimizeSchedule}</span><span className='sm:hidden'>{loading?'…':compact.ai}</span></button>
+        <button title="Export .ics" aria-label={c.exportDay} className={button+' flex gap-1.5 items-center justify-center'} disabled={!dayEvents.some(validCalendarTime)} onClick={()=>exportIcs(false)}><Download size={16}/><span className='hidden sm:inline'>{c.exportDay}</span><span className='sm:hidden'>{compact.day}</span></button>
+        <button aria-label={c.exportAll} className={button} disabled={!events.some(validCalendarTime)} onClick={()=>exportIcs(true)}><span className="hidden sm:inline">{c.exportAll}</span><span className="sm:hidden">{compact.all}</span></button>
       </div>
     </header>
     <p className="text-xs text-slate-500">{c.privacy}</p>
