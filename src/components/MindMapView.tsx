@@ -72,7 +72,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           id: `mm-${Date.now()}`,
           title: data.root.label || aiTopic,
           topic: aiTopic,
-          root: data.root,
+          root: assignUniqueNodeIds(data.root, 'ai-root'),
           createdAt: new Date().toISOString().slice(0, 10),
         };
         onAddMindMap(newMap);
@@ -85,6 +85,16 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
       setIsGenerating(false);
     }
   };
+
+  // Generated IDs are model output, not stable identifiers. Normalize before editing.
+  const assignUniqueNodeIds = (node: MindMapNode, path: string): MindMapNode => ({
+    id: path,
+    label: node.label,
+    description: typeof node.description === 'string' ? node.description : undefined,
+    color: typeof node.color === 'string' ? node.color : '#6366f1',
+    expanded: node.expanded !== false,
+    children: node.children?.map((child, i) => assignUniqueNodeIds(child, path + '-' + i)),
+  });
 
   const toggleNodeExpansion = (nodeId: string) => {
     if (!activeMap) return;
@@ -179,7 +189,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
   // Node Component
   const RenderTreeNode: React.FC<{ node: MindMapNode; depth: number }> = ({ node, depth }) => {
     const hasChildren = node.children && node.children.length > 0;
-    const isExpanded = node.expanded !== false;
+    const isExpanded = !!searchFilter.trim() || node.expanded !== false;
     const [isEditing, setIsEditing] = useState(false);
     const [labelInput, setLabelInput] = useState(node.label);
 
@@ -195,12 +205,16 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
         if (n.children) return { ...n, children: n.children.map(renameRecursive) };
         return n;
       };
-      onUpdateMindMap({ ...activeMap, root: renameRecursive(activeMap.root) });
+      onUpdateMindMap({
+        ...activeMap,
+        title: node.id === activeMap.root.id ? labelInput.trim() : activeMap.title,
+        root: renameRecursive(activeMap.root),
+      });
       setIsEditing(false);
     };
 
     return (
-      <div className={`relative pl-4 sm:pl-6 my-2 ${matchesSearch ? 'opacity-100' : 'opacity-30'}`}>
+      <div className="relative pl-4 sm:pl-6 my-2">
         {/* Branch connector lines */}
         {depth > 0 && (
           <div className="absolute left-0 top-4 w-4 sm:w-6 h-[2px] bg-slate-300 dark:bg-slate-700" />
@@ -212,6 +226,9 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           {hasChildren ? (
             <button
               onClick={() => toggleNodeExpansion(node.id)}
+              disabled={!!searchFilter.trim()}
+              aria-expanded={isExpanded}
+              aria-label={isExpanded ? (lang==='ug'?'تارماقلارنى يىغىش':'Collapse branches') : (lang==='ug'?'تارماقلارنى ئېچىش':'Expand branches')}
               className="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs shrink-0 cursor-pointer"
             >
               {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -222,7 +239,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
 
           {/* Node pill */}
           <div
-            className={`px-3.5 py-2 rounded-2xl border transition-all flex flex-wrap items-center gap-2 min-w-0 ${
+            className={`px-3.5 py-2 rounded-2xl border transition-all flex flex-wrap items-center gap-2 min-w-0 break-words ${matchesSearch ? 'opacity-100' : 'opacity-30'} ${
               depth === 0
                 ? 'bg-indigo-600 text-white font-bold text-sm shadow-md border-indigo-500'
                 : depth === 1
@@ -325,6 +342,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={handleExportText}
+              disabled={!activeMap}
               className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs backdrop-blur-md transition-all cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -369,7 +387,7 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
           {mindMaps.map((map) => (
             <button
               key={map.id}
-              onClick={() => setActiveMapId(map.id)}
+              onClick={() => {setActiveMapId(map.id);setConfirmMapId(null);setSearchFilter('');}}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                 map.id === activeMap?.id
                   ? 'bg-teal-600 text-white'
@@ -415,10 +433,9 @@ export const MindMapView: React.FC<MindMapViewProps> = ({
       {/* Interactive Visual Canvas Container */}
       <div
         className="p-6 sm:p-10 rounded-3xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 shadow-inner overflow-x-auto min-h-[480px]"
-        style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top left' }}
       >
         {activeMap ? (
-          <RenderTreeNode node={activeMap.root} depth={0} />
+          <div style={{zoom: zoomLevel / 100}}><RenderTreeNode node={activeMap.root} depth={0} /></div>
         ) : (
           <div className="p-12 text-center text-slate-400">
             {lang === 'ug' ? 'پىكىر خەرىتىسى تېپىلمىدى' : 'No mind map available'}

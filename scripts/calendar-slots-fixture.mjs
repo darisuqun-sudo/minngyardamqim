@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {findFreeCalendarSlot} from '../src/utils/calendarSlots.ts';
+const date='2026-12-23';
+const event=(startTime,endTime,day=date,category='health')=>({date:day,startTime,endTime,category,id:startTime,title:'test',color:'#123456'});
+assert.deepEqual(findFreeCalendarSlot([],date,120),{startTime:'09:00',endTime:'11:00'});
+assert.deepEqual(findFreeCalendarSlot([event('08:00','11:45')],date,60),{startTime:'11:45',endTime:'12:45'});
+assert.deepEqual(findFreeCalendarSlot([event('10:00','11:00'),event('09:30','10:30'),event('11:30','12:00')],date,90),{startTime:'12:00',endTime:'13:30'});
+assert.deepEqual(findFreeCalendarSlot([event('08:00','18:10','2026-12-24')],date,60),{startTime:'09:00',endTime:'10:00'});
+assert.equal(findFreeCalendarSlot([event('08:00','19:00')],date,30),null);
+assert.equal(findFreeCalendarSlot([event('09:00','17:59')],date,480),null);
+assert.equal(findFreeCalendarSlot([],date,-3),null);
+console.log('PASS calendar free slot: exact duration, blocked intervals despite category filter, overlapping legacy intervals, date scope, full day, and invalid duration.');

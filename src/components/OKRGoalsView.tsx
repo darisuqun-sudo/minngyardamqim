@@ -1,4 +1,6 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
+import { goalStatus, hasMeasurement, keyResultProgress, setMeasuredValue, toggleMilestone, withKeyResults } from '../utils/okrProgress';
+import { localDay } from '../utils/workspaceDates';
 import React, { useState } from 'react';
 import {
   Target,
@@ -23,7 +25,7 @@ import { OKRGoal, OKRKeyResult, OKRMilestone, AppLanguage, TaskItem } from '../t
 interface OKRGoalsViewProps {
   okrGoals: OKRGoal[];
   onAddGoal: (goal: OKRGoal) => void;
-  onUpdateGoal: (goal: OKRGoal) => void;
+  onUpdateGoal: (goalId: string, update: (latest: OKRGoal) => OKRGoal) => void;
   onDeleteGoal: (id: string) => void;
   onAddTask: (task: TaskItem) => void;
   language: AppLanguage;
@@ -45,7 +47,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   const [showAiModal, setShowAiModal] = useState(false);
   const [objectiveInput, setObjectiveInput] = useState('');
   const [categoryInput, setCategoryInput] = useState<OKRGoal['category']>('project');
-  const [quarterInput, setQuarterInput] = useState('2026 Q3-Q4');
+  const [quarterInput, setQuarterInput] = useState(() => { const now = new Date(); return `${now.getFullYear()} Q${Math.floor(now.getMonth() / 3) + 1}`; });
   const [isGenerating, setIsGenerating] = useState(false);
   const [addedMilestoneId, setAddedMilestoneId] = useState<string | null>(null);
 
@@ -73,7 +75,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
         id, title: data.title, objective: objectiveInput.trim(), quarter: quarterInput,
         category: categoryInput, status: 'on-track', dueDate: data.dueDate,
         aiStrategicAdvice: typeof data.aiStrategicAdvice === 'string' ? data.aiStrategicAdvice : '',
-        createdAt: new Date().toISOString().split('T')[0],
+        createdAt: localDay(),
         keyResults: data.keyResults.map((kr: any, i: number) => ({
           id: id + '-kr-' + i, title: kr.title, currentValue: 0, targetValue: kr.targetValue,
           unit: kr.unit, progressPercentage: 0,
@@ -92,26 +94,11 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   };
 
   const handleToggleMilestone = (goal: OKRGoal, krId: string, milestoneId: string) => {
-    const updatedKeyResults = goal.keyResults.map((kr) => {
-      if (kr.id !== krId) return kr;
-      const updatedMilestones = kr.milestones.map((m) =>
-        m.id === milestoneId ? { ...m, completed: !m.completed } : m
-      );
-      const completedCount = updatedMilestones.filter((m) => m.completed).length;
-      const totalCount = updatedMilestones.length;
-      const calcProgress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : kr.progressPercentage;
+    onUpdateGoal(goal.id, latest => withKeyResults(latest, latest.keyResults.map(kr => kr.id === krId ? toggleMilestone(kr, milestoneId) : kr)));
+  };
 
-      return {
-        ...kr,
-        milestones: updatedMilestones,
-        progressPercentage: calcProgress,
-      };
-    });
-
-    onUpdateGoal({
-      ...goal,
-      keyResults: updatedKeyResults,
-    });
+  const handleMeasuredValue = (goal: OKRGoal, krId: string, currentValue: number) => {
+    onUpdateGoal(goal.id, latest => withKeyResults(latest, latest.keyResults.map(kr => kr.id === krId ? setMeasuredValue(kr, currentValue) : kr)));
   };
 
   const handlePushMilestoneToTasks = (milestone: OKRMilestone) => {
@@ -122,7 +109,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
       priority: 'high',
       category: 'planning',
       createdAt: new Date().toISOString(),
-      dueDate: milestone.dueDate || new Date().toISOString().split('T')[0],
+      dueDate: milestone.dueDate || localDay(),
     };
     onAddTask(newTask);
     setAddedMilestoneId(milestone.id);
@@ -131,7 +118,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
 
   const filteredGoals = okrGoals.filter((g) => {
     const matchCat = selectedCategory === 'all' || g.category === selectedCategory;
-    const matchStatus = selectedStatus === 'all' || g.status === selectedStatus;
+    const matchStatus = selectedStatus === 'all' || goalStatus(g) === selectedStatus;
     return matchCat && matchStatus;
   });
 
@@ -233,9 +220,9 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
         </div>
 
         {/* Status Filters */}
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-neutral-400 text-[11px]">{language === 'ug' ? 'ھالىتى:' : 'Status:'}</span>
-          {(['all', 'on-track', 'at-risk', 'completed'] as const).map((st) => (
+          {(['all', 'on-track', 'at-risk', 'behind', 'completed'] as const).map((st) => (
             <button
               key={st}
               onClick={() => setSelectedStatus(st)}
@@ -271,7 +258,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
             const avgProgress =
               goal.keyResults.length > 0
                 ? Math.round(
-                    goal.keyResults.reduce((acc, kr) => acc + kr.progressPercentage, 0) /
+                    goal.keyResults.reduce((acc, kr) => acc + keyResultProgress(kr), 0) /
                       goal.keyResults.length
                   )
                 : 0;
@@ -286,7 +273,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100 dark:border-neutral-700/60">
                   <div>
                     <div className="flex items-center gap-2 mb-1.5">
-                      {getStatusBadge(goal.status)}
+                      {getStatusBadge(goalStatus(goal))}
                       <span className="px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-700/60 text-neutral-600 dark:text-neutral-300 text-xs font-mono">
                         {goal.quarter}
                       </span>
@@ -340,15 +327,40 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                             {kr.title}
                           </h5>
                           <span className="text-xs font-bold text-amber-600 dark:text-amber-400 font-mono shrink-0">
-                            {kr.progressPercentage}%
+                            {keyResultProgress(kr)}%
                           </span>
                         </div>
+
+                        <label className="block space-y-1 text-xs text-neutral-600 dark:text-neutral-300">
+                          <span>{language === 'ug' ? 'ئۆلچەنگەن ئەمەلىي قىممەت' : 'Measured current value'} ({kr.unit})</span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              aria-label={`${language === 'ug' ? 'ئۆلچەنگەن ئەمەلىي قىممەت' : 'Measured current value'}: ${kr.title}`}
+                              key={`${kr.id}-${kr.currentValue}-${hasMeasurement(kr)}`}
+                              defaultValue={hasMeasurement(kr) ? kr.currentValue : ''}
+                              onBlur={e => {
+                                const raw = e.currentTarget.value;
+                                const value = e.currentTarget.valueAsNumber;
+                                if (raw.trim() && Number.isFinite(value) && value >= 0) handleMeasuredValue(goal, kr.id, value);
+                                else e.currentTarget.value = hasMeasurement(kr) ? String(kr.currentValue) : '';
+                              }}
+                              onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                              placeholder={language === 'ug' ? 'قىممەتنى كىرگۈزۈڭ' : 'Enter value'}
+                              className="min-w-0 w-28 px-2 py-1 rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800"
+                            />
+                            <span>/ {kr.targetValue} {kr.unit}</span>
+                          </div>
+                        </label>
+                        {!hasMeasurement(kr) && <p className="text-[11px] text-neutral-500">{language === 'ug' ? 'ھازىر باسقۇچلارنىڭ ئىلگىرىلىشىنى كۆرسىتىدۇ؛ ئەمەلىي قىممەتنى ئۆزىڭىز كىرگۈزۈڭ.' : 'Progress currently follows milestones until you enter a measured value.'}</p>}
 
                         {/* Progress Bar */}
                         <div className="w-full bg-neutral-200 dark:bg-neutral-700 rounded-full h-2 overflow-hidden">
                           <div
                             className="bg-gradient-to-r from-amber-500 to-orange-500 h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${kr.progressPercentage}%` }}
+                            style={{ width: `${keyResultProgress(kr)}%` }}
                           ></div>
                         </div>
 

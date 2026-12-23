@@ -1,5 +1,5 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Globe,
   BookOpen,
@@ -30,7 +30,17 @@ interface LanguageTutorViewProps {
 export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
-  const [toolError, setToolError] = useState(false);
+  const [lessonError, setLessonError] = useState(false);
+  const [grammarError, setGrammarError] = useState(false);
+  const lessonRequest = useRef<AbortController | null>(null);
+  const grammarRequest = useRef<AbortController | null>(null);
+  const speechRun = useRef(0);
+  useEffect(() => () => {
+    lessonRequest.current?.abort();
+    grammarRequest.current?.abort();
+    ++speechRun.current;
+    stopSpeakingAi();
+  }, []);
   const [targetLang, setTargetLang] = useState<'en' | 'tr' | 'ar'>('en');
   const [level, setLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
   const [topic, setTopic] = useState<string>('Daily Tech & Work Conversation');
@@ -58,75 +68,91 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
     { id: 'academic', labelUg: '🎓 ئۇنىۋېرسىتېت & ئىمتىھان', labelEn: 'Academic', prompt: 'University Studies & Academic Research' },
   ];
 
-  // Fetch or generate lesson
-  const fetchLesson = async (chosenTopic = topic, chosenLang = targetLang, chosenLevel = level) => {
-    setToolError(false);
+  const resetLesson = () => {
+    lessonRequest.current?.abort();
+    lessonRequest.current = null;
+    setIsLoadingLesson(false);
+    setLessonError(false);
     setLesson(null);
+    setSelectedAnswers({});
+    setQuizSubmitted(false);
+    setQuizScore(0);
+    ++speechRun.current;
+    stopSpeakingAi();
+    setPlayingWordId(null);
+  };
+  const resetGrammar = () => {
+    grammarRequest.current?.abort();
+    grammarRequest.current = null;
+    setGrammarResult(null);
+    setIsCheckingGrammar(false);
+    setGrammarError(false);
+  };
+
+  // AI work starts only after a deliberate generate click, not on navigation or
+  // changing the chosen topic/language/level. Never show a stale response.
+  const fetchLesson = async () => {
+    if (lessonRequest.current) return;
+    resetLesson();
+    const request = new AbortController();
+    lessonRequest.current = request;
     setIsLoadingLesson(true);
     try {
       const res = await fetch('/api/language-tutor/generate-lesson', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetLanguage: chosenLang,
-          level: chosenLevel,
-          topic: chosenTopic,
-          userLang: lang,
-        }),
+        body: JSON.stringify({ targetLanguage: targetLang, level, topic, userLang: lang }),
+        signal: request.signal,
       });
       const data = await readToolResult(res, 'language-tutor/generate-lesson');
-      setLesson(data);
-      // Reset quiz
-      setSelectedAnswers({});
-      setQuizSubmitted(false);
-      setQuizScore(0);
-    } catch (err) {
-      setToolError(true);
+      if (lessonRequest.current === request) setLesson(data);
+    } catch {
+      if (lessonRequest.current === request && !request.signal.aborted) setLessonError(true);
     } finally {
-      setIsLoadingLesson(false);
+      if (lessonRequest.current === request) {
+        lessonRequest.current = null;
+        setIsLoadingLesson(false);
+      }
     }
   };
 
-  useEffect(() => {
-    fetchLesson();
-  }, [targetLang, level]);
-
   const handleSpeak = async (text: string, id: string) => {
+    const run = ++speechRun.current;
     stopSpeakingAi();
+    if (id === playingWordId) { setPlayingWordId(null); return; }
     setPlayingWordId(id);
-    try {
-      await speakTextAi(text, targetLang as any, {
-        onEnd: () => setPlayingWordId(null),
-        onError: () => setPlayingWordId(null),
-      });
-    } catch {
-      setPlayingWordId(null);
-    }
+    const finish = () => { if (run === speechRun.current) setPlayingWordId(null); };
+    try { await speakTextAi(text, targetLang, { onEnd: finish, onError: finish }); }
+    catch { finish(); }
   };
 
   const handleCheckGrammar = async () => {
-    if (!userGrammarInput.trim()) return;
-    setToolError(false);
-    setGrammarResult(null);
+    if (!userGrammarInput.trim() || grammarRequest.current) return;
+    resetGrammar();
+    const request = new AbortController();
+    grammarRequest.current = request;
     setIsCheckingGrammar(true);
     try {
       const res = await fetch('/api/language-tutor/check-grammar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: userGrammarInput,
-          targetLanguage: targetLang,
-          userLang: lang,
-        }),
+        body: JSON.stringify({ text: userGrammarInput, targetLanguage: targetLang, userLang: lang }),
+        signal: request.signal,
       });
       const data = await readToolResult(res, 'language-tutor/check-grammar');
-      setGrammarResult(data);
-    } catch (e) {
-      setToolError(true);
+      if (grammarRequest.current === request) setGrammarResult(data);
+    } catch {
+      if (grammarRequest.current === request && !request.signal.aborted) setGrammarError(true);
     } finally {
-      setIsCheckingGrammar(false);
+      if (grammarRequest.current === request) {
+        grammarRequest.current = null;
+        setIsCheckingGrammar(false);
+      }
     }
   };
+  const quizOptions = (translation: string) => [
+    translation, ...Array.from(new Set(lesson?.dailyWords.map(word => word.translation))).filter(value => value !== translation).slice(0, 3)
+  ].sort();
 
   const targetLangLabels = {
     en: { name: 'English', native: 'English', flag: '🇬🇧', defaultPlaceholder: 'Write a sentence in English to check grammar (e.g., I has finished my work yesterday)...' },
@@ -136,7 +162,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
 
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
-      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
+      {(activeSubTab === 'grammarChecker' ? grammarError : lessonError) && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-indigo-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-500/10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -163,7 +189,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
               return (
                 <button
                   key={lKey}
-                  onClick={() => setTargetLang(lKey)}
+                  onClick={() => { if (targetLang !== lKey) { resetLesson(); resetGrammar(); setTargetLang(lKey); } }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-white text-slate-900 shadow-md scale-105'
@@ -185,7 +211,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
             {(['beginner', 'intermediate', 'advanced'] as const).map((lvl) => (
               <button
                 key={lvl}
-                onClick={() => setLevel(lvl)}
+                onClick={() => { if (level !== lvl) { resetLesson(); setLevel(lvl); } }}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
                   level === lvl ? 'bg-white text-teal-800 font-bold shadow-xs' : 'bg-black/20 text-white/80 hover:bg-black/30'
                 }`}
@@ -207,8 +233,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
               <button
                 key={pt.id}
                 onClick={() => {
-                  setTopic(pt.prompt);
-                  fetchLesson(pt.prompt, targetLang, level);
+                  if (topic !== pt.prompt) { resetLesson(); setTopic(pt.prompt); }
                 }}
                 className={`px-2.5 py-1 rounded-lg text-xs transition-all cursor-pointer ${
                   topic === pt.prompt ? 'bg-amber-400 text-slate-900 font-bold' : 'bg-white/15 text-white hover:bg-white/25'
@@ -281,10 +306,13 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
           title="Refresh lesson"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoadingLesson ? 'animate-spin' : ''}`} />
-          <span>{lang === 'ug' ? 'يېڭىلاش' : 'Generate New'}</span>
+          <span>{isLoadingLesson ? (lang === 'ug' ? 'تەييارلىنىۋاتىدۇ...' : 'Generating...') : (lang === 'ug' ? 'دەرس تەييارلاش' : 'Generate Lesson')}</span>
         </button>
       </div>
 
+      {activeSubTab !== 'grammarChecker' && !lesson && <p role="status" className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-sm">
+        {isLoadingLesson ? (lang === 'ug' ? 'دەرس تەييارلىنىۋاتىدۇ...' : 'Generating your lesson...') : (lang === 'ug' ? 'تىل، دەرىجە ۋە تېمىنى تاللاپ، دەرس تەييارلاش كۇنۇپكىسىنى بېسىڭ.' : 'Choose a language, level and topic, then select Generate Lesson.')}
+      </p>}
       {/* 1. Vocabulary Sub-Tab */}
       {activeSubTab === 'vocabulary' && (
         <div className="space-y-6">
@@ -463,7 +491,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
             <textarea
               rows={6}
               value={userGrammarInput}
-              onChange={(e) => setUserGrammarInput(e.target.value)}
+              onChange={(e) => { resetGrammar(); setUserGrammarInput(e.target.value); }}
               placeholder={targetLangLabels[targetLang].defaultPlaceholder}
               className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
             />
@@ -603,11 +631,8 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
 
           <div className="space-y-6">
             {lesson?.dailyWords?.map((wordItem, qIdx) => {
-              // Generate mock options: correct one + 3 other word translations
               const correctOption = wordItem.translation;
-              const allTranslations = lesson.dailyWords.map((w) => w.translation);
-              const otherOptions = allTranslations.filter((t) => t !== correctOption);
-              const options = [correctOption, ...otherOptions.slice(0, 3)].sort();
+              const options = quizOptions(correctOption);
 
               const userPick = selectedAnswers[qIdx];
               return (
@@ -653,8 +678,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
                 onClick={() => {
                   let score = 0;
                   lesson?.dailyWords?.forEach((w, idx) => {
-                    const allTranslations = lesson.dailyWords.map((item) => item.translation);
-                    const options = [w.translation, ...allTranslations.filter((t) => t !== w.translation).slice(0, 3)].sort();
+                    const options = quizOptions(w.translation);
                     if (options[selectedAnswers[idx]] === w.translation) {
                       score++;
                     }
@@ -662,7 +686,7 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
                   setQuizScore(score);
                   setQuizSubmitted(true);
                 }}
-                disabled={Object.keys(selectedAnswers).length < (lesson?.dailyWords?.length || 1)}
+                disabled={!lesson || Object.keys(selectedAnswers).length < lesson.dailyWords.length || new Set(lesson.dailyWords.map(w => w.translation)).size < 2}
                 className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 disabled:opacity-50 cursor-pointer"
               >
                 {lang === 'ug' ? 'نەتىجىنى تاپشۇرۇش' : 'Submit Quiz'}

@@ -1,4 +1,4 @@
-import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { localDay, recordedHabitStreak } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
@@ -59,7 +59,14 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   // New Transaction Form
   const [txTitle, setTxTitle] = useState('');
-  const [txAmount, setTxAmount] = useState<number>(50);
+  const [txAmount, setTxAmount] = useState('50');
+  const [txError, setTxError] = useState<'title' | 'amount' | null>(null);
+  const txMessages = {
+    ug: { title: 'سودا خاتىرىسىنىڭ نامىنى كىرگۈزۈڭ.', amount: 'كەم دېگەندە 0.01 دوللار، ئەڭ كۆپ بولغاندا ئىككى ئونلۇق خانىلىق توغرا سومما كىرگۈزۈڭ.' },
+    en: { title: 'Enter a transaction title.', amount: 'Enter a valid amount of at least $0.01 with no more than two decimal places.' },
+    tr: { title: 'İşlem için bir başlık girin.', amount: 'En az 0,01 dolar ve en fazla iki ondalık basamak içeren geçerli bir tutar girin.' },
+    ar: { title: 'أدخل عنوان المعاملة.', amount: 'أدخل مبلغًا صالحًا لا يقل عن 0.01 دولار وبحد أقصى منزلتين عشريتين.' },
+  }[lang];
   const [txType, setTxType] = useState<'income' | 'expense'>('expense');
   const [txCategory, setTxCategory] = useState<FinanceTransaction['category']>('software');
   const [txNote, setTxNote] = useState('');
@@ -85,7 +92,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
     if (!habitTitle.trim()) return;
 
     onAddHabit({
-      title: habitTitle,
+      title: habitTitle.trim(),
       frequency: 'daily',
       category: habitCategory,
       icon: 'sparkles',
@@ -98,11 +105,28 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   const handleCreateTx = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!txTitle.trim() || txAmount <= 0) return;
+    if (!txTitle.trim()) {
+      setTxError('title');
+      return;
+    }
+    // Preserve what the user typed. Parse integer cents from the decimal
+    // string, instead of silently coercing malformed text or rounding it.
+    const value = txAmount.trim().replace(',', '.');
+    if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) {
+      setTxError('amount');
+      return;
+    }
+    const [whole, fraction = ''] = value.split('.');
+    const cents = Number((whole || '0') + fraction.padEnd(2, '0'));
+    const amount = cents / 100;
+    if (!Number.isSafeInteger(cents) || cents < 1 || Math.round(amount * 100) !== cents) {
+      setTxError('amount');
+      return;
+    }
 
     onAddTransaction({
-      title: txTitle,
-      amount: txAmount,
+      title: txTitle.trim(),
+      amount,
       type: txType,
       category: txCategory,
       date: todayStr,
@@ -110,13 +134,15 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
     });
 
     setTxTitle('');
-    setTxAmount(50);
+    setTxAmount('50');
+    setTxError(null);
     setTxNote('');
     setShowAddTxModal(false);
   };
 
   const handleGetAiAdvice = async () => {
     setToolError(false);
+    setAdviceResult(null);
     setIsAdvising(true);
     try {
       const res = await fetch('/api/finance-advisor', {
@@ -138,13 +164,13 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
 
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + t.amount, 0);
+    .reduce((acc, t) => acc + Math.round(t.amount*100), 0) / 100;
 
   const totalExpense = transactions
     .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + t.amount, 0);
+    .reduce((acc, t) => acc + Math.round(t.amount*100), 0) / 100;
 
-  const netSavings = totalIncome - totalExpense;
+  const netSavings = Math.round((totalIncome-totalExpense)*100)/100;
 
   return (
     <div id="habits-finance-container" className="space-y-6 pb-12">
@@ -213,6 +239,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {habits.map((habit) => {
               const isCompletedToday = habit.completedDates.includes(todayStr);
+              const {streak,bestStreak} = recordedHabitStreak(habit.completedDates,todayStr,habit.frequency);
               return (
                 <div
                   key={habit.id}
@@ -244,11 +271,11 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
                         <Flame className="w-5 h-5 fill-amber-500" />
-                        <span className="text-lg font-extrabold font-mono">{habit.streak}</span>
+                        <span className="text-lg font-extrabold font-mono">{streak}</span>
                         <span className="text-[10px] uppercase text-slate-400">days</span>
                       </div>
                       <span className="text-[11px] text-slate-400 font-mono">
-                        (Best: {habit.bestStreak}d)
+                        (Best: {bestStreak}d)
                       </span>
                     </div>
 
@@ -282,7 +309,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <ArrowUpRight className="w-4 h-4 text-emerald-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-                ${totalIncome.toLocaleString()}
+                ${totalIncome.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
 
@@ -292,7 +319,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <ArrowDownLeft className="w-4 h-4 text-red-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-red-600 dark:text-red-400">
-                ${totalExpense.toLocaleString()}
+                ${totalExpense.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
 
@@ -302,7 +329,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 <TrendingUp className="w-4 h-4 text-indigo-500" />
               </div>
               <p className="text-2xl font-extrabold font-mono text-indigo-600 dark:text-indigo-400">
-                ${netSavings.toLocaleString()}
+                ${netSavings.toLocaleString(undefined,{maximumFractionDigits:2})}
               </p>
             </div>
           </div>
@@ -319,7 +346,7 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
             </button>
 
             <button
-              onClick={() => setShowAddTxModal(true)}
+              onClick={() => { setTxError(null); setShowAddTxModal(true); }}
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-sm transition-all"
             >
               <Plus className="w-4 h-4" />
@@ -486,16 +513,19 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
               {t.addTransaction}
             </h3>
 
-            <form onSubmit={handleCreateTx} className="space-y-3">
+            <form onSubmit={handleCreateTx} noValidate className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label htmlFor="transaction-title" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Description / Title
                 </label>
                 <input
+                  id="transaction-title"
                   type="text"
                   required
                   value={txTitle}
-                  onChange={(e) => setTxTitle(e.target.value)}
+                  aria-invalid={txError === 'title'}
+                  aria-describedby={txError === 'title' ? 'transaction-validation-error' : undefined}
+                  onChange={(e) => { setTxTitle(e.target.value); if (txError === 'title') setTxError(null); }}
                   placeholder="e.g. Freelance project milestone 1"
                   className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                 />
@@ -516,15 +546,18 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label htmlFor="transaction-amount" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Amount ($)
                   </label>
                   <input
-                    type="number"
-                    min="1"
+                    id="transaction-amount"
+                    type="text"
+                    inputMode="decimal"
                     required
                     value={txAmount}
-                    onChange={(e) => setTxAmount(parseFloat(e.target.value) || 0)}
+                    aria-invalid={txError === 'amount'}
+                    aria-describedby={txError === 'amount' ? 'transaction-validation-error' : undefined}
+                    onChange={(e) => { setTxAmount(e.target.value); if (txError === 'amount') setTxError(null); }}
                     className="w-full mt-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono"
                   />
                 </div>
@@ -549,10 +582,11 @@ export const HabitsAndFinanceView: React.FC<HabitsAndFinanceViewProps> = ({
                 </select>
               </div>
 
+              {txError && <p id="transaction-validation-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{txMessages[txError]}</p>}
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddTxModal(false)}
+                  onClick={() => { setTxError(null); setShowAddTxModal(false); }}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   Cancel

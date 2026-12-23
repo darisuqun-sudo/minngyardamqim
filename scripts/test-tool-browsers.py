@@ -1,0 +1,43 @@
+"""Run the isolated 23-tool browser regression suite against the built dist directory.
+
+Install Playwright and its Chromium browser first, or set CHROMIUM_PATH to an
+existing compatible executable. Tests serve dist on loopback and mock all APIs.
+"""
+import os
+from pathlib import Path
+import subprocess
+import sys
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = [
+    "productivity-browser-audit.py",
+    "creation-tools-browser-fixture.py",
+    "planning-tools-browser.py",
+    "personal-tools-browser.py",
+    "export-backup-browser.py",
+    "standup-race-browser.py",
+    "web-reader-review-browser.py",
+]
+
+def main():
+    if not (ROOT / "dist/index.html").is_file():
+        raise SystemExit("Build first: npm run build:vercel")
+    env = os.environ.copy()
+    override = env.get("CHROMIUM_PATH") or env.get("CHROMIUM_EXECUTABLE")
+    if override:
+        chromium = Path(override)
+    else:
+        with sync_playwright() as playwright:
+            chromium = Path(playwright.chromium.executable_path)
+    if not chromium.is_file():
+        raise SystemExit("No Chromium found. Run python -m playwright install chromium or set CHROMIUM_PATH.")
+    env["CHROMIUM_PATH"] = str(chromium.resolve())
+    env["CHROMIUM_EXECUTABLE"] = env["CHROMIUM_PATH"]
+    for name in SCRIPTS:
+        print(f"=== {name} ===", flush=True)
+        subprocess.run([sys.executable, "-u", str(ROOT / "scripts" / name)], cwd=ROOT, env=env, check=True)
+    print(f"PASS: {len(SCRIPTS)} isolated browser suites", flush=True)
+
+if __name__ == "__main__":
+    main()

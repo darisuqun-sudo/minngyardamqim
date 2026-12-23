@@ -382,6 +382,8 @@ export interface OKRKeyResult {
   id: string;
   title: string;
   currentValue: number;
+  /** Distinguishes explicit measurement from legacy milestone-only tracking. */
+  measurementRecorded?: boolean;
   targetValue: number;
   unit: string;
   progressPercentage: number;

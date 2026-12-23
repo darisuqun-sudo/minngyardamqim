@@ -142,13 +142,13 @@ try{
  }finally{paused.closeAllConnections();paused.close();process.env.VISITOR_VERIFIED_EMAIL_ENABLED=previous}
  console.log('PASS verified email signup/eight-digit OTP/login/recovery/reset with no cookie before password login, invalid/reused codes, auto-confirm rejection, old UUID and vault preserved.');
 }finally{server.closeAllConnections();server.close();globalThis.fetch=original}
-const source=await readFile('public/assets/account-vault-v1.js','utf8');
+const source=await readFile('public/assets/account-vault-v3.js','utf8');
 const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
-let quota=false,quotaAfter=null,writes=0;
-async function boot(reply,db=backing){
+let quota=false,quotaAfter=null,oneShotAfter=null,writes=0;
+async function boot(reply,db=backing,onReload=()=>{}){
  let reloads=0;
- const w={crypto:webcrypto,TextEncoder,TextDecoder,location:{hostname:'example.test',protocol:'https:',pathname:'/',reload(){reloads++}},btoa,atob,
-  localStorage:{getItem:k=>db.get(k)??null,setItem(k,v){if(k.startsWith('intil-vault-v1:')&&(quota||(quotaAfter!==null&&writes++>=quotaAfter)))throw Error('quota');db.set(k,v)},removeItem:k=>db.delete(k)},
+ const w={crypto:webcrypto,TextEncoder,TextDecoder,location:{hostname:'example.test',protocol:'https:',pathname:'/',reload(){reloads++;onReload()}},btoa,atob,
+  localStorage:{getItem:k=>db.get(k)??null,setItem(k,v){if(k.startsWith('intil-vault-v1:')&&oneShotAfter!==null&&writes++>=oneShotAfter){oneShotAfter=null;throw Error('quota once')}if(k.startsWith('intil-vault-v1:')&&(quota||(quotaAfter!==null&&writes++>=quotaAfter)))throw Error('quota');db.set(k,v)},removeItem:k=>db.delete(k)},
   fetch:async()=>{if(reply==='offline')throw Error('offline');return Response.json(reply)},
   setTimeout,clearTimeout,setInterval(){},addEventListener(){}};
  vm.runInNewContext(source,{window:w,TextEncoder,TextDecoder,AbortController});
@@ -192,3 +192,72 @@ const tamperDisk=new Map(),tamper=await boot(A,tamperDisk);await assert.rejects(
 const fullDisk=new Map(),full=await boot(A,fullDisk);quotaAfter=2;writes=0;await assert.rejects(full.restoreEncrypted(archive));quotaAfter=null;assert.ok(writes>=3);assert.ok(![...fullDisk.keys()].some(k=>k.startsWith('intil-vault-v1:')));
 console.log('PASS same-account portable encrypted backup + restore, excluded credentials, wrong account/tamper/quota rejection and no overwrite.');
 console.log('PASS account vault: verified auth UUID, origin checks, no-store, unauthenticated denial, AES-GCM ciphertext, 25 private keys, distinct accounts and guest, reload, tamper and cross-account rejection, quota and stale writes, explicit legacy copy without credentials.');
+
+// Plain backup import must stage encrypted packets, preserve omitted sections,
+// reject credential keys and roll back if the second write runs out of space.
+const txDisk=new Map(),tx=await boot(A,txDisk);
+tx.storage.setItem('app_tasks','[{"id":"old"}]');tx.storage.setItem('app_notes','[{"id":"original-note"}]');tx.storage.setItem('app_calendar_events','[]');assert.ok(await tx.flush());
+const oldDisk=new Map(txDisk);
+oneShotAfter=1;writes=0;await assert.rejects(tx.replaceBackupEntries([['app_tasks','[{"id":"new"}]'],['app_notes','[]']]));oneShotAfter=null;
+assert.deepEqual([...txDisk],[...oldDisk]);assert.equal(tx.storage.getItem('app_tasks'),'[{"id":"old"}]');assert.equal(tx.storage.getItem('app_notes'),'[{"id":"original-note"}]');
+await assert.rejects(tx.replaceBackupEntries([['ming_github_token','not allowed']]));assert.deepEqual([...txDisk],[...oldDisk]);
+assert.ok(await tx.replaceBackupEntries([['app_tasks','[{"id":"restored"}]'],['app_theme_mode','dark']]));
+assert.equal(tx.storage.getItem('app_calendar_events'),'[]');assert.equal(tx.storage.getItem('app_notes'),'[{"id":"original-note"}]');
+const txAgain=await boot(A,txDisk);assert.equal(txAgain.storage.getItem('app_tasks'),'[{"id":"restored"}]');assert.equal(txAgain.storage.getItem('app_theme_mode'),'dark');assert.doesNotMatch(JSON.stringify([...txDisk]),/restored|original-note/);
+const txGuest=await boot({configured:true,account:null},new Map());assert.ok(await txGuest.replaceBackupEntries([['app_tasks','[]']]));assert.equal(txGuest.storage.getItem('app_tasks'),'[]');
+console.log('PASS transactional plaintext backup restore: staged encryption, rollback on mid-write quota exception, credential rejection, omitted sections, guest mode.');
+
+// The user-facing restore path commits and freezes writes BEFORE requesting
+// a refresh. A refresh that throws or is blocked is not a failed restore.
+const committedDisk=new Map();let reloadAttempts=0;
+const committed=await boot(A,committedDisk,()=>{reloadAttempts++;throw Error('navigation blocked')});
+committed.storage.setItem('app_tasks','[{"id":"old-task"}]');
+committed.storage.setItem('app_notes','[{"id":"keep-note"}]');
+assert.ok(await committed.flush());
+assert.equal(await committed.restoreBackupEntries([['app_tasks','[{"id":"saved-task"}]']]),'saved-refresh-required');
+assert.equal(reloadAttempts,1);
+assert.equal(committed.storage.getItem('app_tasks'),'[{"id":"saved-task"}]');
+assert.throws(()=>committed.storage.setItem('app_tasks','[{"id":"stale-ui"}]'),/restore in progress/);
+assert.throws(()=>committed.storage.removeItem('app_tasks'),/restore in progress/);
+assert.equal(await committed.flush(),false);
+assert.equal(await committed.reload(),false);
+assert.equal(reloadAttempts,1);
+assert.equal(await committed.restoreBackupEntries([['app_tasks','[]']]),'rejected');
+const committedAgain=await boot(A,committedDisk);
+assert.equal(committedAgain.storage.getItem('app_tasks'),'[{"id":"saved-task"}]');
+assert.equal(committedAgain.storage.getItem('app_notes'),'[{"id":"keep-note"}]');
+
+// A rejected/fully rolled-back transaction can safely continue editing.
+oneShotAfter=1;writes=0;
+assert.equal(await committedAgain.restoreBackupEntries([['app_tasks','[]'],['app_notes','[]']]),'rejected');
+oneShotAfter=null;
+assert.equal(committedAgain.storage.getItem('app_tasks'),'[{"id":"saved-task"}]');
+committedAgain.storage.setItem('app_tasks','[{"id":"edited-after-rejection"}]');assert.ok(await committedAgain.flush());
+
+// Persistent failure after first write also prevents rollback. Distinguish
+// uncertainty and block the old in-memory state, including on account switch.
+const uncertainDisk=new Map();let uncertainReloads=0;
+const uncertain=await boot(A,uncertainDisk,()=>uncertainReloads++);
+uncertain.storage.setItem('app_tasks','[{"id":"prior-task"}]');
+uncertain.storage.setItem('app_notes','[{"id":"prior-note"}]');assert.ok(await uncertain.flush());
+quotaAfter=1;writes=0;
+assert.equal(await uncertain.restoreBackupEntries([['app_tasks','[{"id":"partially-saved"}]'],['app_notes','[]']]),'rollback-uncertain');
+quotaAfter=null;
+assert.equal(uncertainReloads,0);
+assert.throws(()=>uncertain.storage.setItem('app_tasks','[]'),/restore in progress/);
+assert.equal(await uncertain.flush(),false);
+await uncertain.sessionChanged();
+assert.equal(uncertain.mode(),'locked');assert.equal(uncertain.account(),null);assert.equal(uncertainReloads,0);
+assert.throws(()=>uncertain.storage.getItem('app_tasks'),/locked/);
+const inspected=await boot(A,uncertainDisk);
+assert.equal(inspected.storage.getItem('app_tasks'),'[{"id":"partially-saved"}]');
+assert.equal(inspected.storage.getItem('app_notes'),'[{"id":"prior-note"}]');
+
+// If an unrelated dirty key fails its PRE-commit flush, no replacement starts.
+const preDisk=new Map(),pre=await boot(A,preDisk);
+pre.storage.setItem('app_tasks','[{"id":"retained"}]');assert.ok(await pre.flush());
+quota=true;pre.storage.setItem('app_notes','[{"id":"pending"}]');
+assert.equal(await pre.restoreBackupEntries([['app_tasks','[]']]),'rejected');
+assert.equal(pre.storage.getItem('app_tasks'),'[{"id":"retained"}]');
+quota=false;assert.ok(await pre.flush());
+console.log('PASS restore status: blocked refresh remains committed, stale writes and flush blocked, successful rollback can retry, uncertain rollback locks account switch and preserves plaintext isolation, preflight flush failure rejects before restore.');

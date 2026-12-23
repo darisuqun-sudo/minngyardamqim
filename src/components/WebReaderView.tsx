@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { requireArticleResult } from '../utils/webReaderResults';
+import { localDay } from '../utils/workspaceDates';
 import {
   Globe,
   Sparkles,
@@ -20,6 +22,11 @@ import {
   Zap
 } from 'lucide-react';
 import { WebArticleSummary, AppLanguage, KnowledgeDoc, TaskItem } from '../types';
+
+function isSourceLink(value: string) {
+  try { const parsed = new URL(value); return /^https?:\/\//i.test(value) && ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname; }
+  catch { return false; }
+}
 
 interface WebReaderViewProps {
   articles: WebArticleSummary[];
@@ -51,45 +58,64 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedVaultId, setSavedVaultId] = useState<string | null>(null);
   const [addedTaskId, setAddedTaskId] = useState<string | null>(null);
-  const [activeLangTab, setActiveLangTab] = useState<'ug' | 'en' | 'tr' | 'ar'>('ug');
+  const [activeLangTab, setActiveLangTab] = useState<'ug' | 'en' | 'tr' | 'ar'>(language);
+
+  const currentAnalysis = useRef<AbortController | null>(null);
+  // Commit-time cleanup invalidates a pending response before it may persist
+  // into a new language/view. Use the controller identity as well as signal:
+  // a response already decoded can still race with cancellation.
+  useLayoutEffect(() => {
+    setIsLoading(false);
+    setAnalysisError('');
+    setActiveLangTab(language);
+    return () => {
+      currentAnalysis.current?.abort();
+      currentAnalysis.current = null;
+    };
+  }, [language]);
+
+  const cancelAnalysis = () => {
+    currentAnalysis.current?.abort();
+    currentAnalysis.current = null;
+    setIsLoading(false);
+    setAnalysisError('');
+  };
 
   const handleAnalyze = async () => {
-    if (!pasteTextInput.trim() || isLoading) return;
+    const excerpt = pasteTextInput.trim().slice(0, 12000);
+    if (!excerpt || currentAnalysis.current) return;
     const source = urlInput.trim();
-    if (source && !/^https?:\/\//i.test(source)) {
+    if (source && !isSourceLink(source)) {
       setAnalysisError(language === 'ug' ? 'مەنبە ئۇلانمىسى http:// ياكى https:// بىلەن باشلىنىشى كېرەك.' : 'Enter an HTTP or HTTPS source link.');
       return;
     }
     setAnalysisError('');
-
+    const controller = new AbortController();
+    currentAnalysis.current = controller;
+    const isCurrent = () => currentAnalysis.current === controller && !controller.signal.aborted;
     setIsLoading(true);
     try {
       const res = await fetch('/api/analyze-web-article', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          url: urlInput.trim(),
-          articleText: pasteTextInput.trim(),
+          url: source,
+          articleText: excerpt,
           language,
         }),
       });
 
       if (!res.ok) throw new Error('Analysis failed');
-      const data = await res.json();
+      const raw = await res.json();
+      if (!isCurrent()) return;
+      const data = requireArticleResult(raw, excerpt);
 
       const newArticle: WebArticleSummary = {
         id: `art-${Date.now()}`,
-        url: urlInput.trim() || undefined,
-        originalTitle: data.originalTitle || (urlInput ? urlInput.slice(0, 40) : 'Web Article Analysis'),
-        authors: data.authors || 'Online Publisher',
-        readingTimeMin: data.readingTimeMin || 5,
-        tldr: data.tldr || '',
-        keyTakeaways: data.keyTakeaways || [],
-        inDepthSummary: data.inDepthSummary || '',
-        actionItems: data.actionItems || [],
-        translations: data.translations || {},
-        tags: data.tags || ['WebReader', 'Research'],
-        analyzedAt: new Date().toISOString().split('T')[0],
+        url: source || undefined,
+        ...data,
+        analyzedAt: localDay(),
       };
 
       onAddArticle(newArticle);
@@ -97,9 +123,12 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       setUrlInput('');
       setPasteTextInput('');
     } catch {
-      setAnalysisError(language === 'ug' ? 'ماقالە خۇلاسىسى تەييارلانمىدى. قايتا سىناڭ.' : 'No article summary was generated. Please try again.');
+      if (isCurrent()) setAnalysisError(language === 'ug' ? 'ماقالە خۇلاسىسى تەييارلانمىدى. قايتا سىناڭ.' : 'No article summary was generated. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) {
+        currentAnalysis.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -108,13 +137,14 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       id: `doc-web-${Date.now()}`,
       title: `🌐 ${article.originalTitle}`,
       fileType: 'markdown',
-      content: `# ${article.originalTitle}\n\n**مەنبە (URL):** ${article.url || 'Pasted Content'}\n**ئوقۇش ۋاقتى:** ${article.readingTimeMin} مىنۇت\n\n## ⚡ TL;DR خۇلاسە\n${article.tldr}\n\n## 💡 مۇھىم چۈشەنچىلەر (Key Takeaways)\n${article.keyTakeaways.map((k) => `- ${k}`).join('\n')}\n\n## 📖 تەپسىلىي مەزمۇن\n${article.inDepthSummary}\n\n## ✅ تەۋسىيەلىك ھەرىكەتلەر\n${article.actionItems.map((a) => `- [ ] ${a}`).join('\n')}`,
+      content: `# ${article.originalTitle}\n\n**مەنبە (URL):** ${article.url || 'Pasted Content'}\n**تەخمىنىي ئوقۇش ۋاقتى:** ${article.readingTimeMin} مىنۇت\n\n## ⚡ TL;DR خۇلاسە\n${article.tldr}\n\n## 💡 مۇھىم چۈشەنچىلەر (Key Takeaways)\n${article.keyTakeaways.map((k) => `- ${k}`).join('\n')}\n\n## 📖 تەپسىلىي مەزمۇن\n${article.inDepthSummary}\n\n## ✅ تەۋسىيەلىك ھەرىكەتلەر\n${article.actionItems.map((a) => `- [ ] ${a}`).join('\n')}`,
       summary: article.tldr,
       keyInsights: article.keyTakeaways,
       tags: article.tags,
-      uploadedAt: new Date().toISOString().split('T')[0],
-      sizeKb: 2.4,
+      uploadedAt: localDay(),
+      sizeKb: 0,
     };
+    newDoc.sizeKb = Number((new TextEncoder().encode(newDoc.content).length / 1024).toFixed(1));
     onAddKnowledgeDoc(newDoc);
     setSavedVaultId(article.id);
     setTimeout(() => setSavedVaultId(null), 2500);
@@ -128,17 +158,21 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       priority: 'medium',
       category: 'personal',
       createdAt: new Date().toISOString(),
-      dueDate: new Date().toISOString().split('T')[0],
+      dueDate: localDay(),
     };
     onAddTask(newTask);
     setAddedTaskId(`${selectedArticle?.id}-${idx}`);
     setTimeout(() => setAddedTaskId(null), 2500);
   };
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopy = async (text: string, id: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setAnalysisError(language === 'ug' ? 'نۇسخىلاش مۇمكىن بولمىدى.' : 'Could not copy to clipboard.');
+    }
   };
 
   const filteredArticles = articles.filter(
@@ -182,14 +216,14 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               {language === 'ug' ? 'مەنبە ئۇلانمىسى (ئىختىيارىي)' : 'Source link (optional)'}
             </label>
             <input id="web-article-url-input" type="url" dir="ltr" value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
+              onChange={(e) => { cancelAnalysis(); setUrlInput(e.target.value); }}
               placeholder="https://example.com/article"
               className="w-full text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5" />
             <label className="text-sm font-medium" htmlFor="web-article-text">
               {language === 'ug' ? 'ماقالە تېكىستى' : 'Article text'}
             </label>
             <textarea id="web-article-text" value={pasteTextInput} maxLength={12000}
-              onChange={(e) => setPasteTextInput(e.target.value)} rows={4}
+              onChange={(e) => { cancelAnalysis(); setPasteTextInput(e.target.value); }} rows={4}
               placeholder={language === 'ug' ? 'ماقالە تېكىستىنى چاپلاڭ...' : 'Paste the article text or an excerpt...'}
               className="w-full text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5" />
             {analysisError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{analysisError}</p>}
@@ -235,7 +269,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                   return (
                     <div
                       key={art.id}
-                      onClick={() => setSelectedArticle(art)}
+                      onClick={() => { cancelAnalysis(); setSelectedArticle(art); }}
                       className={`p-3 rounded-xl border transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-cyan-50/80 dark:bg-cyan-950/30 border-cyan-500/60 shadow-xs'
@@ -248,7 +282,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                         </h4>
                         <span className="text-[10px] text-cyan-600 dark:text-cyan-400 font-mono shrink-0 flex items-center gap-0.5">
                           <Clock className="w-3 h-3" />
-                          {art.readingTimeMin}m
+                          <span title={language === 'ug' ? 'تەخمىنىي ئوقۇش ۋاقتى' : 'Estimated reading time'}>≈{art.readingTimeMin}m</span>
                         </span>
                       </div>
 
@@ -278,15 +312,15 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                   <div className="flex flex-wrap items-center gap-2 mb-1 text-xs text-neutral-400 font-mono">
                     <span className="flex items-center gap-1 text-cyan-600 dark:text-cyan-400 font-semibold">
                       <Clock className="w-3.5 h-3.5" />
-                      {selectedArticle.readingTimeMin} {language === 'ug' ? 'مىنۇتلۇق ئوقۇش' : 'min read'}
+                      ≈{selectedArticle.readingTimeMin} {language === 'ug' ? 'مىنۇت (تەخمىنىي)' : 'min (estimate)'}
                     </span>
                     <span>•</span>
-                    <span>{selectedArticle.authors}</span>
+                    <span>{selectedArticle.authors || (language === 'ug' ? 'ئاپتور نامەلۇم' : 'Author unknown')}</span>
                   </div>
                   <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 break-words">
                     {selectedArticle.originalTitle}
                   </h2>
-                  {selectedArticle.url && /^https?:\/\//i.test(selectedArticle.url) && (
+                  {selectedArticle.url && isSourceLink(selectedArticle.url) && (
                     <a
                       href={selectedArticle.url}
                       target="_blank"
@@ -314,6 +348,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                   </button>
                   <button
                     onClick={() => {
+                      cancelAnalysis();
                       onDeleteArticle(selectedArticle.id);
                       setSelectedArticle(null);
                     }}
@@ -443,7 +478,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                     </div>
                   </div>
                   <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed italic">
-                    {selectedArticle.translations[activeLangTab] || selectedArticle.tldr}
+                    {selectedArticle.translations[activeLangTab] || (language === 'ug' ? 'بۇ تىلدىكى تەرجىمە تېخى يوق.' : 'Translation unavailable in this language.')}
                   </p>
                 </div>
               )}

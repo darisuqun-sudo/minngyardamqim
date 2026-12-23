@@ -33,15 +33,19 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
   const [selectedProjectId, setSelectedProjectId] = useState<string>(blueprints[0]?.id || '');
   const [selectedFileIdx, setSelectedFileIdx] = useState<number>(0);
   const [copied, setCopied] = useState<boolean>(false);
+  const [copyError, setCopyError] = useState(false);
 
   const currentProject = blueprints.find((p) => p.id === selectedProjectId) || blueprints[0];
   const currentFile = currentProject?.files[selectedFileIdx] || currentProject?.files[0];
 
-  const handleCopyCode = () => {
+  const handleCopyCode = async () => {
     if (!currentFile) return;
-    navigator.clipboard.writeText(currentFile.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied(false); setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(currentFile.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setCopyError(true); }
   };
 
   const handleDownloadProjectZip = () => {
@@ -77,6 +81,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
 
         <div className="flex items-center gap-2">
           <button
+            disabled={!currentProject}
             onClick={handleDownloadProjectZip}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-sm transition-all"
           >
@@ -87,6 +92,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400">{lang==='ug'?'باشلاش ئۈچۈن تەييار كود قېلىپلىرى. بۇلار تۈرىڭىزنىڭ ئەمەلىي ئىجرا نەتىجىسى ئەمەس.':'Starter code templates, not deployed or completed projects.'}</p>
+      {copyError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{{ug:"كود كۆچۈرۈلمىدى. قايتا سىناڭ ياكى كودنى قولدا تاللاڭ.",en:"Code was not copied. Try again or select the code manually.",tr:"Kod kopyalanamadı. Tekrar deneyin veya kodu elle seçin.",ar:"لم يتم نسخ الرمز. أعد المحاولة أو حدده يدوياً."}[lang]}</p>}
       {/* Projects Navigation Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {blueprints.map((p) => {
@@ -95,6 +101,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
             <button
               key={p.id}
               onClick={() => {
+                setCopied(false); setCopyError(false);
                 setSelectedProjectId(p.id);
                 setSelectedFileIdx(0);
               }}
@@ -155,7 +162,7 @@ export const ProjectsHubView: React.FC<ProjectsHubViewProps> = ({
                 {currentProject.files.map((f, idx) => (
                   <button
                     key={f.path}
-                    onClick={() => setSelectedFileIdx(idx)}
+                    onClick={() => {setSelectedFileIdx(idx); setCopied(false); setCopyError(false);}}
                     className={`w-full text-start p-2 rounded-xl text-xs font-mono flex items-center gap-2 transition-all ${
                       idx === selectedFileIdx
                         ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800'

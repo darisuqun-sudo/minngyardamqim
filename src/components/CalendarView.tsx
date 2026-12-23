@@ -1,5 +1,6 @@
 import { localDay, storedLocalDay } from '../utils/workspaceDates';
 import { calendarIcs } from '../utils/calendarExport';
+import { findFreeCalendarSlot } from '../utils/calendarSlots';
 import { readToolResult, toolFailure, validTime } from '../utils/toolResults';
 import React, { useState } from 'react';
 import {
@@ -26,7 +27,7 @@ interface CalendarViewProps {
   onAddEvent: (event: Omit<CalendarEvent, 'id'>) => void;
   onToggleEvent: (id: string) => void;
   onDeleteEvent: (id: string) => void;
-  onBulkSetEvents: (events: CalendarEvent[]) => void;
+  onBulkSetEvents: (events: React.SetStateAction<CalendarEvent[]>) => void;
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
@@ -43,6 +44,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const [toolError, setToolError] = useState(false);
   const [timeError, setTimeError] = useState(false);
+  const [slotError, setSlotError] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     return localDay();
   });
@@ -58,7 +60,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [color, setColor] = useState('#6366f1');
   const [description, setDescription] = useState('');
 
-  const hours = Array.from({ length: 15 }, (_, i) => i + 8); // 08:00 to 22:00
+  const hours = Array.from({ length: 24 }, (_, i) => i); // Display every valid start hour.
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +69,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setTimeError(false);
 
     onAddEvent({
-      title,
+      title: title.trim(),
       startTime,
       endTime,
       date: selectedDate,
@@ -97,7 +99,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       });
       const data = await readToolResult(res, 'optimize-schedule');
       if (!data.schedule.every((e: CalendarEvent)=>e.date===selectedDate)) throw Error('Invalid schedule date');
-      onBulkSetEvents([...events,...data.schedule.map((e:CalendarEvent,i:number)=>({...e,id:'ai-event-'+Date.now()+'-'+i,completed:false}))]);
+      onBulkSetEvents(previous => [...previous,...data.schedule.map((e:CalendarEvent,i:number)=>({...e,id:'ai-event-'+Date.now()+'-'+i,completed:false}))]);
     } catch (e) {
       setToolError(true);
     } finally {
@@ -126,6 +128,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   return (
     <div id="calendar-view-container" className="space-y-6 pb-12">
       {toolError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]}</p>}
+      {slotError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{{ug:"بۇ كۈنگە مۇۋاپىق بوش ۋاقىت تېپىلمىدى. باشقا كۈن ياكى ۋاقىت تاللاڭ.",en:"No free time block fits this task. Choose another day or time.",tr:"Bu görev için uygun boş zaman yok. Başka bir gün veya saat seçin.",ar:"لا يوجد وقت فارغ مناسب لهذه المهمة. اختر يوماً أو وقتاً آخر."}[lang]}</p>}
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="space-y-1">
@@ -181,11 +184,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <input
             type="date"
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => { if (e.target.value) setSelectedDate(e.target.value); setSlotError(false); }}
             className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <button
-            onClick={() => setSelectedDate(localDay())}
+            onClick={() => {setSelectedDate(localDay()); setSlotError(false);}}
             className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
           >
             {t.today}
@@ -194,7 +197,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* Category Filters */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['all', 'work', 'code', 'meeting', 'study', 'personal'] as const).map((cat) => (
+          {(['all', 'work', 'code', 'meeting', 'study', 'personal', 'health'] as const).map((cat) => (
             <button
               key={cat}
               onClick={() => setFilterCategory(cat)}
@@ -329,27 +332,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                   <button
                     onClick={() => {
-                      // Find next open hour
-                      const occupiedStartTimes = new Set(filteredEvents.map(e => e.startTime.slice(0, 2)));
-                      let nextHour = 9;
-                      for (let h = 9; h <= 18; h++) {
-                        const hStr = h.toString().padStart(2, '0');
-                        if (!occupiedStartTimes.has(hStr)) {
-                          nextHour = h;
-                          break;
-                        }
-                      }
-                      const startStr = `${nextHour.toString().padStart(2, '0')}:00`;
-                      const durationMin = tk.estimatedMinutes || 60;
-                      const endTotalMin = nextHour * 60 + durationMin;
-                      const endH = Math.min(23, Math.floor(endTotalMin / 60));
-                      const endM = endTotalMin % 60;
-                      const endStr = `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
+                      const slot = findFreeCalendarSlot(events, selectedDate, tk.estimatedMinutes || 60);
+                      if (!slot) { setSlotError(true); return; }
+                      setSlotError(false);
 
                       onAddEvent({
                         title: tk.title,
-                        startTime: startStr,
-                        endTime: endStr,
+                        ...slot,
                         date: selectedDate,
                         category: tk.category === 'dev' ? 'code' : 'work',
                         color: tk.priority === 'high' ? '#ef4444' : tk.priority === 'medium' ? '#f59e0b' : '#6366f1',
@@ -430,6 +419,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <option value="meeting">Meeting</option>
                     <option value="study">Study</option>
                     <option value="personal">Personal</option>
+                    <option value="health">Health</option>
                   </select>
                 </div>
                 <div>

@@ -63,7 +63,7 @@ assert.deepEqual(f.deletes, ['ustaz-learning-v11','ustaz-learning-v12','ustaz-le
 assert.ok(f.stored.has(course));
 assert.ok(f.stored.has(notebook));
 assert.ok(f.stored.has('https://fixture.invalid/ustaz/progress-transfer.js'));
-assert.ok(f.stored.has('https://fixture.invalid/assets/account-vault-v1.js'));
+assert.ok(f.stored.has('https://fixture.invalid/assets/account-vault-v3.js'));
 assert.equal(f.dispatch('fetch', '/ustaz/learn/'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/unknown'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/learn?test=1'), undefined);

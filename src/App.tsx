@@ -1,4 +1,4 @@
-import { accountStorage, vault } from './accountVault';
+import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
@@ -54,7 +54,7 @@ import { Navbar } from './components/Navbar';
 import { ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { isChatMessage, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
-import { applyLocalBackup, collectLocalBackup, parseLocalBackup } from './localWorkspaceBackup';
+import { collectLocalBackup, parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
 import { BlueprintView } from './components/BlueprintView';
@@ -1081,8 +1081,8 @@ function WorkspaceApp() {
     setOkrGoals((prev) => [goal, ...prev]);
   };
 
-  const handleUpdateOkrGoal = (goal: OKRGoal) => {
-    setOkrGoals((prev) => prev.map((g) => (g.id === goal.id ? goal : g)));
+  const handleUpdateOkrGoal = (goalId: string, update: (latest: OKRGoal) => OKRGoal) => {
+    setOkrGoals((prev) => prev.map((g) => (g.id === goalId ? update(g) : g)));
   };
 
   const handleDeleteOkrGoal = (id: string) => {
@@ -1110,14 +1110,14 @@ function WorkspaceApp() {
     } catch {return false;}
   };
 
-  const handleImportAllData = (backup: unknown) => {
-    try {applyLocalBackup(accountStorage,parseLocalBackup(JSON.stringify(backup))); void vault().reload();return true;}
-    catch {return false;}
+  const handleImportAllData = async (backup: unknown): Promise<BackupRestoreOutcome> => {
+    try {return await restoreWorkspaceBackup(parseLocalBackup(JSON.stringify(backup)));}
+    catch {return 'rejected';}
   };
 
   // Only invoked from the explicit confirmation in Settings. Leave account, course progress,
   // image gallery, remote configuration, language/theme and existing backup snapshots alone.
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async (): Promise<BackupRestoreOutcome> => {
     const data = {
       app_tasks:[],app_notes:[],app_calendar_events:[],app_knowledge_docs:[],app_habits:[],app_transactions:[],
       app_budget_goals:[],app_mind_maps:[],app_standup_history:[],app_voice_memos:[],app_okr_goals:[],app_web_articles:[],
@@ -1125,8 +1125,8 @@ function WorkspaceApp() {
       app_project_blueprints:INITIAL_PROJECT_BLUEPRINTS,app_prompt_templates:INITIAL_PROMPT_TEMPLATES,
       app_flashcard_decks:INITIAL_FLASHCARD_DECKS,app_roadmap_phases:ROADMAP_PHASES,
     };
-    try {applyLocalBackup(accountStorage,parseLocalBackup(JSON.stringify({appId:'smart-assistant-build',version:'3.1',data})));void vault().reload();return true;}
-    catch {return false;}
+    try {return await restoreWorkspaceBackup(parseLocalBackup(JSON.stringify({appId:'smart-assistant-build',version:'3.1',data})));}
+    catch {return 'rejected';}
   };
 
   return (

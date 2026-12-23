@@ -1,5 +1,5 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   CheckSquare,
   Plus,
@@ -73,6 +73,23 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
   const [noteTags, setNoteTags] = useState(notes[0]?.tags?.join(', ') || '');
   const [searchQuery, setSearchQuery] = useState('');
   const [isAiProcessingNote, setIsAiProcessingNote] = useState(false);
+  const noteRequestVersion = useRef(0);
+
+  const selectNote = (note: NoteItem | null) => {
+    noteRequestVersion.current += 1;
+    setIsAiProcessingNote(false);
+    setToolError(false);
+    setSelectedNote(note);
+    setNoteTitle(note?.title || '');
+    setNoteContent(note?.content || '');
+    setNoteTags(note?.tags?.join(', ') || '');
+  };
+
+  const deleteCurrentNote = () => {
+    if (!selectedNote) return;
+    onDeleteNote(selectedNote.id);
+    selectNote(notes.find(note => note.id !== selectedNote.id) || null);
+  };
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,10 +180,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
       pinned: false,
     };
     onSaveNote(newNote);
-    setSelectedNote(newNote);
-    setNoteTitle(newNote.title);
-    setNoteContent(newNote.content);
-    setNoteTags(newNote.tags.join(', '));
+    selectNote(newNote);
   };
 
   const handleSaveCurrentNote = () => {
@@ -185,7 +199,8 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
   };
 
   const handleAiPolishNote = async (action: 'summarize' | 'expand') => {
-    if (!noteContent.trim() || isAiProcessingNote) return;
+    if (!selectedNote || !noteContent.trim() || isAiProcessingNote) return;
+    const requestVersion = ++noteRequestVersion.current;
     setToolError(false);
     setIsAiProcessingNote(true);
     try {
@@ -206,15 +221,15 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
         }),
       });
       const data = await readToolResult(res, 'ai-tool');
-      if (data.result) {
+      if (data.result && requestVersion === noteRequestVersion.current) {
         const headerLabel =
           action === 'summarize' ? t.aiSummarizeNote : t.aiExpandNote;
         setNoteContent((prev) => prev + `\n\n---\n### 🤖 AI ${headerLabel}:\n` + data.result);
       }
     } catch (e) {
-      setToolError(true);
+      if (requestVersion === noteRequestVersion.current) setToolError(true);
     } finally {
-      setIsAiProcessingNote(false);
+      if (requestVersion === noteRequestVersion.current) setIsAiProcessingNote(false);
     }
   };
 
@@ -331,7 +346,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 flex items-center gap-1">
                     <Repeat className="w-3 h-3 text-indigo-500" />
-                    <span>تەكرارلىنىش (Recurring)</span>
+                    <span>{{ug:"تەكرارلىنىش بەلگىسى",en:"Repeat label",tr:"Tekrar etiketi",ar:"وسم التكرار"}[lang]}</span>
                   </label>
                   <select
                     value={newTaskRecurring}
@@ -344,6 +359,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                     <option value="weekly">ھەر ھەپتە (Weekly)</option>
                     <option value="monthly">ھەر ئاي (Monthly)</option>
                   </select>
+                  <p className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">{{ug:"پەقەت بەلگە؛ يېڭى ۋەزىپە ئاپتوماتىك قۇرۇلمايدۇ.",en:"Label only; future tasks are not created automatically.",tr:"Yalnızca etiket; gelecek görevler otomatik oluşturulmaz.",ar:"وسم فقط؛ لا تُنشأ المهام المستقبلية تلقائياً."}[lang]}</p>
                 </div>
 
                 <div>
@@ -588,12 +604,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                 return (
                   <div
                     key={note.id}
-                    onClick={() => {
-                      setSelectedNote(note);
-                      setNoteTitle(note.title);
-                      setNoteContent(note.content);
-                      setNoteTags(note.tags.join(', '));
-                    }}
+                    onClick={() => selectNote(note)}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 shadow-xs'
@@ -666,7 +677,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                     </button>
 
                     <button
-                      onClick={() => onDeleteNote(selectedNote.id)}
+                      onClick={deleteCurrentNote}
                       className="p-1.5 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
                       title="Delete Note"
                     >

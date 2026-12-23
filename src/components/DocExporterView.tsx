@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { localDay } from '../utils/workspaceDates';
 import {
   FileDown,
   Printer,
@@ -69,51 +71,50 @@ export const DocExporterView: React.FC<DocExporterViewProps> = ({
   const [selectedTemplate, setSelectedTemplate] = useState<ExportTemplateType>('full-summary');
   const [format, setFormat] = useState<'markdown' | 'text' | 'json' | 'pdf'>('markdown');
   const [copied, setCopied] = useState(false);
-  const [docTheme, setDocTheme] = useState<'clean' | 'modern' | 'minimal'>('modern');
+  const [copyError, setCopyError] = useState(false);
+  const emptyText = language === 'ug' ? 'تېخى ساقلانغان خاتىرە يوق.' : 'No saved records yet.';
+  const noValue = language === 'ug' ? 'يېزىلمىغان' : 'Not recorded';
 
   // Generate document text based on selected template
   const generateDocContent = (): string => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = localDay();
 
     switch (selectedTemplate) {
       case 'standup': {
         const latestStandup = standupRecords[0];
+        if (!latestStandup) return `# كۈندىلىك خىزمەت دوكلاتى (Daily Standup Report)\n\n${emptyText}`;
         return `# 📋 كۈندىلىك خىزمەت نەتىجە دوكلاتى (Daily Standup Report)
 **تارقىتىلغان ۋاقىت (Date):** ${latestStandup?.date || todayStr}  
-**كەيپىيات ۋە زېھىن (Mood/Energy):** ${latestStandup?.mood || 'great'} (ئېنېرگىيە: ${latestStandup?.energyLevel || 5}/5)
+**كەيپىيات ۋە زېھىن (Mood/Energy):** ${latestStandup.mood || noValue} (ئېنېرگىيە: ${latestStandup.energyLevel ?? noValue}/5)
 
 ---
 
 ## 🎯 تاماملىغان ئاساسلىق ئىشلار (Accomplished)
-${(latestStandup?.accomplished || ['سىستېما ئاساسىي كودى پۈتتۈرۈلدى']).map((item) => `- [x] ${item}`).join('\n')}
+${latestStandup.accomplished.map((item) => `- [x] ${item}`).join('\n') || noValue}
 
 ## 🚧 كېيىنكى نىشان ۋە پىلانلار (Next Goals)
-${(latestStandup?.tomorrowGoals || ['يېڭى بۆلەكلەرنى سىناش']).map((item) => `- [ ] ${item}`).join('\n')}
+${latestStandup.tomorrowGoals.map((item) => `- [ ] ${item}`).join('\n') || noValue}
 
 ## 💡 خۇلاسە ۋە تەپەككۇر (Reflection)
-${latestStandup?.reportMarkdown || 'بۈگۈنكى بارلىق نىشانلار مۇۋەپپەقىيەتلىك ئورۇندالدى.'}
+${latestStandup.reportMarkdown || noValue}
 
-> **كۈندىلىك ھېكمەت:** "${latestStandup?.motivationalQuote || 'ئەڭ ياخشى كەلگۈسى — بۈگۈن تىرىشىپ ياراتقان كەلگۈسىدۇر.'}"
+> **كۈندىلىك ھېكمەت:** "${latestStandup.motivationalQuote || noValue}"
 `;
       }
 
       case 'blueprint': {
-        const mainBlueprint = blueprints[0];
         return `# 🏛️ سىستېما لايىھە قۇرۇلما پىلانى (System Architecture Blueprint)
-**تۈر نامى:** ${mainBlueprint?.title || 'Smart Assistant Hub'}  
-**سۇپا:** Web (React 19 + Express + Gemini 3.7 Flash)  
-**ھالىتى:** ئاكتىپ پىلانلاندى
 
----
+${blueprints.map(b => `## ${b.title}
+**Status:** ${b.status}
+**Tech stack:** ${b.techStack.join(', ') || noValue}
 
-## 🌟 يادرولۇق ئىقتىدارلار ۋە 6 تۈۋرۈك
-1. **AI تەپەككۇر & ياردەمچى:** Gemini 3.7 Flash بىلەن مۇلازىمېتىر تەرەپ قورۇقى.
-2. **شەخسىي ۋاقىت & كالېندار:** ۋاقىت بۆلىكى (Time-Blocking) ئارقىلىق ئورۇنلاشتۇرۇش.
-3. **بىلىم ئامبىرى & تېز تەھلىل:** Markdown, Code ۋە كۆپ تىللىق ھۆججەتلەر.
-4. **ئادەت & مالىيە خامچوتى:** كۈندىلىك رېكورت ۋە خىراجەت تەڭپۇڭلۇقى.
-5. **زېھىن & پومودورو:** 25 مىنۇتلۇق دىققەت بۆلىكى ۋە تەبىئەت ئاۋازلىرى.
-6. **لايىھە پىلانى & تېخنىكا كارتىسى:** پۈتۈن سىستېمىنى تېز گېنېراتسىيە قىلىش.
-`;
+${b.description || noValue}
+
+${b.architectureDiagram || ''}
+
+### Files
+${b.files.map(f => `- ${f.path} (${f.language})`).join('\n') || noValue}`).join('\n---\n') || emptyText}`;
       }
 
       case 'okr': {
@@ -198,10 +199,13 @@ ${knowledgeDocs
 - **تىپى:** ${doc.fileType.toUpperCase()} | **تەۋەلىكى:** ${doc.tags.join(', ')}
 
 ### مەزمۇن يادروسى (Summary):
-${doc.summary}
+${doc.summary || noValue}
+
+### ئەسلى مەزمۇن (Original content):
+${doc.content || noValue}
 
 ### مۇھىم نۇقتىلار (Key Insights):
-${doc.keyInsights.map((k) => `- 💡 ${k}`).join('\n')}
+${(doc.keyInsights || []).map((k) => `- 💡 ${k}`).join('\n') || noValue}
 
 ---
 `
@@ -220,7 +224,7 @@ ${doc.keyInsights.map((k) => `- 💡 ${k}`).join('\n')}
 
 ## 1. 📊 خىزمەت ئۈنۈمى ۋە ۋەزىپە ئەھۋالى
 - **جەمئىي پىلانلانغان ۋەزىپە:** ${tasks.length} دانە
-- **تاماملانغان نىسبىتى:** ${tasks.length > 0 ? Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100) : 100}%
+- **تاماملانغان نىسبىتى:** ${tasks.length > 0 ? Math.round((tasks.filter((t) => t.completed).length / tasks.length) * 100) : 0}%
 - **ئاكتىپ ئادەت تۈرلىرى:** ${habits.length} دانە
 - **خاتىرىلەنگەن يىغىن/ئاۋاز:** ${voiceMemos.length} دانە
 
@@ -230,53 +234,52 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
 ## 3. 🧠 بىلىم ئامبىرى ۋە لايىھە كۆرسەتكۈچى
 - **بىلىم ھۆججەتلىرى:** ${knowledgeDocs.length} دانە
 - **ئۆگىنىش قاپلىرى:** ${flashcardDecks.length} قاپ
-- **سىستېما لايىھە لايىھىسى:** تولۇق 6 تۈۋرۈك بىلەن قۇرۇلمىلاشقان
+- **تۈر لايىھەلىرى (Project blueprints):** ${blueprints.length}
+- **كالېندار خاتىرىلىرى (Calendar entries):** ${events.length}
 
-> **ئەسكەرتىش:** بۇ ھۆججەت سۈنئىي ئىدراك ياردەمچىسى تەرىپىدىن بىر چېكىش بىلەن ئاپتوماتىك تەييارلاندى.
+> **ئەسكەرتىش:** بۇ ھۆججەت ساقلانغان خىزمەت خاتىرىلىرىدىن ئاپتوماتىك تەييارلاندى. / Generated from saved workspace records.
 `;
       }
     }
   };
 
+  // Export only the sections represented by the selected document. JSON must not
+  // silently include unrelated private tasks, notes or voice transcripts.
+  function selectedData() {
+    switch (selectedTemplate) {
+      case 'standup': return { standupRecords: standupRecords.slice(0, 1) };
+      case 'blueprint': return { blueprints: blueprints.map(({ files, ...b }) => ({ ...b, files: files.map(({ path, language }) => ({ path, language })) })) };
+      case 'knowledge': return { knowledgeDocs };
+      case 'okr': return { okrGoals };
+      case 'flashcards': return { flashcardDecks };
+      case 'voicememos': return { voiceMemos: voiceMemos.map(({ audioDataUrl, ...memo }) => memo) };
+      default: return { totals: { tasks: tasks.length, completedTasks: tasks.filter(t => t.completed).length, events: events.length, habits: habits.length, knowledgeDocs: knowledgeDocs.length, blueprints: blueprints.length, flashcardDecks: flashcardDecks.length, voiceMemos: voiceMemos.length }, topGoals: okrGoals.slice(0,2).map(({title,objective,status}) => ({title,objective,status})) };
+    }
+  }
   const docContent = generateDocContent();
+  const jsonContent = JSON.stringify({ template: selectedTemplate, exportDate: localDay(), ...selectedData() }, null, 2);
+  const visibleContent = format === 'json' ? jsonContent : docContent;
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(docContent);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    setCopyError(false); setCopied(false);
+    try {
+      await navigator.clipboard.writeText(visibleContent);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { setCopyError(true); }
   };
 
   const handleDownload = () => {
-    let filename = `export-${selectedTemplate}-${Date.now()}`;
-    let blob: Blob;
-
-    if (format === 'json') {
-      filename += '.json';
-      const jsonData = {
-        template: selectedTemplate,
-        exportDate: new Date().toISOString(),
-        tasks,
-        events,
-        knowledgeDocs,
-        okrGoals,
-        voiceMemos,
-        flashcardDecks,
-      };
-      blob = new Blob([JSON.stringify(jsonData, null, 2)], { type: 'application/json' });
-    } else if (format === 'text') {
-      filename += '.txt';
-      blob = new Blob([docContent], { type: 'text/plain;charset=utf-8' });
-    } else {
-      filename += '.md';
-      blob = new Blob([docContent], { type: 'text/markdown;charset=utf-8' });
-    }
-
+    if (format === 'pdf') { window.print(); return; }
+    const ext = format === 'json' ? 'json' : format === 'text' ? 'txt' : 'md';
+    const mime = format === 'json' ? 'application/json' : format === 'text' ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
+    const blob = new Blob([visibleContent], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = filename;
+    link.download = `export-${selectedTemplate}-${Date.now()}.${ext}`;
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handlePrintPDF = () => {
@@ -304,8 +307,8 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
             </h1>
             <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1 max-w-2xl">
               {language === 'ug'
-                ? 'بارلىق پىلان، كۈندىلىك دوكلات، بىلىم ئامبىرى ۋە OKR نىشانلىرىنى يۇقىرى سۈپەتلىك PDF، Markdown، Word ياكى JSON ھالىتىدە چىقىرىڭ ۋە باسمىغا بېرىڭ.'
-                : 'Export blueprints, standup summaries, OKRs, and flashcards to high-definition PDF, Markdown, or JSON.'}
+                ? 'تاللانغان پىلان، دوكلات ياكى خاتىرىلەرنى PDF، Markdown، تېكىست ياكى JSON ھالىتىدە چىقىرىڭ ۋە باسمىغا بېرىڭ.'
+                : 'Export selected workspace records as PDF (print), Markdown, plain text, or JSON.'}
             </p>
           </div>
 
@@ -324,7 +327,7 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer transition-all"
             >
               <Download className="w-4 h-4" />
-              <span>{language === 'ug' ? 'ھۆججەت چۈشۈرۈش' : 'Download File'}</span>
+              <span>{format === 'pdf' ? (language === 'ug' ? 'PDF قىلىپ بېسىش' : 'Print / Save as PDF') : (language === 'ug' ? 'ھۆججەت چۈشۈرۈش' : 'Download File')}</span>
             </button>
           </div>
         </div>
@@ -432,9 +435,21 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
               </div>
             </div>
 
+            {copyError && <p role="alert" className="p-3 text-red-700">{language === 'ug' ? 'نۇسخىلىغىلى بولمىدى؛ ھۆججەتنى چۈشۈرۈڭ.' : 'Copy failed; download the file instead.'}</p>}
+            {/* Print only a body-level portal, rather than relying on :has() (unsupported in older WebViews).
+                Direct-child hiding removes the workspace and unrelated private records from the printed layout. */}
+            <style>{`
+              #intil-print-root { display: none; }
+              @media print {
+                html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; background: white !important; color: black !important; }
+                body > :not(#intil-print-root) { display: none !important; }
+                #intil-print-root { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; color: black !important; background: white !important; padding: 0 !important; margin: 0 !important; white-space: pre-wrap !important; word-wrap: break-word; overflow-wrap: break-word; }
+              }
+            `}</style>
+            {createPortal(<div id="intil-print-root" lang={language} dir={isRTL ? 'rtl' : 'ltr'}>{visibleContent}</div>, document.body)}
             {/* Document Content View */}
-            <div className="p-8 max-h-[620px] overflow-y-auto font-sans leading-relaxed text-sm bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap selection:bg-purple-500/20">
-              {docContent}
+            <div id="intil-doc-print" className="p-8 max-h-[620px] overflow-y-auto font-sans leading-relaxed text-sm bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap selection:bg-purple-500/20">
+              {visibleContent}
             </div>
           </div>
         </div>
