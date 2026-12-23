@@ -51,6 +51,7 @@ export async function speakTextAi(
     onStart?: () => void;
     onEnd?: () => void;
     onError?: (err: any) => void;
+    voice?: 'Iapetus' | 'Kore';
   }
 ): Promise<() => void> {
   // Stop existing playback
@@ -97,7 +98,7 @@ export async function speakTextAi(
     const response = await fetch('/api/text-to-speech', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({text:cleaned, language:lang, voice:'Kore'}),
+      body: JSON.stringify({text:cleaned, language:lang, voice:options?.voice || 'Kore'}),
       signal: abortController.signal,
     });
     if (abortController.signal.aborted) return () => {};
