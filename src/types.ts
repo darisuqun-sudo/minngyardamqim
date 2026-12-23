@@ -220,6 +220,8 @@ export interface KnowledgeDoc {
   tags: string[];
   uploadedAt: string;
   sizeKb: number;
+  originalFileName?: string;
+  analyzedChars?: number; // Scope of explicit AI analysis, when known.
   pinned?: boolean;
 }
 
