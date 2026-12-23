@@ -22,6 +22,6 @@
 - `npm run test:release`
 - `npm run test:browser` (Playwright Chromium؛ 7 ئايرىم تور كۆرگۈچ سىناق گۇرۇپپىسى)
 
-`npm run test:browser` ئۈچۈن `python -m pip install playwright==1.62.0` ۋە `python -m playwright install chromium` ياكى `CHROMIUM_PATH` ئىشلىتىلىدۇ. GitHub Actions سىناق تەڭشىكىدە پەقەت ئوقۇش ھوقۇقى بار؛ API مەخپىي ئاچقۇچى ياكى ھەقىقىي ئىشلەتكۈچى خاتىرىسىگە ئېھتىياج يوق. Vercel نىڭ كود قۇرۇش جەريانى ئىلگىرىمۇ `lint` ۋە `test:release` نى ئىجرا قىلغان؛ تور كۆرگۈچ سىناقلىرى ئايرىم ئىجرا قىلىنىدۇ.
+`npm run test:browser` ئۈچۈن `python -m pip install -r scripts/browser-requirements.txt` ۋە `python -m playwright install chromium` ياكى `CHROMIUM_PATH` ئىشلىتىلىدۇ. GitHub Actions سىناق تەڭشىكىدە پەقەت ئوقۇش ھوقۇقى بار؛ API مەخپىي ئاچقۇچى ياكى ھەقىقىي ئىشلەتكۈچى خاتىرىسىگە ئېھتىياج يوق. Vercel نىڭ كود قۇرۇش جەريانى ئىلگىرىمۇ `lint` ۋە `test:release` نى ئىجرا قىلغان؛ تور كۆرگۈچ سىناقلىرى ئايرىم ئىجرا قىلىنىدۇ.
 
 چەكلىمە: AI تەمىنلىگۈچىنىڭ جانلىق جاۋابى، فىزىكىلىق تېلېفون، ھەقىقىي مىكروفون ۋە جانلىق WebDAV ئۇلىنىشى يەنىلا ئايرىم سىناق قىلىنىشى كېرەك. سىناقلار يەرلىك ساختا تەمىنلىگۈچى ۋە مەخسۇس سىناق خاتىرىسىنى ئىشلىتىدۇ؛ ھەقلىق AI مۇلازىمىتى چاقىرىلمايدۇ. PR نى main غا قوشۇش پەقەت تورغا چىقىرىش تەستىقىدىن كېيىن ئېلىپ بېرىلىدۇ.
