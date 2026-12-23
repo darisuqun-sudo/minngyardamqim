@@ -112,6 +112,13 @@ try:
             pg.locator('#task-title').fill('ئۇيغۇرچە Python ۋەزىپە');pg.locator('#task-minutes').fill('25')
             pg.locator('form').first.locator('button[type=submit]').click()
             expect(pg.locator('[data-task-id]')).to_have_count(1)
+            expect(pg.locator('[data-task-progress]')).to_have_text('0 / 1 (0%)')
+            expect(pg.locator('[data-task-progress]')).to_have_attribute('dir','ltr')
+            if locale=='ug':
+                card=pg.locator('[data-task-id]')
+                expect(card.get_by_text('پىلانلاش',exact=True)).to_be_visible()
+                expect(card.get_by_text('ئوتتۇرا',exact=True)).to_be_visible()
+                expect(card.get_by_text('Medium',exact=False)).to_have_count(0)
             assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(locale,width)
             # Notes tab then create/edit content on phone.
             pg.locator('[data-productivity-tab=notes]').click()

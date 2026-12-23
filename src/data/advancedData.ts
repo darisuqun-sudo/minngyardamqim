@@ -1,7 +1,6 @@
 import {
   CalendarEvent,
   KnowledgeDoc,
-  ProjectBlueprint,
   HabitItem,
   FinanceTransaction,
   BudgetGoal,
@@ -110,53 +109,7 @@ app.post('/api/assistant', async (req, res) => {
   },
 ];
 
-export const INITIAL_PROJECT_BLUEPRINTS: ProjectBlueprint[] = [
-  {
-    id: 'proj-1',
-    title: 'كۆپ ئىقتىدارلىق شەخسىي ئەقلىي ياردەمچى (Universal AI Assistant)',
-    category: 'fullstack',
-    description: 'React 19 + Tailwind CSS + Express + Gemini 3.7 Flash ئاساسىدىكى تولۇق كۆپ تىللىق ياردەمچى سىستېما.',
-    techStack: ['React 19', 'TypeScript', 'Express', 'Tailwind CSS v4', 'Gemini 3.7 Flash'],
-    status: 'in-progress',
-    files: [
-      {
-        path: 'src/App.tsx',
-        language: 'typescript',
-        content: `// Main Universal Assistant App
-import React from 'react';
-export default function App() {
-  return <div className="p-6">Smart Assistant Hub Active</div>;
-}`,
-      },
-      {
-        path: 'server.ts',
-        language: 'typescript',
-        content: `// Backend Gemini AI Proxy Server
-import express from 'express';
-const app = express();
-app.listen(3000, () => console.log('Server online'));`,
-      },
-    ],
-  },
-  {
-    id: 'proj-2',
-    title: 'تېز سۈرئەتلىك بىلىم ئامبىرى & RAG ھۆججەت سىستېمىسى',
-    category: 'ai-agent',
-    description: 'ئۆزىڭىزنىڭ ھۆججەتلىرىنى يەرلىكتە يۈكلەپ، Gemini ئارقىلىق دەل جاۋاب ئىزدەيدىغان سىستېما.',
-    techStack: ['Vector Embeddings', 'IndexedDB', 'React', 'Gemini API'],
-    status: 'planned',
-    files: [
-      {
-        path: 'src/lib/rag.ts',
-        language: 'typescript',
-        content: `// RAG semantic search helper
-export async function queryDocument(doc: string, question: string) {
-  // query logic
-}`,
-      },
-    ],
-  },
-];
+export { INITIAL_PROJECT_BLUEPRINTS } from './projectTemplates';
 
 export const INITIAL_HABITS: HabitItem[] = [
   {

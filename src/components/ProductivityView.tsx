@@ -64,8 +64,14 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
     tr:{edit:'Düzenle',cancel:'İptal',save:'Değişiklikleri kaydet',editTask:'Görevi düzenle',due:'Son tarih',overdue:'Gecikmiş',searchTask:'Görev ara',all:'Tümü',pending:'Bekleyen',done:'Tamamlanan',minutes:'Tahmini dakika',repeat:'Tekrar',repeatHelp:'Tamamlandığında sonraki görevi oluştur. Eski tekrar etiketleri kendiliğinden etkinleşmez.',labelOnly:'Yalnızca etiket',none:'Yok',daily:'Günlük',weekdays:'Hafta içi',weekly:'Haftalık',monthly:'Aylık',subtask:'Elle adım ekle',add:'Ekle',remove:'Sil',confirm:'Silmeyi onayla',invalid:'Görev adı ve 5–480 tam dakika girin.',noMatch:'Eşleşen not yok.',autosave:'Notlar otomatik kaydedilir',pin:'Sabitle',unpin:'Sabitlemeyi kaldır',aiPrivacy:'AI işlemleri seçilen içeriği Gemini’ye gönderir; gizli bilgi göndermeyin.',detached:'Senkronize sohbeti düzenlemek bağımsız not oluşturur.',complete:'Tamamla',reopen:'Yeniden aç'},
     ar:{edit:'تعديل',cancel:'إلغاء',save:'حفظ التغييرات',editTask:'تعديل المهمة',due:'تاريخ الاستحقاق',overdue:'متأخرة',searchTask:'بحث المهام',all:'الكل',pending:'قيد التنفيذ',done:'مكتملة',minutes:'الدقائق المقدرة',repeat:'التكرار',repeatHelp:'إنشاء المهمة التالية بعد الإكمال. لا تُفعّل الوسوم السابقة تلقائياً.',labelOnly:'وسم فقط',none:'لا شيء',daily:'يومي',weekdays:'أيام العمل',weekly:'أسبوعي',monthly:'شهري',subtask:'خطوة يدوية',add:'إضافة',remove:'حذف',confirm:'تأكيد الحذف',invalid:'أدخل اسم المهمة وعدداً صحيحاً من الدقائق بين 5 و480.',noMatch:'لا توجد ملاحظات مطابقة.',autosave:'تُحفظ الملاحظات تلقائياً',pin:'تثبيت',unpin:'إلغاء التثبيت',aiPrivacy:'ترسل إجراءات الذكاء الاصطناعي المحتوى المحدد إلى Gemini؛ تجنب المعلومات السرية.',detached:'تحرير سجل المحادثة يجعله ملاحظة مستقلة.',complete:'إكمال',reopen:'إعادة فتح'}
   }[lang];
-  const categoryLabel=(key:string)=>({all:c.all,planning:t.planningCat,dev:t.devCat,design:t.designCat,personal:t.personalCat}[key]||key);
-  const priorityLabel=(key:string)=>({all:c.all,high:t.highPriority,medium:t.medPriority,low:t.lowPriority}[key]||key);
+  const compact = {
+    ug:{categories:{planning:'پىلانلاش',dev:'تەرەققىيات',design:'لايىھە',personal:'شەخسىي'},priorities:{high:'جىددىي',medium:'ئوتتۇرا',low:'تۆۋەن'},priority:'مۇھىملىقى',status:'ھالىتى',progress:'تاماملانغانلىقى',remaining:'قالغان مۆلچەر ۋاقىت',min:'مىنۇت',hour:'سائەت'},
+    en:{categories:{planning:'Planning',dev:'Development',design:'Design',personal:'Personal'},priorities:{high:'High',medium:'Medium',low:'Low'},priority:'Priority',status:'Status',progress:'Completed',remaining:'Estimated time remaining',min:'min',hour:'h'},
+    tr:{categories:{planning:'Planlama',dev:'Geliştirme',design:'Tasarım',personal:'Kişisel'},priorities:{high:'Yüksek',medium:'Orta',low:'Düşük'},priority:'Öncelik',status:'Durum',progress:'Tamamlanan',remaining:'Tahmini kalan süre',min:'dk',hour:'sa'},
+    ar:{categories:{planning:'تخطيط',dev:'تطوير',design:'تصميم',personal:'شخصي'},priorities:{high:'عالية',medium:'متوسطة',low:'منخفضة'},priority:'الأولوية',status:'الحالة',progress:'مكتملة',remaining:'الوقت التقديري المتبقي',min:'دقيقة',hour:'ساعة'}
+  }[lang];
+  const categoryLabel=(key:string)=>key==='all'?c.all:compact.categories[key as keyof typeof compact.categories]||key;
+  const priorityLabel=(key:string)=>key==='all'?c.all:compact.priorities[key as keyof typeof compact.priorities]||key;
   const repeatLabel=(key:string)=>({none:c.none,daily:c.daily,weekdays:c.weekdays,weekly:c.weekly,monthly:c.monthly}[key]||key);
 
   const [toolError, setToolError] = useState(false);
@@ -344,10 +350,10 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                     onChange={(e: any) => setNewTaskCategory(e.target.value)}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   >
-                    <option value="planning">{t.planningCat}</option>
-                    <option value="dev">{t.devCat}</option>
-                    <option value="design">{t.designCat}</option>
-                    <option value="personal">{t.personalCat}</option>
+                    <option value="planning">{categoryLabel('planning')}</option>
+                    <option value="dev">{categoryLabel('dev')}</option>
+                    <option value="design">{categoryLabel('design')}</option>
+                    <option value="personal">{categoryLabel('personal')}</option>
                   </select>
                 </div>
 
@@ -360,9 +366,9 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                     onChange={(e: any) => setNewTaskPriority(e.target.value)}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   >
-                    <option value="high">{t.highPriority}</option>
-                    <option value="medium">{t.medPriority}</option>
-                    <option value="low">{t.lowPriority}</option>
+                    <option value="high">{priorityLabel('high')}</option>
+                    <option value="medium">{priorityLabel('medium')}</option>
+                    <option value="low">{priorityLabel('low')}</option>
                   </select>
                 </div>
               </div>
@@ -422,8 +428,8 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
             {/* Task Stats Overview */}
             <div className="p-5 rounded-3xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">تاماملانغانلىق:</span>
-                <span className="font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+                <span className="font-semibold text-slate-600 dark:text-slate-400">{compact.progress}</span>
+                <span dir="ltr" data-task-progress className="font-bold text-indigo-600 dark:text-indigo-400 font-mono">
                   {completedTasksCount} / {tasks.length} ({tasks.length > 0 ? Math.round((completedTasksCount / tasks.length) * 100) : 0}%)
                 </span>
               </div>
@@ -436,31 +442,32 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                <span>قالغان مۆلچەر ۋاقىت:</span>
+                <span>{compact.remaining}</span>
                 <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                  ~{totalPendingMinutes} مىنۇت ({Math.round(totalPendingMinutes / 60 * 10) / 10} سائەت)
+                  <bdi>{totalPendingMinutes}</bdi> {compact.min} (<bdi>{Math.round(totalPendingMinutes / 60 * 10) / 10}</bdi> {compact.hour})
                 </span>
               </div>
             </div>
           </div>
 
           {/* Right: Tasks List with Subtasks & AI Decomposition */}
-          <div className="lg:col-span-8 space-y-3">
+          <div className="lg:col-span-8 min-w-0 space-y-3">
+            <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex flex-wrap gap-2">
               <input id="task-search" aria-label={c.searchTask} value={taskSearch} onChange={e=>setTaskSearch(e.target.value)} placeholder={c.searchTask} type="search" dir="auto" className="min-w-0 flex-1 min-h-11 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
-              <select id="task-status-filter" aria-label={lang==='ug'?'ھالىتى':'Status'} value={taskStatus} onChange={e=>setTaskStatus(e.target.value)} className="min-h-11 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+              <select id="task-status-filter" aria-label={compact.status} value={taskStatus} onChange={e=>setTaskStatus(e.target.value)} className="min-h-11 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
                 <option value="all">{c.all}</option><option value="pending">{c.pending}</option><option value="done">{c.done}</option>
               </select>
             </div>
             {/* Filter Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
-              <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 py-0.5">
                 <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 {['all', 'planning', 'dev', 'design', 'personal'].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setTaskFilterCategory(cat)} aria-pressed={taskFilterCategory===cat}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] capitalize font-medium transition-colors ${
+                    className={`px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
                       taskFilterCategory === cat
                         ? 'bg-indigo-600 text-white font-semibold'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -472,18 +479,19 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1 text-[11px]">
-                <span className="text-slate-400">مۇھىملىقى:</span>
+                <span className="text-slate-400">{compact.priority}</span>
                 <select
-                  value={taskFilterPriority}
+                  aria-label={compact.priority} value={taskFilterPriority}
                   onChange={(e) => setTaskFilterPriority(e.target.value)}
                   className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs"
                 >
-                  <option value="all">{c.all}</option><option value="high">{t.highPriority}</option>
-                  <option value="medium">{t.medPriority}</option><option value="low">{t.lowPriority}</option>
+                  <option value="all">{c.all}</option><option value="high">{priorityLabel('high')}</option>
+                  <option value="medium">{priorityLabel('medium')}</option><option value="low">{priorityLabel('low')}</option>
                 </select>
               </div>
             </div>
 
+            </div>
             {filteredTasks.length === 0 ? (
               <div className="p-12 text-center rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-400 text-sm">
                 {t.noTasksYet}
@@ -492,17 +500,17 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
               filteredTasks.map((task) => (
                 <div
                   key={task.id} data-task-id={task.id}
-                  className={`p-4 sm:p-5 rounded-2xl border transition-all space-y-3 ${
+                  className={`p-3 sm:p-4 rounded-2xl border transition-all space-y-2 ${
                     task.completed
                       ? 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-75'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <div className="flex items-start gap-1.5 flex-1 min-w-0">
                       <button
                         onClick={() => onToggleTask(task.id)} aria-pressed={task.completed} aria-label={(task.completed?c.reopen:c.complete)+': '+task.title}
-                        className="mt-0.5 text-slate-400 hover:text-indigo-600 transition-colors flex-shrink-0 cursor-pointer"
+                        className="min-w-10 min-h-10 grid place-items-center text-slate-400 hover:text-indigo-600 transition-colors shrink-0 cursor-pointer"
                       >
                         {task.completed ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
@@ -571,7 +579,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                       <button type="button" title={c.edit} aria-label={c.edit+': '+task.title} onClick={()=>editTask(task)} className="min-w-10 min-h-10 grid place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><FileEdit size={16}/></button>
                       <button
                         onClick={() => setDeleteTaskId(task.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
+                        className="min-w-10 min-h-10 grid place-items-center text-slate-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
                         title={lang==='ug'?'ۋەزىپىنى ئۆچۈرۈش':'Delete Task'} aria-label={c.remove+': '+task.title}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -583,14 +591,9 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                     <button type="button" data-confirm-task-delete onClick={()=>{onDeleteTask(task.id);setDeleteTaskId(null);if(editingTaskId===task.id)resetTaskForm();}} className="min-h-10 px-3 rounded-lg bg-red-700 text-white">{c.confirm}</button>
                     <button type="button" onClick={()=>setDeleteTaskId(null)} className="min-h-10 px-3">{c.cancel}</button>
                   </div>}
-                  {/* Manual steps work without any AI provider. */}
-                  {subtaskTaskId===task.id?<form className="flex gap-2 min-w-0" onSubmit={e=>{e.preventDefault();if(!subtaskTitle.trim())return;onAddSubtasks(task.id,[{id:workspaceItemId('st'),title:subtaskTitle.trim(),done:false}]);setSubtaskTitle('');}}>
-                    <input aria-label={c.subtask} placeholder={c.subtask} value={subtaskTitle} onChange={e=>setSubtaskTitle(e.target.value)} dir="auto" className="min-w-0 flex-1 rounded-lg border p-2 bg-transparent"/>
-                    <button type="submit" className="min-h-10 px-3 bg-indigo-600 text-white rounded-lg">{c.add}</button>
-                  </form>:<button type="button" onClick={()=>{setSubtaskTaskId(task.id);setSubtaskTitle('');}} className="text-xs min-h-10 flex items-center gap-1 text-indigo-600 dark:text-indigo-300"><Plus size={15}/>{c.subtask}</button>}
                   {/* Subtasks checklist */}
                   {task.subtasks && task.subtasks.length > 0 && (
-                    <div className="pt-2 pl-8 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                    <div className="pt-2 ps-3 sm:ps-10 border-t border-slate-100 dark:border-slate-800/80 space-y-0.5">
                       <p className="text-[11px] font-bold text-slate-400">
                         {t.actionableSteps}
                       </p>
@@ -605,6 +608,11 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
                       ))}
                     </div>
                   )}
+                  {/* Manual steps work without any AI provider. */}
+                  {subtaskTaskId===task.id?<form className="flex gap-2 min-w-0" onSubmit={e=>{e.preventDefault();if(!subtaskTitle.trim())return;onAddSubtasks(task.id,[{id:workspaceItemId('st'),title:subtaskTitle.trim(),done:false}]);setSubtaskTitle('');}}>
+                    <input aria-label={c.subtask} placeholder={c.subtask} value={subtaskTitle} onChange={e=>setSubtaskTitle(e.target.value)} dir="auto" className="min-w-0 flex-1 rounded-lg border p-2 bg-transparent"/>
+                    <button type="submit" className="min-h-10 px-3 bg-indigo-600 text-white rounded-lg">{c.add}</button>
+                  </form>:<button type="button" onClick={()=>{setSubtaskTaskId(task.id);setSubtaskTitle('');}} className="text-xs min-h-9 flex items-center gap-1 text-indigo-600 dark:text-indigo-300"><Plus size={15}/>{c.subtask}</button>}
                 </div>
               ))
             )}
