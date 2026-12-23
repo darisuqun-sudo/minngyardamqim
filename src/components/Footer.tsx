@@ -1,6 +1,7 @@
 import React from 'react';
 import { Shield, Cpu, Settings } from 'lucide-react';
 import { AppLanguage, NavTab } from '../types';
+import { privacyCopy } from '../data/privacyCopy';
 import { TRANSLATIONS } from '../data/translations';
 
 interface FooterProps {
@@ -46,6 +47,7 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Right: Reset local sample data */}
         <div className="flex flex-wrap items-center justify-center gap-3">
+          <a id="footer-privacy-link" href="/privacy.html" className="underline underline-offset-2 hover:text-slate-800 dark:hover:text-slate-100">{privacyCopy[lang].title}</a>
           <button onClick={()=>setActiveTab('settings')} className="text-slate-500 hover:text-slate-800 flex items-center gap-1">
             <Settings className="w-3 h-3"/>{lang==='ug'?'زاپاسلاش ۋە تەڭشەك':'Backup & Settings'}
           </button>

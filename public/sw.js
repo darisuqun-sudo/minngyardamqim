@@ -1,12 +1,13 @@
-const CACHE_NAME = 'minngyardamqim-shell-v6';
+const CACHE_NAME = 'minngyardamqim-shell-v7';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
 const STATIC_PATHS = ['/manifest.json', '/icon.svg'];
 const STATIC_TYPES = new Set(['script', 'style', 'image', 'font']);
 
 function readShellAssets(html) {
-  return [...new Set([...html.matchAll(/(?:href|src)="(\/assets\/[^"?#]+\.(?:js|css))"/g)]
-    .map((match) => match[1]))];
+  const linked = [...html.matchAll(/(?:href|src)="(\/assets\/[^"?#]+\.(?:js|css))"/g)];
+  const offline = [...html.matchAll(/<meta name="offline-shell-asset" content="(\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css))">/g)];
+  return [...new Set([...linked, ...offline].map((match) => match[1]))];
 }
 
 function isUsableBundle(path, response) {

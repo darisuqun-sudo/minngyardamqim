@@ -117,7 +117,7 @@ export function createDurableAiRateGuard(options: DurableAiOptions): RequestHand
     // Preserve local/offline behavior when no provider is configured (no model cost).
     if (!options.enabled || !category || !options.modelConfigured()) return next();
     res.set('Cache-Control', 'no-store');
-    const unavailable = () => res.set('Retry-After', '30').status(503).json({ error: 'AI service temporarily unavailable. Please try again later.' });
+    const unavailable = () => res.set('Retry-After', '30').status(503).json({ error: 'AI service temporarily unavailable. Please try again later.', code: 'SITE_AI_LIMIT_UNAVAILABLE' });
     if (!options.directVercel || !options.storage?.configured || !/^[a-f0-9]{64}$/i.test(options.identityKey ?? '')) return unavailable();
     const bucket = clientBucket(req, category, options.identityKey!);
     if (!bucket) return unavailable();
@@ -128,7 +128,7 @@ export function createDurableAiRateGuard(options: DurableAiOptions): RequestHand
       if (result.kind === 'allowed' && Object.keys(result).length === 1) return next();
       if (result.kind === 'minute' || result.kind === 'daily') {
         const retry = Object.keys(result).length === 2 && retryAfter(result.retryAfter, result.kind === 'minute' ? 60 : 86400);
-        if (retry) return res.set('Retry-After', String(retry)).status(429).json({ error: 'AI request limit reached. Please try again later.' });
+        if (retry) return res.set('Retry-After', String(retry)).status(429).json({ error: 'AI request limit reached. Please try again later.', code: result.kind === 'minute' ? 'SITE_AI_MINUTE_LIMIT' : 'SITE_AI_DAILY_LIMIT' });
       }
       return unavailable();
     } catch {

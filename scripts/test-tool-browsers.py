@@ -20,6 +20,8 @@ SCRIPTS = [
     "web-reader-review-browser.py",
     "model-picker-browser.py",
     "chat-voice-browser.py",
+    "privacy-browser.py",
+    "offline-route-browser.py",
 ]
 
 def main():
