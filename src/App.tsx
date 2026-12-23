@@ -883,6 +883,10 @@ function WorkspaceApp() {
     setDocs((prev) => [doc, ...prev]);
   };
 
+  const handleUpdateKnowledgeDoc = (id: string, update: (doc: KnowledgeDoc) => KnowledgeDoc) => {
+    setDocs(prev=>prev.map(doc=>doc.id===id?update(doc):doc));
+  };
+
   const handleTogglePinDoc = (id: string) => {
     setDocs((prev) =>
       prev.map((d) => (d.id === id ? { ...d, pinned: !d.pinned } : d))
@@ -1302,6 +1306,7 @@ function WorkspaceApp() {
             lang={lang}
             docs={docs}
             onAddDoc={handleAddKnowledgeDoc}
+            onUpdateDoc={handleUpdateKnowledgeDoc}
             onTogglePinDoc={handleTogglePinDoc}
             onDeleteDoc={handleDeleteKnowledgeDoc}
           />

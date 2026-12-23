@@ -100,13 +100,17 @@ async def test_knowledge(browser):
     ctx,p,errors=await setup(browser,'knowledge',{'app_knowledge_docs':docs})
     try:
         await p.get_by_placeholder('Search knowledge vault...').fill('special needle')
-        await expect(p.get_by_text('Doc beta fixture',exact=True)).to_be_visible()
+        await expect(p.locator('[data-knowledge-doc="doc-b"]')).to_be_visible()
         await p.get_by_placeholder('Search knowledge vault...').fill('')
-        await p.get_by_text('Doc alpha fixture',exact=True).first.click()
-        await p.get_by_placeholder('Ask a question grounded in this document...').fill('What does alpha say?');await p.get_by_role('button',name='Ask',exact=True).click()
-        await p.get_by_text('Doc beta fixture',exact=True).first.click();await p.wait_for_timeout(900);assert await p.get_by_text('ALPHA DOC RESULT',exact=True).count()==0
+        await p.locator('[data-knowledge-doc="doc-a"]').click()
+        await p.get_by_placeholder('Ask a question grounded in this document...').fill('Alpha secret')
+        await p.get_by_role('button',name='Search sources',exact=True).click()
+        await expect(p.locator('[data-source-line]')).to_contain_text('Alpha secret fixture 123')
+        await p.locator('[data-knowledge-ask]').click()
+        await p.locator('[data-knowledge-doc="doc-b"]').click()
         await expect(p.get_by_placeholder('Ask a question grounded in this document...')).to_have_value('')
-        await p.get_by_role('button',name='Add Document or Text').click();await p.get_by_placeholder('e.g. Architecture Principles & DB Schema').fill('Offline fixture document');await p.get_by_placeholder('Paste or write your document content here...').fill('ئۇيغۇرچە offline content');await p.get_by_role('button',name='Add & Analyze with AI').click();await expect(p.get_by_text('Saved locally; AI analysis unavailable.',exact=True).first).to_be_visible()
+        await expect(p.locator('[data-source-line]')).to_have_count(0)
+        await p.get_by_role('button',name='Add Document or Text').click();await p.get_by_placeholder('e.g. Architecture Principles & DB Schema').fill('Offline fixture document');await p.get_by_placeholder('Paste or write your document content here...').fill('ئۇيغۇرچە offline content');await p.get_by_role('button',name='Save document').click()
         await expect(p.locator('main pre')).to_contain_text('ئۇيغۇرچە offline content')
         assert any(x['content']=='ئۇيغۇرچە offline content' for x in await p.evaluate("JSON.parse(localStorage.getItem('app_knowledge_docs'))"))
         assert not errors,errors

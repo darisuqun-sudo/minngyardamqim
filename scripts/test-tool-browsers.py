@@ -15,6 +15,7 @@ SCRIPTS = [
     "task-notes-deep-browser.py",
     "project-templates-browser.py",
     "calendar-deep-browser.py",
+    "knowledge-deep-browser.py",
     "creation-tools-browser-fixture.py",
     "planning-tools-browser.py",
     "personal-tools-browser.py",

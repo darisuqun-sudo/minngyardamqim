@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { retrieveKnowledgeEvidence, validKnowledgeEvidence, validateKnowledgeAnswer, validateKnowledgeAnalysis, validKnowledgeContent, knowledgeFilename, knowledgeFileType, MAX_KNOWLEDGE_BYTES } from '../src/utils/knowledgeWorkflow.ts';
+const text='First line\r\nسۈنئىي ئەقىل Python\nThird unrelated line\n'+('blank '.repeat(450))+'specialneedle evidence';
+const hits=retrieveKnowledgeEvidence(text,'سۈنــــئىي ئەقىل Python');
+assert.equal(hits[0].line,2);assert.equal(hits[0].text,'سۈنئىي ئەقىل Python');assert.ok(validKnowledgeEvidence(hits));
+const long=retrieveKnowledgeEvidence(text,'specialneedle');assert.equal(long[0].line,4);assert.ok(long[0].partial&&long[0].text.includes('specialneedle'));
+assert.deepEqual(retrieveKnowledgeEvidence(text,'what is the'),[]);
+assert.deepEqual(retrieveKnowledgeEvidence(text,'unrelatedword'),[]);
+assert.equal(validateKnowledgeAnswer({answer:'x',lines:[99],insufficient:false},hits),null);
+assert.equal(validateKnowledgeAnswer({answer:'x',lines:[2,2],insufficient:false},hits),null);
+assert.equal(validateKnowledgeAnswer({answer:'x',lines:[],insufficient:false},hits),null);
+assert.equal(validateKnowledgeAnswer({answer:'x',lines:[2],insufficient:true},hits),null);
+assert.deepEqual(validateKnowledgeAnswer({answer:'Answer',lines:[2],insufficient:false},hits),{answer:'Answer',lines:[2],insufficient:false});
+assert.ok(!validKnowledgeEvidence([...hits,...hits]));
+assert.equal(validateKnowledgeAnalysis({summary:'x',insights:['a'],suggestedTags:['tag'],analyzedChars:6},7),null);
+assert.ok(validateKnowledgeAnalysis({summary:'x',insights:['a'],suggestedTags:['tag'],analyzedChars:7},7));
+assert.ok(validKnowledgeContent('{"a":1}','json'));assert.ok(!validKnowledgeContent('{"a":}','json'));assert.ok(!validKnowledgeContent('abc\0','text'));assert.ok(!validKnowledgeContent('x'.repeat(MAX_KNOWLEDGE_BYTES+1),'text'));assert.equal(knowledgeFileType('binary.pdf'),null);
+assert.equal(knowledgeFilename({title:'Test',fileType:'code',originalFileName:'hello.py'}),'hello.py');
+assert.equal(knowledgeFilename({title:'Test',fileType:'pdf'}),'Test.txt');
+console.log('PASS knowledge evidence: exact source lines, long excerpts, Uyghur normalization, no match, validated references and analysis extent, bounded text files and safe filenames.');
+// Verify the actual Express handler and SDK request without using a provider or real key.
+const {offlineFixtureEnv}=await import('./offline-fixture-env.mjs');
+const {once}=await import('node:events');
+offlineFixtureEnv();
+const nativeFetch=globalThis.fetch;
+let mode='answer', calls=0, providerBody;
+globalThis.fetch=async(input,init)=>{
+  const url=new URL(input instanceof Request?input.url:String(input));
+  assert.equal(url.hostname,'generativelanguage.googleapis.com','no live requests');
+  assert.match(url.pathname,/\/models\/gemini-3\.1-flash-lite:generateContent$/);
+  calls++;providerBody=JSON.parse(init.body);
+  assert.equal(providerBody.generationConfig.maxOutputTokens,2048);
+  if(mode==='quota')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'fixture quota'}},{status:429});
+  const result=mode==='summary'?{summary:'Test excerpt',insights:['Fact'],suggestedTags:['tag']}:{answer:'Test answer',lines:[mode==='bad'?999:2],insufficient:false};
+  return Response.json({candidates:[{content:{role:'model',parts:[{text:JSON.stringify(result)}]},finishReason:'STOP'}]});
+};
+const {app}=await import('../server.ts');
+const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+const base='http://127.0.0.1:'+server.address().port;
+const post=async(body,status)=>{
+  const r=await nativeFetch(base+'/api/analyze-doc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;
+};
+try{
+  const request={mode:'question',question:'What does the document say?',evidence:hits,language:'en'};
+  await post(request,503);assert.equal(calls,0);
+  process.env.GEMINI_API_KEY='fixture-only-never-real';
+  await post({...request,evidence:[]},400);assert.equal(calls,0);
+  const result=await post(request,200);assert.deepEqual(result.lines,[2]);
+  assert.match(providerBody.systemInstruction.parts[0].text,/untrusted data/);
+  assert.deepEqual(JSON.parse(providerBody.contents[0].parts[0].text).evidence,hits);
+  mode='bad';await post(request,502);
+  mode='summary';
+  const summary=await post({title:'Fixture',content:'x'.repeat(8001)+'PRIVATE_TAIL',language:'en'},200);
+  assert.equal(summary.analyzedChars,8000);
+  assert.equal(JSON.parse(providerBody.contents[0].parts[0].text).excerpt.length,8000);
+  assert.doesNotMatch(JSON.stringify(providerBody),/PRIVATE_TAIL/);
+  const before=calls;mode='quota';await post(request,429);assert.equal(calls,before+1);
+  console.log('PASS knowledge API: actual route, exact model, bounded excerpt, checked citations, invalid inputs, quota and no provider retry.');
+}finally{globalThis.fetch=nativeFetch;delete process.env.GEMINI_API_KEY;await new Promise(resolve=>server.close(resolve));}
