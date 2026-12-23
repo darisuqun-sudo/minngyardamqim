@@ -22,6 +22,7 @@ SCRIPTS = [
     "planning-tools-browser.py",
     "personal-tools-browser.py",
     "export-backup-browser.py",
+    "admin-backup-browser.py",
     "standup-race-browser.py",
     "web-reader-review-browser.py",
     "model-picker-browser.py",
