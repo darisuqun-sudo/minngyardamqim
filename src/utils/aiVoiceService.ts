@@ -51,7 +51,7 @@ export async function speakTextAi(
     onStart?: () => void;
     onEnd?: () => void;
     onError?: (err: any) => void;
-    voice?: 'Iapetus' | 'Kore';
+    voice?: 'Algieba' | 'Iapetus' | 'Kore';
   }
 ): Promise<() => void> {
   // Stop existing playback

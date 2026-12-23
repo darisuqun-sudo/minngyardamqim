@@ -197,7 +197,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       setConversationHistory(prev=>[...prev,{role:'ai',text:answer}]);
       stageRef.current='speaking';setIsSpeaking(true);setLiveStatus('speaking');
       const stop=await speakTextAi(answer,lang,{
-        voice:'Iapetus',
+        voice:'Algieba',
         onEnd:()=>resumeAfterSpeaking(controller),
         onError:()=>{if(active(controller)){setErrorMessage(playError);resumeAfterSpeaking(controller,true);}},
       });
