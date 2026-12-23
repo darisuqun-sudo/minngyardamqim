@@ -33,15 +33,15 @@ window.MediaRecorder=class {
  stop(){if(this.state==='inactive')return;this.state='inactive';
  setTimeout(()=>{if(!window.__empty)this.ondataavailable?.({data:new Blob(['final audio chunk'],{type:this.mimeType})});this.onstop?.()},90);}
 };
-window.__audioLevel=0;
+window.__audioLevel=0;window.__browserSpeakError=false;
 Object.defineProperty(window,'AudioContext',{value:class {
  resume(){return Promise.resolve();}
  close(){return Promise.resolve();}
  createMediaStreamSource(){return {connect(){}}}
- createAnalyser(){return {frequencyBinCount:128,getByteFrequencyData(samples){samples.fill(window.__audioLevel)}}}
+ createAnalyser(){return {fftSize:1024,getFloatTimeDomainData(samples){samples.fill(window.__audioLevel/1000)}}}
 }});
 Object.defineProperty(window,'webkitAudioContext',{value:undefined});
-Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{cancel(){},speak(utt){setTimeout(()=>{utt.onstart?.();utt.onend?.()},50)}}});
+Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{cancel(){},speak(utt){setTimeout(()=>{utt.onstart?.();if(window.__browserSpeakError)utt.onerror?.(new Error('fixture playback unavailable'));else utt.onend?.()},50)}}});
 const fetchOriginal=window.fetch.bind(window);
 window.fetch=(input,init)=>{
  if(String(input)==='/api/transcribe-voice'){
@@ -105,6 +105,10 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Send',exact=True).click()
     expect(page.get_by_text('Mock answer only',exact=True)).to_be_visible()
     assert chat[-1]['messages'][-1]['content']=='Edited transcript'
+    eval('window.__browserSpeakError=true')
+    page.get_by_role('button',name='Read message aloud').first.click()
+    err('Read-aloud audio is unavailable')
+    eval('window.__browserSpeakError=false')
     # Silent recording never calls API; server outage and no-speech display distinct alerts.
     draft.fill('Still here');eval('window.__empty=true');mic.click();page.get_by_role('button',name='Done').click()
     err('No speech was captured');assert requests()==1;expect(draft).to_have_value('Still here')
@@ -126,7 +130,8 @@ with sync_playwright() as p:
     expect(modalMic).to_have_attribute('aria-label','Finish recording')
     stops=eval('window.__stopped');dialog.get_by_title('Mute mic').click()
     page.wait_for_function('(n)=>window.__stopped===n',arg=stops+1)
-    expect(modalMic).to_be_disabled();assert requests()==4
+    expect(modalMic).to_be_enabled();expect(modalMic).to_have_attribute('aria-label','Unmute microphone');assert requests()==4
+    modalMic.click();expect(modalMic).to_have_attribute('aria-label','Finish recording')
     # Push-to-talk mode now starts on press and offers editable transcript; manual send only.
     dialog.get_by_role('button',name='Push-to-Talk').click()
     modalMic.click();expect(modalMic).to_have_attribute('aria-label','Finish recording')
@@ -154,7 +159,7 @@ with sync_playwright() as p:
     # provider result goes through actual chat entry and playback, then restarts once.
     page.locator('details.chat-more summary').click();page.get_by_title('Live Voice Mode').click()
     expect(dialog).to_be_visible();expect(modalMic).to_have_attribute('aria-label','Finish recording')
-    eval('window.__audioLevel=50');page.wait_for_timeout(250);eval('window.__audioLevel=0')
+    eval('window.__audioLevel=15');page.wait_for_timeout(320);eval('window.__audioLevel=0')
     finish(7);respond(6,200,{'transcript':'Live automatic words'})
     expect(dialog.get_by_text('Live automatic words',exact=True)).to_be_visible()
     expect(dialog.get_by_text('Mock answer only',exact=True)).to_be_visible()
@@ -164,7 +169,51 @@ with sync_playwright() as p:
     stops=eval('window.__stopped');dialog.get_by_role('button',name='End Call').click()
     page.wait_for_function('(n)=>window.__stopped===n',arg=stops+1)
     assert requests()==7
+    # Two takes replace the unsent draft instead of appending duplicate speech.
+    page.locator('details.chat-more summary').click();page.get_by_title('Live Voice Mode').click()
+    dialog.get_by_role('button',name='Push-to-Talk').click()
+    modalMic.click();expect(modalMic).to_have_attribute('aria-label','Finish recording')
+    modalMic.click();finish(8);respond(7,200,{'transcript':'First take'})
+    expect(modalDraft).to_have_value('First take')
+    modalMic.click();expect(modalMic).to_have_attribute('aria-label','Finish recording')
+    modalMic.click();finish(9);respond(8,200,{'transcript':'Second take'})
+    expect(modalDraft).to_have_value('Second take')
+    assert len(chat)==3
+    eval('window.__browserSpeakError=true')
+    dialog.get_by_role('button',name='Send transcript').click()
+    expect(dialog.get_by_role('alert').filter(has_text='Audio playback unavailable')).to_be_visible()
+    expect(dialog.get_by_text('Mock answer only',exact=True)).to_be_visible()
+    expect(modalMic).to_be_enabled()
+    dialog.get_by_role('button',name='End Call').click()
+    assert len(chat)==4 and chat[-1]['messages'][-1]['content']=='Second take'
     assert not errors,errors
     print('PASS chat voice: permission/device/start errors, late permission cleanup, codec-bearing recorder raw final chunk, editable draft and real chat entry, silent/error distinction, stale session abort, voice dialog mute, push-to-talk edit/send, close guard and hands-free speech/pause with reply/playback/resume.')
-    ctx.close();browser.close()
+    ctx.close()
+    for width,height in [(320,568),(390,844),(1440,900)]:
+        ug=browser.new_context(viewport={'width':width,'height':height},service_workers='block')
+        ug.add_init_script(seed.replace("app_lang','en", "app_lang','ug"))
+        ug.route('**/*',route)
+        pg=ug.new_page();pg.goto(origin+'/#/workspace')
+        pg.locator('details.chat-more summary').click()
+        pg.get_by_title('ئاۋازلىق پاراڭلىشىش ھالىتى').click()
+        dlg=pg.get_by_role('dialog',name='ئاۋازلىق پاراڭ')
+        expect(dlg).to_be_visible()
+        central=dlg.locator('[data-voice-modal-mic]')
+        expect(central).to_have_attribute('aria-label','ئاۋازنى تاماملاش')
+        dlg.get_by_title('Mute mic').click()
+        expect(central).to_have_attribute('aria-label','مىكروفوننى ئېچىش')
+        central.click()
+        expect(central).to_have_attribute('aria-label','ئاۋازنى تاماملاش')
+        dlg.locator('[data-voice-mode=manual]').click()
+        expect(dlg.locator('#voice-modal-transcript')).to_be_visible()
+        expect(dlg.locator('[data-voice-mode=manual]')).to_have_attribute('aria-pressed','true')
+        assert dlg.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        # Every control remains reachable: scroll within the dialog on small phones.
+        dlg.locator('[data-voice-close]').click()
+        expect(dlg).to_have_count(0)
+        assert pg.evaluate('window.__voiceRequests.length')==0
+        ug.close()
+        print(f'PASS Uyghur voice dialog {width}x{height}')
+    browser.close()
 server.shutdown()
