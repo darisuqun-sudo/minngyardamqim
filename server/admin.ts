@@ -1,3 +1,4 @@
+import { readAdminBackup, type AdminBackup, type AdminBackupPreview } from '../src/adminBackup';
 import type { DurableAiReadiness } from './durableAiRate';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -225,7 +226,7 @@ export function createSiteAdmin(options: {
   });
   const smallJson = json({ limit: '16kb' });
   // Larger batch payloads are parsed only inside the authenticated, origin-checked route.
-  router.use((req,res,next)=>req.path==='/batches'&&req.method==='POST'?next():smallJson(req,res,next));
+  router.use((req,res,next)=>['/batches','/backup/preview','/backup/restore'].includes(req.path)&&req.method==='POST'?next():smallJson(req,res,next));
   router.get('/session', storageRoute(async (req, res) => res.json({ configured: !!adminDigest, authenticated: await authenticated(req) })));
 
   router.use((req, res, next) => {
@@ -553,6 +554,103 @@ export function createSiteAdmin(options: {
     const resources = Array.isArray(value.resourceDrafts) ? value.resourceDrafts : [];
     return { courses, resources };
   }
+  // Only administrator-owned settings and drafts. Never serialize the stored row, auth
+  // secrets, visitor vault, activity logs, public archive or approval state.
+  function backupFrom(value:StoredConfig):AdminBackup {
+    const current=editorialState(value);
+    if((value.editorialDraft!==undefined&&!current.draft)||
+      (value.courseDrafts!==undefined&&!Array.isArray(value.courseDrafts))||
+      (value.resourceDrafts!==undefined&&!Array.isArray(value.resourceDrafts)))throw Error('Invalid stored drafts');
+    const workspace=adminWorkspace(value);
+    return readAdminBackup({format:'intil-admin-backup',version:1,exportedAt:new Date().toISOString(),
+      settings:settingsSnapshot(value),courses:workspace.courses,resources:workspace.resources,
+      news:[...(current.draft?[current.draft]:[]),...current.queue.map(x=>x.draft)],
+      batches:readSavedBatches(value.editorialBatches).map(x=>x.batch)});
+  }
+  const backupEnabled=()=>!hostedFunction||process.env.VERCEL_ENV!=='preview';
+  router.get('/backup',storageRoute(async(_req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted admin storage required'});
+    const {value}=await readStored();
+    res.json(backupFrom(value));
+  }));
+  // Plan a single atomic merge. Conflict => no write; no deletion, no publishing,
+  // no restoring approval flags or revision counters from files.
+  function planBackup(value:StoredConfig,row:number|null|undefined,backup:AdminBackup,restoreSettings:boolean) {
+    const current=backupFrom(value), next:StoredConfig={...value};
+    const added={courses:0,resources:0,news:0,batches:0};
+    const content=(x:{updatedAt?:string})=>{const {updatedAt:_ignored,...fields}=x;return JSON.stringify(fields);};
+    const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+    const merge=<T,>(existing:T[],incoming:T[],key:(x:T)=>unknown,same:(a:T,b:T)=>boolean,limit:number)=>{
+      const result=[...existing];
+      for(const item of incoming){
+        const old=result.find(other=>key(other)===key(item));
+        if(old){if(!same(old,item))throw Error('Conflicting draft');continue;}
+        result.push(item);
+      }
+      if(result.length>limit)throw Error('Capacity exceeded');return result;
+    };
+    const courses=merge(current.courses,backup.courses,x=>x.lesson,(a,b)=>content(a)===content(b),32);
+    added.courses=courses.length-current.courses.length;
+    if(added.courses)next.courseDrafts=courses.sort((a,b)=>a.lesson-b.lesson);
+    const resources=merge(current.resources,backup.resources,x=>x.id,(a,b)=>content(a)===content(b),16);
+    added.resources=resources.length-current.resources.length;
+    if(added.resources)next.resourceDrafts=resources;
+    const news=merge<NewsDraft>(current.news,backup.news,x=>x.id,equal,QUEUE_LIMIT);
+    added.news=news.length-current.news.length;
+    const occupied=new Set(batchReservations(next));
+    for(const item of readSavedBatches(value.editorialBatches))for(const key of item.batch.items.flatMap(batchIdentity))occupied.add(key);
+    const state=editorialState(value);
+    let newRevision=Math.max(row??0,value.draftRevision??0,state.revision,...state.queue.map(x=>x.revision));
+    const queue=[...state.queue];
+    for(const item of news.slice(current.news.length)){
+      readNewsDraft(item,archive(value));
+      if(isWithdrawn(item,readWithdrawals(value.newsWithdrawals)))throw Error('Withdrawn article');
+      const identities=existingIdentity({id:item.id,href:item.href});
+      if(identities.some(key=>occupied.has(key)))throw Error('Duplicate news source');
+      identities.forEach(key=>occupied.add(key));
+      const revision=++newRevision;
+      if(!next.editorialDraft){next.editorialDraft=item;next.draftRevision=revision;delete next.approvalRevision;}
+      else queue.push({draft:item,revision,approved:false});
+    }
+    if(added.news)next.queuedNews=queue;
+    const batches=merge<AdminBackup['batches'][number]>(current.batches,backup.batches,x=>x.batchId,equal,BATCH_LIMIT);
+    added.batches=batches.length-current.batches.length;
+    const newBatches=batches.slice(current.batches.length);
+    assertNoBatchDuplicates(newBatches.flatMap(x=>x.items),occupied);
+    if(added.batches)next.editorialBatches=readSavedBatches([...readSavedBatches(value.editorialBatches),...newBatches.map(batch=>({batch,approvedIds:[]}))]);
+    const settingsChanged=restoreSettings&&!equal(current.settings,backup.settings);
+    if(settingsChanged){
+      Object.assign(next,backup.settings);
+      next.settingsHistory=recordSettingsChange(readSettingsHistory(value.settingsHistory),current.settings,backup.settings,{id:randomUUID(),at:new Date().toISOString(),kind:'save'});
+    }
+    const proof=tokenDigest(JSON.stringify({backup,restoreSettings,revision:row??0}));
+    const preview:AdminBackupPreview={revision:row??0,proof,enabled:backupEnabled(),settingsChanged,settings:backup.settings,added};
+    return {next,preview,changed:settingsChanged||Object.values(added).some(n=>n>0)};
+  }
+  const backupJson=json({limit:'2mb'});
+  router.post('/backup/preview',backupJson,storageRoute(async(req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted admin storage required'});
+    if(typeof req.body?.restoreSettings!=='boolean'||Object.keys(req.body??{}).length!==2)return res.status(400).json({error:'Invalid backup preview'});
+    let backup;try{backup=readAdminBackup(req.body.backup);}catch{return res.status(400).json({error:'Invalid backup'});}
+    const {value,row}=await readStored();
+    try{res.json(planBackup(value,row,backup,req.body.restoreSettings).preview);}
+    catch{return res.status(409).json({error:'Backup conflicts with current records or capacity'});}
+  }));
+  router.post('/backup/restore',backupJson,storageRoute(async(req,res)=>{
+    if(!storage)return res.status(503).json({error:'Hosted admin storage required'});
+    if(!backupEnabled())return res.status(403).json({error:'Preview writes disabled'});
+    const body=req.body;
+    if(body?.confirm!==true||typeof body.restoreSettings!=='boolean'||!Number.isSafeInteger(body.revision)||body.revision<0||typeof body.proof!=='string'||! /^[a-f0-9]{64}$/.test(body.proof)||Object.keys(body).length!==5)
+      return res.status(400).json({error:'Explicit confirmation and revision required'});
+    let backup;try{backup=readAdminBackup(body.backup);}catch{return res.status(400).json({error:'Invalid backup'});}
+    const {value,row}=await readStored();
+    if(body.revision!==(row??0))return res.status(409).json({error:'Records changed; review again'});
+    let plan;try{plan=planBackup(value,row,backup,body.restoreSettings);}catch{return res.status(409).json({error:'Backup conflicts with current records or capacity'});}
+    if(!timingSafeEqual(Buffer.from(body.proof,'hex'),Buffer.from(plan.preview.proof,'hex')))return res.status(409).json({error:'Backup preview differs; review again'});
+    if(plan.changed&&!await writeStored(row,plan.next))return res.status(409).json({error:'Records changed; review again'});
+    res.json({saved:true,changed:plan.changed,publication:false});
+  }));
+
   const cleanText = (raw: unknown, limit: number): raw is string =>
     typeof raw === 'string' && raw === raw.trim() && raw.length > 0 && raw.length <= limit && !/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw);
   const validLesson = (number: unknown): number is number => typeof number === 'number' && Number.isInteger(number) && number >= 1 && number <= 32;

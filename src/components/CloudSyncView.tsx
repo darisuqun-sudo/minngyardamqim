@@ -1,4 +1,4 @@
-import { accountStorage, vault, backupRestoreMessage, restoreWorkspaceBackup } from '../accountVault';
+import { accountStorage, vault, backupRestoreMessage, restoreWorkspaceBackup, type BackupRestoreOutcome } from '../accountVault';
 import React, { useState, useRef } from 'react';
 import {
   Cloud,
@@ -36,11 +36,13 @@ function readSnapshotHistory(): { items: CloudSyncSnapshot[]; valid: boolean } {
 interface CloudSyncViewProps {
   lang: AppLanguage;
   onOpenGoogleDriveModal?: () => void;
+  onResetDefaults: () => Promise<BackupRestoreOutcome>;
 }
 
 export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   lang,
   onOpenGoogleDriveModal,
+  onResetDefaults,
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
 
@@ -51,6 +53,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupEntries | null>(null);
   const uploadSequence = useRef(0);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // WebDAV state
   const [webdavUrl, setWebdavUrl] = useState<string>(() => accountStorage.getItem('app_webdav_url') || '');
@@ -362,6 +365,19 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
           )}
         </div>
       </div>
+      <section id="private-workspace-reset" className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+        <h3 className="font-semibold text-sm">{{ug:'شەخسىي خاتىرىلەرنى تازىلاش', en:'Clear local workspace', tr:'Kişisel çalışma alanını temizle', ar:'مسح مساحة العمل الشخصية'}[lang]}</h3>
+        {!confirmReset ? <button disabled={restoring || isExporting || Boolean(pendingRestore)} onClick={()=>setConfirmReset(true)} className="rounded-lg px-3 py-2 text-xs text-red-700 dark:text-red-300 border border-red-200">{{ug:'يەرلىك خىزمەت خاتىرىلىرىنى تازىلاش',en:'Clear local workspace',tr:'Kayıtları temizle',ar:'مسح السجلات'}[lang]}</button> :
+          <div role="alert" className="space-y-2 text-sm text-red-700 dark:text-red-300">
+            <p>{{ug:'ئاۋۋال زاپاس نۇسخا ئېلىڭ. پەقەت ئۆزىڭىزنىڭ خىزمەت خاتىرىلىرى تازىلىنىدۇ؛ دەرس نومۇرى، ھېسابات ۋە زاپاس نۇسخىلار ساقلىنىدۇ.',en:'Download a backup first. This clears your workspace records only; course progress, account and backups are preserved.',tr:'Önce yedek indirin. Yalnızca kendi çalışma kayıtlarınız silinir; ders ilerlemesi, hesap ve yedekler korunur.',ar:'نزّل نسخة احتياطية أولاً. تُمسح سجلات عملك فقط وتبقى الحسابات والتقدم الدراسي والنسخ الاحتياطية.'}[lang]}</p>
+            <div className="flex flex-wrap gap-2">
+              <button disabled={restoring || isExporting || Boolean(pendingRestore)} className="px-3 py-2 rounded-lg bg-red-700 text-white"
+                onClick={async()=>{setRestoring(true);setConfirmReset(false);try{setImportStatus(backupRestoreMessage(await onResetDefaults(),lang));}catch{setImportStatus(backupRestoreMessage('rejected',lang));}finally{setRestoring(false);}}}>
+                {{ug:'تازىلاشنى تەستىقلاش',en:'Confirm clear workspace',tr:'Temizlemeyi onayla',ar:'تأكيد المسح'}[lang]}</button>
+              <button onClick={()=>setConfirmReset(false)} className="px-3 py-2 rounded-lg border">{{ug:'بىكار قىلىش',en:'Cancel',tr:'İptal',ar:'إلغاء'}[lang]}</button>
+            </div>
+          </div>}
+      </section>
     </div>
   );
 };

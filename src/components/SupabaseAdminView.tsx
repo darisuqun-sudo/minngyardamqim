@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
+import { Database, ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
 import { AI_NEWS_MANIFEST, newsSourceNames, readNewsDraft, readPublishedNews, type Article, type NewsDraft } from '../aiNews';
 import { EDITORIAL_RESOURCE_MANIFEST, readPublishedResources } from '../aiResourcesEditorial';
@@ -10,6 +10,8 @@ import {readSavedBatches,type BatchState} from '../adminEditorialBatch';
 import { AdminBotEvidence,type BotEvidenceState } from './AdminBotEvidence';
 import {readBotEvidence,type BotEvidence} from '../adminBotEvidence';
 import { reviewRows, type SourceReachability } from '../adminContentReview';
+import { AdminBackupPanel } from './AdminBackupPanel';
+import type { AdminBackup, AdminBackupPreview } from '../adminBackup';
 import { AdminSettingsHistory } from './AdminSettingsHistory';
 import { AdminCourseWorkspace } from './AdminCourseWorkspace';
 import { AdminResourceWorkspace } from './AdminResourceWorkspace';
@@ -28,6 +30,7 @@ const moduleLabels = {
 const panels = [
   { id: 'overview', title: 'بۈگۈنكى ئىشلار', Icon: CircleGauge },
   { id: 'settings', title: 'تور بېكەت تەڭشىكى', Icon: Settings2 },
+  { id: 'backup', title: 'باشقۇرۇش زاپاسلاش', Icon: Database },
   { id: 'news', title: 'خەۋەر لايىھىسى', Icon: Newspaper },
   { id: 'batches', title: 'مەزمۇن توپلىمى', Icon: BookOpen },
   { id: 'history', title: 'ئېلان تارىخى', Icon: History },
@@ -369,8 +372,29 @@ export function SupabaseAdminView() {
         <button type="button" className="admin-secondary" onClick={()=>{setPanel('batches');void loadBatches();}}>مەزمۇن توپلىمى ({batches?.batches.reduce((n,x)=>n+x.approvedIds.length,0)??'—'} تەستىقلانغان)</button>
         <p>ئېلان قىلىش ھەر دائىم تەستىقتىن كېيىن ئايرىم جەزملەشنى تەلەپ قىلىدۇ.</p>
       </section>}
+      {panel === 'backup' && <AdminBackupPanel busy={busy} enabled={editorial?.enabled!==false}
+        onExport={async()=>{try{return await adminRequest<AdminBackup>('backup');}catch(error){fail(error,'other');throw error;}}}
+        onPreview={async(backup,restoreSettings)=>{try{return await adminRequest<AdminBackupPreview>('backup/preview','POST',{backup,restoreSettings});}catch(error){if(error instanceof AdminError&&error.status===401)fail(error,'other');throw error;}}}
+        onRestore={async(backup,restoreSettings,revision,proof)=>{
+          setBusy(true);
+          try{
+            const result=await adminRequest<{saved:boolean;changed:boolean;publication:false}>('backup/restore','POST',{backup,restoreSettings,revision,proof,confirm:true});
+            if(result.saved&&result.changed){
+              // Refresh all saved admin state before permitting another edit.
+              try{
+                const [data,news,workspace,batchState,settingsState]=await Promise.all([
+                  adminRequest<AdminOverview>('overview'),adminRequest<Editorial>('editorial'),adminRequest<AdminWorkspace>('workspace'),
+                  adminRequest<BatchState>('batches'),adminRequest<SettingsAuditState>('settings/history')]);
+                hydrate(data);setEditorial(news);setPrivateWorkspace(workspace);setBatches({...batchState,batches:readSavedBatches(batchState.batches)});setSettingsAudit(settingsState);
+              }catch{window.location.reload();}
+            }
+            return result;
+          }catch(error){if(error instanceof AdminError&&error.status===401)fail(error,'other');throw error;}
+          finally{setBusy(false);}
+        }}/>}
       {panel === 'batches' && <AdminEditorialBatches state={batches} loadError={batchesError} busy={busy} onRefresh={()=>void loadBatches()} onAction={batchAction}/>}
       {panel === 'health' && <section className="admin-card"><h2>تەكشۈرۈش كېرەك</h2>
+        <p>زىيارەتچىلەرنىڭ شەخسىي خاتىرىلىرى باشقۇرۇش زاپاسىدىن ئايرىم؛ AI مۇلازىمېتىر ئارقىلىق ئىشلىتىلىدۇ. ئاچقۇچ قىممىتى كۆرسىتىلمەيدۇ.</p>
         <AdminBotEvidence saved={botEvidenceError?undefined:botEvidence} loadError={botEvidenceError} canSave={Boolean(editorial?.enabled)} onSave={saveBotEvidence} onRefresh={()=>void loadBotEvidence()}/>
         <p>تور خەۋەر ئارخىپى: <strong>{newsError?'يۈكلەش مەغلۇپ بولدى': archive?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>
         <p>دەرس مەنبەلىرى: <strong>{catalogError?'يۈكلەش مەغلۇپ بولدى': catalog?'ئوقۇلدى':'يۈكلىنىۋاتىدۇ…'}</strong></p>

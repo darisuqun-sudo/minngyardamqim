@@ -58,7 +58,7 @@ import { Navbar } from './components/Navbar';
 import { ThreePageNavigation, ToolDirectory, splitCopy } from './components/SplitWorkspace';
 import { tabFromHash, workspaceHash } from './workspaceRoutes';
 import { isChatMessage, recoverChatSessions, workspaceLanguage, workspaceTheme } from './workspaceStorage';
-import { collectLocalBackup, parseLocalBackup } from './localWorkspaceBackup';
+import { parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
@@ -1112,24 +1112,7 @@ function WorkspaceApp() {
     setWebArticles((prev) => prev.filter((a) => a.id !== id));
   };
 
-  // Full Export & Import Handlers
-  const handleExportAllData = () => {
-    try {
-      const payload = collectLocalBackup(accountStorage);
-      const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href=url;
-      a.download='SmartAI_Workspace_Backup_'+new Date().toISOString().slice(0,10)+'.json';
-      a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); return true;
-    } catch {return false;}
-  };
-
-  const handleImportAllData = async (backup: unknown): Promise<BackupRestoreOutcome> => {
-    try {return await restoreWorkspaceBackup(parseLocalBackup(JSON.stringify(backup)));}
-    catch {return 'rejected';}
-  };
-
-  // Only invoked from the explicit confirmation in Settings. Leave account, course progress,
+  // Only invoked from the explicit confirmation in the private backup tool. Leave account, course progress,
   // image gallery, remote configuration, language/theme and existing backup snapshots alone.
   const handleResetDefaults = async (): Promise<BackupRestoreOutcome> => {
     const data = {
@@ -1365,6 +1348,7 @@ function WorkspaceApp() {
           <CloudSyncView
             lang={lang}
             onOpenGoogleDriveModal={() => setIsGoogleDriveModalOpen(true)}
+            onResetDefaults={handleResetDefaults}
           />
         )}
 
@@ -1466,9 +1450,6 @@ function WorkspaceApp() {
             onSelectLang={setLang}
             themeMode={themeMode}
             onSelectTheme={setThemeMode}
-            onExportAllData={handleExportAllData}
-            onImportAllData={handleImportAllData}
-            onResetDefaults={handleResetDefaults}
           />
         )}
         </Suspense>
@@ -1534,7 +1515,6 @@ function WorkspaceApp() {
       {/* Footer */}
       {activeTab !== 'assistant' && <Footer
         lang={lang}
-        setActiveTab={setActiveTab}
       />}
     </div>
   );
