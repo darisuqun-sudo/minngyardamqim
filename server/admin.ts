@@ -25,12 +25,12 @@ const SESSION = 'minngyardamqim_admin';
 const SESSION_MS = 8 * 60 * 60 * 1000;
 const LOGIN_WINDOW = 15 * 60 * 1000;
 
-function validConfig(input: unknown): input is SiteConfig {
+function validConfig(input: unknown, legacyRead = false): input is SiteConfig {
   if (!input || typeof input !== 'object') return false;
   const { announcement, modules, defaultModel, chatInstruction } = input as SiteConfig;
   return typeof announcement === 'string' && announcement.length <= 500
     && typeof chatInstruction === 'string' && chatInstruction.length <= 4000
-    && chatModels.some(({ id }) => id === defaultModel)
+    && (chatModels.some(({ id }) => id === defaultModel) || (legacyRead && defaultModel === 'gemini-3.1-pro-preview'))
     && !!modules && typeof modules === 'object' && managedModules.every((key) => typeof modules[key] === 'boolean');
 }
 
@@ -48,7 +48,7 @@ function normalizeConfig(input: SiteConfig, checkDraft = false, existing?: SiteC
   return {
     announcement: input.announcement.trim(),
     ...(editorialDraft ? { editorialDraft } : {}),
-    defaultModel: input.defaultModel,
+    defaultModel: chatModels.some(({ id }) => id === input.defaultModel) ? input.defaultModel : defaultSiteConfig.defaultModel,
     chatInstruction: input.chatInstruction.trim(),
     modules: {
       codingStudio: input.modules.codingStudio,
@@ -62,7 +62,7 @@ function normalizeConfig(input: SiteConfig, checkDraft = false, existing?: SiteC
 function readConfig(file: string): SiteConfig {
   try {
     const input: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    if (!validConfig(input)) throw new Error('Invalid site settings file');
+    if (!validConfig(input, true)) throw new Error('Invalid site settings file');
     return normalizeConfig(input);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaultSiteConfig;
@@ -126,7 +126,7 @@ export function createSiteAdmin(options: {
   async function readStored() {
     const raw = await storage!.readConfig();
     if (raw === undefined) return { value: defaultSiteConfig as StoredConfig, row: undefined };
-    if (!validConfig(raw)) throw Error('Invalid hosted settings');
+    if (!validConfig(raw, true)) throw Error('Invalid hosted settings');
     const value = raw as StoredConfig;
     const row = value.rowRevision ?? null;
     const counter = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
@@ -185,7 +185,7 @@ export function createSiteAdmin(options: {
   async function loadHostedConfig(): Promise<SiteConfig> {
     const value = await storage!.readConfig();
     if (value === undefined) return defaultSiteConfig;
-    if (!validConfig(value)) throw new Error('Invalid hosted settings');
+    if (!validConfig(value, true)) throw new Error('Invalid hosted settings');
     return normalizeConfig(value);
   }
 

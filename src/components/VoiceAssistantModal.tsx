@@ -24,8 +24,10 @@ import {
   stopSpeakingAi,
   startVoiceRecorder,
   transcribeVoiceAudio,
+  voiceInputErrorMessage,
+  MAX_VOICE_SECONDS,
+  type VoiceRecorder,
 } from '../utils/aiVoiceService';
-import { latinOrPinyinToUyghurArabic } from '../utils/UyghurScriptConverter';
 
 interface VoiceAssistantModalProps {
   lang: AppLanguage;
@@ -64,352 +66,172 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [audioLevel, setAudioLevel] = useState<number>(0);
 
-  // Refs for audio & VAD
-  const recorderRef = useRef<{ stop: () => Promise<{ blob: Blob; base64: string; mimeType: string }> } | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const vadAnimationRef = useRef<number | null>(null);
-  const timerRef = useRef<any>(null);
-  const callDurationTimerRef = useRef<any>(null);
-  const stopSpeakFnRef = useRef<(() => void) | null>(null);
-  const isCallActiveRef = useRef<boolean>(false);
-  const isSpeakingRef = useRef<boolean>(false);
-  const isProcessingRef = useRef<boolean>(false);
-  const isTranscribingRef = useRef<boolean>(false);
+  // One microphone capture and one in-flight turn per voice modal.
+  const recorderRef=useRef<VoiceRecorder|null>(null);
+  const operationRef=useRef<AbortController|null>(null);
+  const stageRef=useRef<'idle'|'starting'|'recording'|'transcribing'|'thinking'|'speaking'>('idle');
+  const modeRef=useRef<CallMode>('liveCall');
+  const mutedRef=useRef(false);
+  const isCallActiveRef=useRef(false);
+  const timerRef=useRef<number|undefined>(undefined);
+  const callDurationTimerRef=useRef<number|undefined>(undefined);
+  const audioContextRef=useRef<AudioContext|null>(null);
+  const vadAnimationRef=useRef<number|null>(null);
+  const stopSpeakFnRef=useRef<(()=>void)|null>(null);
+  const [isStarting,setIsStarting]=useState(false);
 
-  // Keep refs in sync with state
-  useEffect(() => {
-    isSpeakingRef.current = isSpeaking;
-  }, [isSpeaking]);
-  useEffect(() => {
-    isProcessingRef.current = isProcessing;
-  }, [isProcessing]);
-  useEffect(() => {
-    isTranscribingRef.current = isTranscribing;
-  }, [isTranscribing]);
-
-  // Clean up when modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      endEntireCall();
-      return;
-    }
-
-    // Auto-start live call if opened in liveCall mode
-    if (callMode === 'liveCall') {
-      startLiveCall();
-    }
-
-    return () => {
-      endEntireCall();
-    };
-  }, [isOpen]);
-
-  const endEntireCall = () => {
-    isCallActiveRef.current = false;
-    stopListening();
-    stopSpeaking();
-    stopVad();
-    if (callDurationTimerRef.current) {
-      clearInterval(callDurationTimerRef.current);
-      callDurationTimerRef.current = null;
-    }
-    setLiveStatus('idle');
-    setCallDurationSeconds(0);
+  const stopVad=()=>{
+    if(vadAnimationRef.current!==null)cancelAnimationFrame(vadAnimationRef.current);
+    vadAnimationRef.current=null;
+    const ctx=audioContextRef.current;audioContextRef.current=null;
+    if(ctx)void ctx.close().catch(()=>{});
     setAudioLevel(0);
   };
-
-  const startLiveCall = async () => {
-    endEntireCall();
-    isCallActiveRef.current = true;
-    setLiveStatus('listening');
-    setErrorMessage('');
-
-    callDurationTimerRef.current = setInterval(() => {
-      setCallDurationSeconds((prev) => prev + 1);
-    }, 1000);
-
-    await startListeningContinuous();
-  };
-
-  // VAD (Voice Activity Detection) loop
-  const startVad = (stream: MediaStream) => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioContextRef.current = ctx;
-
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyserRef.current = analyser;
-
-      const source = ctx.createMediaStreamSource(stream);
-      source.connect(analyser);
-
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      let silenceStart: number | null = null;
-      let hasDetectedSpeech = false;
-
-      const checkAudio = () => {
-        if (!isCallActiveRef.current || isMuted) {
-          vadAnimationRef.current = requestAnimationFrame(checkAudio);
-          return;
-        }
-
-        analyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i];
-        }
-        const avg = sum / dataArray.length;
-        setAudioLevel(Math.min(100, Math.round(avg * 1.5)));
-
-        // Speech detection threshold
-        const SPEECH_THRESHOLD = 20;
-        if (avg > SPEECH_THRESHOLD) {
-          hasDetectedSpeech = true;
-          silenceStart = null;
-        } else if (hasDetectedSpeech) {
-          if (!silenceStart) {
-            silenceStart = Date.now();
-          } else {
-            const silenceDuration = Date.now() - silenceStart;
-            // 1.8 seconds of silence after user has spoken triggers auto-submit
-            if (silenceDuration > 1800 && !isProcessingRef.current && !isTranscribingRef.current) {
-              hasDetectedSpeech = false;
-              silenceStart = null;
-              handleAutoSubmitSpeech();
-              return;
-            }
-          }
-        }
-
-        vadAnimationRef.current = requestAnimationFrame(checkAudio);
-      };
-
-      vadAnimationRef.current = requestAnimationFrame(checkAudio);
-    } catch (e) {
-      console.warn('VAD AudioContext init failed:', e);
-    }
-  };
-
-  const stopVad = () => {
-    if (vadAnimationRef.current) {
-      cancelAnimationFrame(vadAnimationRef.current);
-      vadAnimationRef.current = null;
-    }
-    if (audioContextRef.current) {
-      try {
-        audioContextRef.current.close();
-      } catch {}
-      audioContextRef.current = null;
-    }
-    analyserRef.current = null;
-  };
-
-  const startListeningContinuous = async () => {
-    if (!isCallActiveRef.current) return;
-    setErrorMessage('');
-    stopSpeaking();
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-
-      startVad(stream);
-
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : 'audio/mp4';
-
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
-      const chunks: BlobPart[] = [];
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-
-      mediaRecorder.start(250);
-
-      recorderRef.current = {
-        stop: () => {
-          return new Promise((resolve, reject) => {
-            mediaRecorder.onstop = () => {
-              stream.getTracks().forEach((track) => track.stop());
-              const blob = new Blob(chunks, { type: mimeType });
-              const reader = new FileReader();
-              reader.onloadend = () => {
-                const res = (reader.result as string).replace(/^data:[^;]+;base64,/, '');
-                resolve({ blob, base64: res, mimeType });
-              };
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            };
-            if (mediaRecorder.state !== 'inactive') {
-              mediaRecorder.stop();
-            }
-          });
-        },
-      };
-
-      setIsListening(true);
-      setLiveStatus('listening');
-      setRecordingSeconds(0);
-
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
-    } catch (err: any) {
-      console.error('Error starting live voice recorder:', err);
-      setIsListening(false);
-      setLiveStatus('idle');
-      setErrorMessage(
-        lang === 'ug'
-          ? 'مىكروفوننى ئىشلىتىشكە رۇخسەت بېرىلمىدى.'
-          : 'Microphone permission denied.'
-      );
-    }
-  };
-
-  const handleAutoSubmitSpeech = async () => {
-    if (!recorderRef.current || !isCallActiveRef.current) return;
-
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    setIsListening(false);
+  const cancelTurn=(updateUi=true)=>{
+    const operation=operationRef.current;operationRef.current=null;
+    operation?.abort();recorderRef.current?.cancel();recorderRef.current=null;
+    stageRef.current='idle';
+    window.clearInterval(timerRef.current);timerRef.current=undefined;
     stopVad();
+    // Invalidate operation before stopping TTS, whose callback may resume recording.
+    const stop=stopSpeakFnRef.current;stopSpeakFnRef.current=null;
+    stop?.();stopSpeakingAi();
+    if(updateUi){setIsStarting(false);setIsListening(false);setIsTranscribing(false);setIsProcessing(false);setIsSpeaking(false);setRecordingSeconds(0);setLiveStatus(mutedRef.current?'muted':'idle');}
+  };
+  const endEntireCall=()=>{
+    isCallActiveRef.current=false;
+    cancelTurn();
+    window.clearInterval(callDurationTimerRef.current);callDurationTimerRef.current=undefined;
+    setCallDurationSeconds(0);setLiveStatus('idle');
+  };
+  const active=(controller:AbortController)=>operationRef.current===controller&&!controller.signal.aborted&&isCallActiveRef.current&&!mutedRef.current;
+  const fail=(controller:AbortController,error:unknown,fallback:'recording'|'transcription'='recording')=>{
+    if(!active(controller))return;
+    cancelTurn();setErrorMessage(voiceInputErrorMessage(error,lang,fallback));
+  };
 
-    setLiveStatus('transcribing');
-    setIsTranscribing(true);
-
-    try {
-      const { base64, mimeType } = await recorderRef.current.stop();
-      recorderRef.current = null;
-
-      const userText = await transcribeVoiceAudio(base64, mimeType, lang);
-      const cleanedText = (userText || '').trim();
-
-      if (cleanedText && cleanedText.length > 1) {
-        const authenticScript = lang === 'ug' ? latinOrPinyinToUyghurArabic(cleanedText) : cleanedText;
-        setTranscript(authenticScript);
-        setConversationHistory((prev) => [...prev, { role: 'user', text: authenticScript }]);
-
-        setLiveStatus('thinking');
-        setIsProcessing(true);
-
-        const aiResponse = await onSendMessage(authenticScript);
-        setIsProcessing(false);
-
-        if (aiResponse && typeof aiResponse === 'string') {
-          setResponse(aiResponse);
-          setConversationHistory((prev) => [...prev, { role: 'ai', text: aiResponse }]);
-
-          setLiveStatus('speaking');
-          await speakResponseTextContinuous(aiResponse);
-        } else {
-          // If no response, restart listening
-          if (isCallActiveRef.current) {
-            await startListeningContinuous();
-          }
+  const startVad=(stream:MediaStream,controller:AbortController)=>{
+    try{
+      const AudioCtx=window.AudioContext||(window as any).webkitAudioContext;
+      if(!AudioCtx)return; // Manual finish remains available.
+      const ctx:AudioContext=new AudioCtx();audioContextRef.current=ctx;
+      void ctx.resume().catch(()=>{});
+      const analyser=ctx.createAnalyser();analyser.fftSize=256;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const samples=new Uint8Array(analyser.frequencyBinCount);
+      let speech=false,silenceStart=0;
+      const check=()=>{
+        if(!active(controller)||stageRef.current!=='recording')return;
+        analyser.getByteFrequencyData(samples);let total=0;
+        for(const sample of samples)total+=sample;
+        const avg=total/samples.length;setAudioLevel(Math.min(100,Math.round(avg*1.5)));
+        if(avg>20){speech=true;silenceStart=0;}
+        else if(speech){
+          if(!silenceStart)silenceStart=Date.now();
+          else if(Date.now()-silenceStart>1800){void finishRecording();return;}
         }
-      } else {
-        // Nothing heard, resume listening
-        if (isCallActiveRef.current) {
-          await startListeningContinuous();
-        }
-      }
-    } catch (e: any) {
-      console.error('Auto submit speech error:', e);
-      if (isCallActiveRef.current) {
-        setTimeout(() => startListeningContinuous(), 1500);
-      }
-    } finally {
-      setIsTranscribing(false);
+        vadAnimationRef.current=requestAnimationFrame(check);
+      };
+      vadAnimationRef.current=requestAnimationFrame(check);
+    }catch{/* Manual finish remains available when AudioContext VAD cannot start. */}
+  };
+
+  const startListeningContinuous=async()=>{
+    if(!isCallActiveRef.current||mutedRef.current||stageRef.current!=='idle')return;
+    const controller=new AbortController();
+    operationRef.current=controller;stageRef.current='starting';
+    setErrorMessage('');setIsStarting(true);setRecordingSeconds(0);
+    try{
+      const recorder=await startVoiceRecorder({signal:controller.signal,onError:error=>fail(controller,error)});
+      if(!active(controller)){recorder.cancel();return;}
+      recorderRef.current=recorder;stageRef.current='recording';
+      setIsStarting(false);setIsListening(true);setLiveStatus('listening');
+      if(modeRef.current==='liveCall')startVad(recorder.stream,controller);
+      let seconds=0;
+      timerRef.current=window.setInterval(()=>{
+        seconds++;setRecordingSeconds(seconds);
+        if(seconds>=MAX_VOICE_SECONDS)void finishRecording();
+      },1000);
+    }catch(error){fail(controller,error);}
+  };
+  const resumeAfterSpeaking=(controller:AbortController)=>{
+    if(!active(controller)||stageRef.current!=='speaking')return;
+    operationRef.current=null;stageRef.current='idle';setIsSpeaking(false);setLiveStatus('idle');
+    stopSpeakFnRef.current=null;
+    if(modeRef.current==='liveCall')void startListeningContinuous();
+  };
+  const sendText=async(text:string,controller:AbortController)=>{
+    const cleaned=text.trim();
+    if(!cleaned||!active(controller))return;
+    stageRef.current='thinking';setIsProcessing(true);setLiveStatus('thinking');
+    setConversationHistory(prev=>[...prev,{role:'user',text:cleaned}]);
+    try{
+      const answer=await onSendMessage(cleaned);
+      if(!active(controller))return;
       setIsProcessing(false);
-    }
-  };
-
-  const speakResponseTextContinuous = async (text: string) => {
-    stopSpeaking();
-    if (!text || !isCallActiveRef.current) return;
-
-    try {
-      setIsSpeaking(true);
-      const stopFn = await speakTextAi(text, lang, {
-        onStart: () => {
-          setIsSpeaking(true);
-          setLiveStatus('speaking');
-        },
-        onEnd: () => {
-          setIsSpeaking(false);
-          // AI finished speaking, auto-resume listening for user reply!
-          if (isCallActiveRef.current) {
-            setLiveStatus('listening');
-            startListeningContinuous();
-          }
-        },
-        onError: () => {
-          setIsSpeaking(false);
-          if (isCallActiveRef.current) {
-            setLiveStatus('listening');
-            startListeningContinuous();
-          }
-        },
+      if(typeof answer!=='string'||!answer.trim()){
+        operationRef.current=null;stageRef.current='idle';setLiveStatus('idle');
+        setErrorMessage(lang==='ug'?'AI جاۋابى ئېلىنمىدى. قايتا سىناڭ.':'AI response unavailable. Try again.');
+        return;
+      }
+      setTranscript('');setResponse(answer);
+      setConversationHistory(prev=>[...prev,{role:'ai',text:answer}]);
+      stageRef.current='speaking';setIsSpeaking(true);setLiveStatus('speaking');
+      const stop=await speakTextAi(answer,lang,{
+        onEnd:()=>resumeAfterSpeaking(controller),
+        onError:()=>resumeAfterSpeaking(controller),
       });
-      stopSpeakFnRef.current = stopFn;
-    } catch (e) {
-      setIsSpeaking(false);
-      if (isCallActiveRef.current) {
-        startListeningContinuous();
+      if(active(controller)&&stageRef.current==='speaking')stopSpeakFnRef.current=stop;
+      // Playback may have completed already; don't stop a restarted turn.
+    }catch(error){fail(controller,error,'transcription');}
+  };
+  const finishRecording=async()=>{
+    const recorder=recorderRef.current, controller=operationRef.current;
+    if(!recorder||!controller||stageRef.current!=='recording'||!active(controller))return;
+    stageRef.current='transcribing';setIsListening(false);setIsTranscribing(true);setLiveStatus('transcribing');
+    stopVad();window.clearInterval(timerRef.current);timerRef.current=undefined;
+    try{
+      const {base64,mimeType}=await recorder.stop();
+      if(!active(controller))return;
+      recorderRef.current=null;
+      const text=await transcribeVoiceAudio(base64,mimeType,lang,controller.signal);
+      if(!active(controller))return;
+      setIsTranscribing(false);setRecordingSeconds(0);
+      if(modeRef.current==='pushToTalk'){
+        setTranscript(prev=>prev.trim()?prev.trim()+' '+text:text);
+        operationRef.current=null;stageRef.current='idle';setLiveStatus('idle');
+      }else{
+        setTranscript(text);await sendText(text,controller);
       }
-    }
+    }catch(error){fail(controller,error,'transcription');}
   };
-
-  const stopSpeaking = () => {
-    if (stopSpeakFnRef.current) {
-      stopSpeakFnRef.current();
-      stopSpeakFnRef.current = null;
-    }
-    stopSpeakingAi();
-    setIsSpeaking(false);
+  const sendDraft=()=>{
+    if(stageRef.current!=='idle'||!transcript.trim()||!isCallActiveRef.current||mutedRef.current)return;
+    setErrorMessage('');
+    const controller=new AbortController();operationRef.current=controller;
+    void sendText(transcript,controller);
   };
-
-  const stopListening = async () => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    setIsListening(false);
-    stopVad();
-
-    if (recorderRef.current) {
-      try {
-        const { base64, mimeType } = await recorderRef.current.stop();
-        recorderRef.current = null;
-        if (callMode === 'pushToTalk') {
-          setIsTranscribing(true);
-          const text = await transcribeVoiceAudio(base64, mimeType, lang);
-          if (text) {
-            const authenticScript = lang === 'ug' ? latinOrPinyinToUyghurArabic(text) : text;
-            setTranscript(authenticScript);
-          }
-          setIsTranscribing(false);
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    }
+  const startLiveCall=()=>{
+    endEntireCall();modeRef.current='liveCall';setCallMode('liveCall');
+    mutedRef.current=false;setIsMuted(false);isCallActiveRef.current=true;
+    callDurationTimerRef.current=window.setInterval(()=>setCallDurationSeconds(prev=>prev+1),1000);
+    void startListeningContinuous();
   };
+  const startPushToTalk=()=>{
+    endEntireCall();modeRef.current='pushToTalk';setCallMode('pushToTalk');
+    mutedRef.current=false;setIsMuted(false);isCallActiveRef.current=true;setErrorMessage('');
+  };
+  const toggleMute=()=>{
+    const next=!mutedRef.current;mutedRef.current=next;setIsMuted(next);
+    if(next){cancelTurn();setLiveStatus('muted');}
+    else{setLiveStatus('idle');if(modeRef.current==='liveCall')void startListeningContinuous();}
+  };
+  useEffect(()=>{
+    if(!isOpen){endEntireCall();return;}
+    setTranscript('');setResponse('');setConversationHistory([]);
+    if(modeRef.current==='liveCall')startLiveCall();else startPushToTalk();
+    return ()=>endEntireCall();
+  },[isOpen,lang]);
 
   const formatSeconds = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -420,9 +242,9 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
+    <div role="dialog" aria-modal="true" aria-label={lang==='ug'?'ئاۋازلىق پاراڭ':'Voice conversation'} className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
       <div
-        className="w-full max-w-lg p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-6 text-center relative overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg p-4 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-3 sm:space-y-5 text-center relative overflow-y-auto overflow-x-hidden flex flex-col max-h-[90vh]"
         style={{ direction: isRTL ? 'rtl' : 'ltr' }}
       >
         {/* Glow ambient background */}
@@ -454,7 +276,6 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
             <button
               onClick={() => {
-                setCallMode('liveCall');
                 startLiveCall();
               }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
@@ -468,8 +289,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
             </button>
             <button
               onClick={() => {
-                setCallMode('pushToTalk');
-                endEntireCall();
+                startPushToTalk();
               }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 callMode === 'pushToTalk'
@@ -500,7 +320,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
               : t.voiceInputTitle}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {liveStatus === 'speaking'
+            {isMuted ? (lang==='ug'?'مىكروفون تاقالدى.':'Microphone muted.') : isStarting ? (lang==='ug'?'مىكروفون تەييارلىنىۋاتىدۇ…':'Opening microphone…') : liveStatus === 'speaking'
               ? lang === 'ug'
                 ? 'سۈنئىي ئىدراك جاۋابنى ئوقۇپ بېرىۋاتىدۇ...'
                 : 'AI is speaking the response...'
@@ -552,18 +372,13 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
 
             {/* Central Master Circle Button */}
             <button
-              onClick={() => {
-                if (callMode === 'liveCall') {
-                  if (liveStatus === 'listening') {
-                    handleAutoSubmitSpeech();
-                  } else if (liveStatus === 'speaking') {
-                    stopSpeaking();
-                    startListeningContinuous();
-                  }
-                } else {
-                  if (isListening) stopListening();
-                  else startListeningContinuous();
-                }
+              aria-label={isListening?(lang==='ug'?'ئاۋازنى تاماملاش':'Finish recording'):(lang==='ug'?'ئاۋاز خاتىرىلەش':'Start recording')}
+              data-voice-modal-mic
+              disabled={isMuted||isTranscribing||isProcessing||isStarting}
+              onClick={()=>{
+                if(stageRef.current==='recording')void finishRecording();
+                else if(stageRef.current==='speaking'){cancelTurn();void startListeningContinuous();}
+                else if(stageRef.current==='idle')void startListeningContinuous();
               }}
               className={`w-24 h-24 rounded-full flex items-center justify-center transition-all duration-300 relative z-10 shadow-2xl cursor-pointer ${
                 liveStatus === 'speaking'
@@ -615,7 +430,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         </div>
 
         {/* Live Conversation Transcript Box */}
-        <div className="space-y-2 text-start flex-1 overflow-y-auto max-h-56 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="space-y-2 text-start flex-1 min-h-20 overflow-y-auto max-h-56 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
           {conversationHistory.length > 0 ? (
             conversationHistory.slice(-4).map((msg, idx) => (
               <div
@@ -648,8 +463,15 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           )}
         </div>
 
+        {callMode==='pushToTalk' && (
+          <div className="flex flex-col gap-2 text-start">
+            <label htmlFor="voice-modal-transcript" className="text-xs font-semibold">{lang==='ug'?'ئاۋاز تېكىستى':'Voice transcript'}</label>
+            <textarea id="voice-modal-transcript" rows={3} value={transcript} onChange={e=>setTranscript(e.target.value)} className="rounded-xl border p-2 text-sm dark:bg-slate-950" />
+            <button type="button" disabled={!transcript.trim()||isMuted||isStarting||isListening||isTranscribing||isProcessing||isSpeaking} onClick={sendDraft} className="bg-indigo-600 disabled:opacity-40 rounded-xl text-white p-2 text-xs font-bold">{lang==='ug'?'يوللاش':'Send transcript'}</button>
+          </div>
+        )}
         {errorMessage && (
-          <p className="text-xs text-red-500 font-medium text-center bg-red-50 dark:bg-red-950/40 p-2 rounded-xl">
+          <p role="alert" className="text-xs text-red-500 font-medium text-center bg-red-50 dark:bg-red-950/40 p-2 rounded-xl">
             {errorMessage}
           </p>
         )}
@@ -658,13 +480,13 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         <div className="pt-2 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
           {/* Mute button */}
           <button
-            onClick={() => setIsMuted(!isMuted)}
+            onClick={toggleMute}
             className={`p-3 rounded-2xl transition-all flex items-center gap-2 text-xs font-bold ${
               isMuted
                 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
             }`}
-            title="Mute mic"
+            title={isMuted?'Unmute mic':'Mute mic'} aria-pressed={isMuted}
           >
             {isMuted ? <MicOff className="w-4 h-4 text-amber-600" /> : <Mic className="w-4 h-4" />}
             <span className="hidden sm:inline">{isMuted ? (lang === 'ug' ? 'ئۈنسىز' : 'Muted') : (lang === 'ug' ? 'مىكروفون ئوچۇق' : 'Mute')}</span>

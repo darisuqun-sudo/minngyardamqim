@@ -1,5 +1,5 @@
 import { isWorkspaceBackup } from './workspaceStorage';
-import { chatModels } from './siteConfig';
+import { GEMINI_MODELS, normalizeSavedChatModel } from './data/geminiModels';
 
 const fields = {
   app_tasks:'tasks', app_notes:'notes', app_chat_sessions:'chatSessions', app_calendar_events:'events',
@@ -12,7 +12,7 @@ const preferences = ['app_lang','app_theme_mode','gemini_selected_model','app_ac
 export const localBackupKeys = [...Object.keys(fields), 'app_mindfulness_journal', 'app_morning_briefing', ...preferences];
 const allowed = new Set(localBackupKeys);
 const legacy = new Map([['app_blueprints','app_project_blueprints'],['app_standup_records','app_standup_history']]);
-const modelIds = new Set(chatModels.map(m => m.id));
+const modelIds = new Set([...GEMINI_MODELS.map(m => m.id), 'gemini-flash-latest']);
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === 'string';
 const strings = (v: unknown) => Array.isArray(v) && v.every(str);
@@ -58,7 +58,7 @@ export function parseLocalBackup(raw: string): BackupEntries {
     const key = parsed.version === '3.0' ? legacy.get(original) ?? original : original;
     if(!allowed.has(key)||seen.has(key)||!valid(key,v)) throw new Error('Invalid backup section');
     seen.add(key);
-    entries.push([key, (preferences as readonly string[]).includes(key) ? v as string : JSON.stringify(v)]);
+    entries.push([key, key === 'gemini_selected_model' ? normalizeSavedChatModel(v) : (preferences as readonly string[]).includes(key) ? v as string : JSON.stringify(v)]);
   }
   if(!entries.length) throw new Error('Empty backup');
   return entries;
@@ -69,7 +69,7 @@ export function collectLocalBackup(storage: Pick<Storage,'getItem'>) {
   for (const key of localBackupKeys) {
     const raw = storage.getItem(key);
     if (raw === null) continue;
-    data[key] = (preferences as readonly string[]).includes(key) ? raw : JSON.parse(raw);
+    data[key] = key === 'gemini_selected_model' ? normalizeSavedChatModel(raw) : (preferences as readonly string[]).includes(key) ? raw : JSON.parse(raw);
   }
   const payload = {appId:'smart-assistant-build',exportedAt:new Date().toISOString(),version:'3.1',data};
   parseLocalBackup(JSON.stringify(payload)); // Refuse a backup that cannot be safely re-imported.
