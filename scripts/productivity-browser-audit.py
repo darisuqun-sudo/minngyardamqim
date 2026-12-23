@@ -78,19 +78,19 @@ async def test_projects(browser):
 async def test_calendar(browser):
     task={'id':'task-1','title':'Schedule fixture task','completed':False,'priority':'medium','category':'dev','estimatedMinutes':60,'createdAt':DATE+'T00:00:00Z','subtasks':[]}
     events=[ev('early','Early fixture','07:00','07:30','personal'),ev('late','Late fixture','23:00','23:45','personal'),ev('blocked','Blocked fixture','08:30','11:30','health')]
-    ctx,p,errors=await setup(browser,'calendar',{'app_calendar_events':events,'app_tasks':[task]})
+    ctx,p,errors=await setup(browser,'calendar',{'app_calendar_events':events,'app_tasks':[task,{**task,'id':'task-2','title':'Another task'}]})
     try:
         await p.locator('main input[type=date]').fill(DATE)
         await expect(p.get_by_text('Early fixture',exact=True)).to_be_visible(); await expect(p.get_by_text('Late fixture',exact=True)).to_be_visible()
-        await p.get_by_role('button',name='personal',exact=True).click()
-        await p.get_by_role('button',name='+ ۋاقىتقا تىزىش',exact=True).click()
+        await p.get_by_role('button',name='Personal',exact=True).click()
+        await p.get_by_role('button',name='Schedule',exact=True).first.click()
         await p.get_by_role('button',name='All',exact=True).click()
         data=await p.evaluate("JSON.parse(localStorage.getItem('app_calendar_events'))")
         scheduled=next(e for e in data if e['title']==task['title']); assert (scheduled['startTime'],scheduled['endTime'])==('11:30','12:30'),scheduled
         await p.locator('#add-calendar-event-btn').click(); await p.get_by_placeholder('e.g. Code review session...').fill('Health fixture')
         await p.locator('input[type=time]').nth(0).fill('12:10'); await p.locator('input[type=time]').nth(1).fill('11:00');await p.locator('form:visible').get_by_role('button',name='Add Event',exact=True).click()
         await expect(p.get_by_role('alert')).to_contain_text('End time')
-        await p.locator('input[type=time]').nth(1).fill('13:00');await p.locator('form:visible select').select_option('health');await p.locator('form:visible').get_by_role('button',name='Add Event',exact=True).click();await expect(p.get_by_text('Health fixture',exact=True)).to_be_visible()
+        await p.locator('input[type=time]').nth(1).fill('13:00');await p.locator('form:visible select').select_option('health');await p.locator('#calendar-overlap-confirm').check();await p.locator('form:visible').get_by_role('button',name='Add Event',exact=True).click();await expect(p.get_by_text('Health fixture',exact=True)).to_be_visible()
         async with p.expect_download() as d:await p.get_by_title('Export .ics').click()
         content=Path(await (await d.value).path()).read_text();assert 'SUMMARY:Early fixture' in content and 'SUMMARY:Late fixture' in content and 'SUMMARY:Health fixture' in content
         await p.locator('#ai-optimize-schedule-btn').click();await expect(p.get_by_role('alert')).to_be_visible()

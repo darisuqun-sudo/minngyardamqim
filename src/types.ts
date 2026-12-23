@@ -205,6 +205,7 @@ export interface CalendarEvent {
   category: 'work' | 'meeting' | 'study' | 'personal' | 'health' | 'code';
   color: string;
   description?: string;
+  sourceTaskId?: string; // Local quick-schedule link; existing events remain unchanged.
   completed?: boolean;
 }
 

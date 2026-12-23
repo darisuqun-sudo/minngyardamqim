@@ -863,7 +863,7 @@ function WorkspaceApp() {
   const handleAddCalendarEvent = (event: Omit<CalendarEvent, 'id'>) => {
     const newEvent: CalendarEvent = {
       ...event,
-      id: `evt-${Date.now()}`,
+      id: workspaceItemId('evt'),
     };
     setEvents((prev) => [newEvent, ...prev]);
   };
