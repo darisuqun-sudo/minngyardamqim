@@ -71,7 +71,7 @@ globalThis.fetch = async (input, options) => {
     modelCalls++;
     let parts=[{text:'بۇ سىناق جاۋابى ھەقىقىي مودېلغا ئۇلانمىدى.'}];
     if(url.pathname.includes('flash-image'))parts=[{inlineData:{mimeType:'image/png',data:'AAAA'}}];
-    if(url.pathname.includes('tts'))parts=[{inlineData:{mimeType:'audio/L16',data:'AAAA'}}];
+    if(url.pathname.includes('tts'))parts=[{inlineData:{mimeType:'audio/L16;rate=24000',data:Buffer.from([0xb0,0x04,0x50,0xfb]).toString('base64')}}]; // non-silent PCM fixture
     return Response.json({candidates:[{content:{role:'model',parts},finishReason:'STOP'}]});
   }
   throw new Error('Unexpected external fetch blocked by fixture');
