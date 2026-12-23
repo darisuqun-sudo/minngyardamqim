@@ -1,145 +1,72 @@
-import { GeminiModelInfo } from '../types';
+import type { GeminiModelInfo } from '../types';
 
+// API model IDs and standard text input/output Free Tier checked against Google's
+// https://aistudio.google.com/docs/models and /docs/pricing on 2026-12-23.
+// A Free Tier is not an assurance about a particular Google project's billing or quota.
+type Category = GeminiModelInfo['category'];
+type Availability = GeminiModelInfo['chatAvailability'];
+type Labels = [string, string, string, string];
+function entry(id: string, name: string, category: Category, chatAvailability: Availability, copy: Labels, iconName = 'Sparkles'): GeminiModelInfo {
+  const [badgeUg, badgeEn, badgeTr, badgeAr] = copy;
+  return {
+    id, name, category, chatAvailability, badgeUg, badgeEn, badgeTr, badgeAr,
+    descriptionUg: badgeUg, descriptionEn: badgeEn, descriptionTr: badgeTr, descriptionAr: badgeAr,
+    iconName, color: 'indigo', speedLevel: 0, intelligenceLevel: 0, contextWindow: '',
+    isFreeTier: chatAvailability === 'free',
+  };
+}
+const chat: Labels = ['كۈندىلىك سۆھبەت ۋە كود', 'Everyday chat and code', 'Günlük sohbet ve kod', 'محادثة يومية وبرمجة'];
+const fast: Labels = ['تېز سۆھبەت، تەرجىمە', 'Quick chat and translation', 'Hızlı sohbet ve çeviri', 'محادثة سريعة وترجمة'];
+const research: Labels = ['مۇرەككەپ كود ۋە تەتقىقات', 'Complex code and research', 'Karmaşık kod ve araştırma', 'برمجة معقدة وبحث'];
+const images: Labels = ['رەسىم ئىجادىيىتى', 'Image generation and editing', 'Görsel üretimi ve düzenleme', 'توليد الصور وتحريرها'];
+const transcribe: Labels = ['ئاۋازنى تېكىستكە ئايلاندۇرۇش', 'Speech to text', 'Sesten metne', 'تحويل الصوت إلى نص'];
+const tts: Labels = ['تېكىستنى ئاۋازغا ئايلاندۇرۇش', 'Text to speech', 'Metinden sese', 'تحويل النص إلى صوت'];
+const live: Labels = ['جانلىق ئاۋازلىق سۆھبەت', 'Real-time audio chat', 'Canlı sesli sohbet', 'محادثة صوتية مباشرة'];
+const translate: Labels = ['جانلىق ئاۋازلىق تەرجىمە', 'Live speech translation', 'Canlı sesli çeviri', 'ترجمة صوتية مباشرة'];
+const video: Labels = ['سىن ھاسىللاش', 'Video generation', 'Video üretimi', 'توليد الفيديو'];
+
+export const DEFAULT_GEMINI_MODEL_ID = 'gemini-3.1-flash-lite';
 export const GEMINI_MODELS: GeminiModelInfo[] = [
-  {
-    id: 'gemini-3.1-flash-lite',
-    name: 'Gemini 3.1 Flash Lite',
-    badgeUg: '100% ھەقسىز • ئىنتايىن تېز & يۇقىرى چەك',
-    badgeEn: '100% Free • Ultra Fast & High Rate',
-    badgeTr: '%100 Ücretsiz • Yıldırım Hızlı & Tavsiye',
-    badgeAr: '100% مجاني • فائق السرعة وموصى به',
-    descriptionUg: 'گۇگۇلنىڭ ئەڭ يېڭى ۋە ئەڭ يۇقىرى چاستوتىلىق ھەقسىز كوتا چەكلىمىسى (30 RPM, 4M TPM) بىلەن تەمىنلەيدىغان ئەڭ تېز نۇسخىسى. نۆل كېچىكىش، كۈندىلىك پاراڭ، پەن-تېخنىكا، يېزىقچىلىق ۋە كود ئۈچۈن كۆڭۈلدىكىدەك تاللاش.',
-    descriptionEn: 'The leanest, ultra-responsive model offering the highest free throughput (30 RPM, 4M TPM). Ideal default for instant conversation, coding, and translation.',
-    descriptionTr: 'En yüksek ücretsiz istek sınırına (30 RPM) sahip ultra hızlı ve çevik model. Anlık yanıtlar, kodlama ve sohbet için ideal.',
-    descriptionAr: 'أخف وأسرع طراز مع أعلى حدود استخدام مجانية (30 طلب في الدقيقة). مثالي للاستجابات الفورية والمحادثة اليومية.',
-    category: 'lite',
-    speedLevel: 5,
-    intelligenceLevel: 5,
-    contextWindow: '1M Tokens',
-    iconName: 'Zap',
-    color: 'indigo',
-    isRecommended: true,
-    isFreeTier: true,
-    freeTierLimitsUg: '30 RPM • 4M TPM • كۈنىگە 1,500 قېتىم ھەقسىز',
-    freeTierLimitsEn: '30 RPM • 4M TPM • 1,500 RPD Free Quota',
-    freeTierRate: '30 RPM • 1,500 RPD',
-  },
-  {
-    id: 'gemini-3.8-flash',
-    name: 'Gemini 3.8 Flash',
-    badgeUg: '100% ھەقسىز • تولۇق ئىقتىدارلىق',
-    badgeEn: '100% Free • High Capability',
-    badgeTr: '%100 Ücretsiz • Tam Yetenekli',
-    badgeAr: '100% مجاني • قدرات شاملة',
-    descriptionUg: 'گۇگۇلنىڭ ئومۇمىي ساھەلەر بويىچە يۇقىرى ئىقتىدارلىق ھەقسىز مودېلى. بارلىق ساھەلەردىكى كۈندىلىك پاراڭ، پەن-تېخنىكا، يېزىقچىلىق ۋە كود ئۈچۈن قوشۇمچە تاللاش.',
-    descriptionEn: "Google's high-capability free tier model. Suitable for deep knowledge, coding, creative writing, and everyday assistance.",
-    descriptionTr: "Google'ın genel bilgi, kodlama, yaratıcı yazarlık ve günlük sohbet için yüksek yetenekli ücretsiz modeli.",
-    descriptionAr: 'طراز مجاني عالي القدرات من Google للمعرفة العامة، البرمجة، والكتابة الإبداعية.',
-    category: 'default',
-    speedLevel: 5,
-    intelligenceLevel: 5,
-    contextWindow: '1M Tokens',
-    iconName: 'Sparkles',
-    color: 'purple',
-    isFreeTier: true,
-    freeTierLimitsUg: '15 RPM • 1M TPM • كۈنىگە 1,500 قېتىم ھەقسىز',
-    freeTierLimitsEn: '15 RPM • 1M TPM • 1,500 RPD Free Quota',
-    freeTierRate: '15 RPM • 1,500 RPD',
-  },
-  {
-    id: 'gemini-3.1-pro-preview',
-    name: 'Gemini 3.1 Pro Preview',
-    badgeUg: 'ھەقسىز سىناق • Pro كود & تەتقىقات',
-    badgeEn: 'Free Preview • Deep Research & STEM',
-    badgeTr: 'Ücretsiz Önizleme • Derin Kod & STEM',
-    badgeAr: 'معاينة مجانية • برمجة وبحث متقدم',
-    descriptionUg: 'چوڭقۇر ئىلمىي تەتقىقات، مۇرەككەپ ئالگورىزىم لايىھىلەش، ماتېماتىكا ۋە چوڭ كود ئامبارلىرىنى تەھلىل قىلىش ئۈچۈن كۈچلۈك Pro نۇسخىسى (ھەقسىز كوتا بىلەن).',
-    descriptionEn: 'Flagship enterprise-grade intelligence for deep scientific reasoning, advanced mathematics, algorithms, and 2M token context window.',
-    descriptionTr: 'Derin bilimsel araştırma, ileri matematik ve 2 milyon token bağlam penceresi sunan profesyonel önizleme modeli.',
-    descriptionAr: 'نموذج فائق الذكاء للأبحاث العلمية المعقدة والمسائل البرمجية الصعبة مع نافذة سياق 2 مليون رمز.',
-    category: 'pro',
-    speedLevel: 4,
-    intelligenceLevel: 5,
-    contextWindow: '2M Tokens',
-    iconName: 'Flame',
-    color: 'emerald',
-    isFreeTier: true,
-    freeTierLimitsUg: '2-5 RPM • 32K TPM • كۈنىگە 50 قېتىم ھەقسىز سىناق',
-    freeTierLimitsEn: '2-5 RPM • 32K TPM • 50 RPD Free Preview',
-    freeTierRate: '2-5 RPM • 50 RPD',
-  },
-  {
-    id: 'gemini-3.1-flash-lite-image',
-    name: 'Gemini 3.1 Flash Lite Image',
-    badgeUg: '100% ھەقسىز • رەسىم ئىجادىيىتى',
-    badgeEn: '100% Free • Image Generation & Vision',
-    badgeTr: '%100 Ücretsiz • Görsel Üretimi',
-    badgeAr: '100% مجاني • توليد وتعديل الصور',
-    descriptionUg: 'تېكىستتىن رەسىم ھاسىللاش، سۈرەتنى ئۆزگەرتىش ۋە كۆرۈنمە تەھلىل ئۈچۈن لايىھىلەنگەن ھەقسىز كۆپ ۋاسىتىلىك (Multimodal) نۇسخا.',
-    descriptionEn: 'Free multimodal model for prompt-to-image generation, creative editing, and general visual reasoning.',
-    descriptionTr: 'Metinden görsel oluşturma, resim düzenleme ve çok modlu görsel akıl yürütme için ücretsiz model.',
-    descriptionAr: 'طراز مجاني متعدد الوسائط لتوليد الصور من النصوص وتعديلها وتحليل المحتوى البصري.',
-    category: 'vision',
-    speedLevel: 4,
-    intelligenceLevel: 5,
-    contextWindow: 'Vision Multimodal',
-    iconName: 'Image',
-    color: 'rose',
-    isFreeTier: true,
-    freeTierLimitsUg: 'ھەقسىز كوتا • رەسىم ۋە كۆرۈش ئىقتىدارى',
-    freeTierLimitsEn: 'Free Tier • Image Generation & Multimodal',
-    freeTierRate: 'Free Quota Enabled',
-  },
-  {
-    id: 'gemini-3.1-flash-image',
-    name: 'Gemini 3.1 Flash Image',
-    badgeUg: '100% ھەقسىز • سۈزۈك HD رەسىم',
-    badgeEn: '100% Free • High-Def Image & Vision',
-    badgeTr: '%100 Ücretsiz • HD Görsel & Görme',
-    badgeAr: '100% مجاني • صور عالية الدقة ورؤية',
-    descriptionUg: '512px تىن 2K غىچە يۇقىرى ئېنىقلىقتىكى رەسىم ھاسىللاش ۋە ئىنچىكە گرافىك تەپسىلاتلىرىنى تەھلىل قىلىدىغان كۈچلۈك كۆرۈش مودېلى.',
-    descriptionEn: 'High-definition image generation supporting 512px up to 2K resolution with rich artistic precision and fine detail inspection.',
-    descriptionTr: '512px ile 2K çözünürlük desteğiyle yüksek kaliteli görsel üretimi ve derin görsel analiz.',
-    descriptionAr: 'توليد صور بدقة فائقة تصل إلى 2K مع تحليلات بصرية دقيقة للأشكال والتفاصيل.',
-    category: 'vision',
-    speedLevel: 4,
-    intelligenceLevel: 5,
-    contextWindow: 'Vision Multimodal HD',
-    iconName: 'Eye',
-    color: 'pink',
-    isFreeTier: true,
-    freeTierLimitsUg: 'ھەقسىز كوتا • HD رەسىم ۋە سۈنئىي ئىدراك كۆرۈش',
-    freeTierLimitsEn: 'Free Tier • HD Generation & Multimodal Vision',
-    freeTierRate: 'Free Quota Enabled',
-  },
-  {
-    id: 'gemini-3.5-transcribe',
-    name: 'Gemini 3.5 Transcribe',
-    badgeUg: '100% ھەقسىز • ئاۋاز تىرانسكرىپسىيە',
-    badgeEn: '100% Free • Speech-to-Text',
-    badgeTr: '%100 Ücretsiz • Ses Deşifre',
-    badgeAr: '100% مجاني • تحويل الصوت إلى نص',
-    descriptionUg: 'ئاۋازلىق ھۆججەت ۋە سۆھبەت خاتىرىلىرىنى يۇقىرى ئېنىقلىقتا يېزىققا ئايلاندۇرۇش، تەرجىمە قىلىش ۋە خۇلاسىلەش ھەقسىز نۇسخىسى.',
-    descriptionEn: 'Accurate speech-to-text audio transcription model for recorded voice notes, interviews, and multilingual audio.',
-    descriptionTr: 'Kayıtlı ses dosyalarını, konuşmaları ve çok dilli sesleri metne dökmek için deşifre modeli.',
-    descriptionAr: 'طراز مجاني متخصص في تحويل التسجيلات الصوتية والمحادثات إلى نصوص مكتوبة بدقة بالغة.',
-    category: 'audio',
-    speedLevel: 5,
-    intelligenceLevel: 4,
-    contextWindow: 'Audio Multimodal',
-    iconName: 'Mic',
-    color: 'violet',
-    isFreeTier: true,
-    freeTierLimitsUg: 'ھەقسىز كوتا • ئاۋازنى يېزىققا ئايلاندۇرۇش',
-    freeTierLimitsEn: 'Free Tier • Audio Transcription',
-    freeTierRate: 'Free Quota Enabled',
-  },
+  entry('gemini-helium', 'Gemini Helium', 'reasoning', 'free', chat, 'Brain'),
+  entry('gemini-4-hydrogen', 'Gemini Hydrogen', 'fast', 'free', fast, 'Zap'),
+  entry('gemini-3.8-flash', 'Gemini 3.8 Flash', 'default', 'free', chat),
+  entry('gemini-3.6-flash', 'Gemini 3.6 Flash', 'fast', 'free', chat),
+  entry('gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite', 'lite', 'free', fast, 'Zap'),
+  entry('gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite', 'lite', 'free', fast, 'Zap'),
+  entry('gemini-3-flash-preview', 'Gemini 3 Flash Preview', 'fast', 'free', chat),
+  entry('gemini-4-carbon', 'Gemini Carbon', 'pro', 'paid', research, 'Brain'),
+  entry('gemini-4-neon', 'Gemini Neon', 'pro', 'paid', research, 'Brain'),
+  entry('gemini-3.1-pro-preview', 'Gemini 3.1 Pro Preview', 'pro', 'paid', research, 'Flame'),
+  entry('gemini-nano-banana-3', 'Nano Banana 3', 'vision', 'specialized', images, 'Image'),
+  entry('gemini-nano-banana-2.1', 'Nano Banana 2.1', 'vision', 'specialized', images, 'Image'),
+  entry('gemini-3.1-flash-image', 'Nano Banana 2', 'vision', 'specialized', images, 'Image'),
+  entry('gemini-3.1-flash-lite-image', 'Nano Banana 2 Lite', 'vision', 'specialized', images, 'Image'),
+  entry('gemini-3-pro-image', 'Nano Banana Pro', 'vision', 'specialized', images, 'Image'),
+  entry('gemini-transcribe-1', 'Gemini Transcribe 1', 'audio', 'specialized', transcribe, 'Mic'),
+  entry('gemini-transcribe-live-1', 'Gemini Transcribe Live 1', 'live', 'specialized', transcribe, 'Mic'),
+  entry('gemini-3.5-transcribe', 'Gemini 3.5 Transcribe', 'audio', 'specialized', transcribe, 'Mic'),
+  entry('gemini-3.8-flash-tts', 'Gemini 3.8 Flash TTS', 'audio', 'specialized', tts, 'Mic'),
+  entry('gemini-3.8-flash-lite-tts', 'Gemini 3.8 Flash-Lite TTS', 'audio', 'specialized', tts, 'Mic'),
+  entry('gemini-live-1', 'Gemini Live 1', 'live', 'specialized', live, 'Mic'),
+  entry('gemini-live-duplex-1', 'Gemini Live Duplex 1', 'live', 'specialized', live, 'Mic'),
+  entry('gemini-4-live', 'Gemini 4 Live', 'live', 'specialized', live, 'Mic'),
+  entry('gemini-4-live-translate', 'Gemini 4 Live Translate', 'live', 'specialized', translate, 'Mic'),
+  entry('gemini-3.8-live', 'Gemini 3.8 Live', 'live', 'specialized', live, 'Mic'),
+  entry('gemini-3.8-live-extended-thinking', 'Gemini 3.8 Live Extended Thinking', 'live', 'specialized', live, 'Mic'),
+  entry('gemini-omni-1.2-flash', 'Gemini Omni Flash', 'video', 'specialized', video, 'Image'),
 ];
 
-export const DEFAULT_GEMINI_MODEL_ID = 'gemini-3.8-flash';
+export const selectableChatModels = GEMINI_MODELS.filter(model => model.chatAvailability === 'free');
+const chatIds = new Set(selectableChatModels.map(model => model.id));
+export function isSelectableChatModel(model: unknown): model is string {
+  return typeof model === 'string' && chatIds.has(model);
+}
+
+// Only saved preferences are normalized; explicit server requests must be rejected if invalid.
+export function normalizeSavedChatModel(model: unknown): string {
+  return isSelectableChatModel(model) ? model : DEFAULT_GEMINI_MODEL_ID;
+}
 
 export function getGeminiModelById(modelId?: string): GeminiModelInfo {
-  if (!modelId) return GEMINI_MODELS[0];
-  const found = GEMINI_MODELS.find((m) => m.id === modelId);
-  return found || GEMINI_MODELS[0];
+  return GEMINI_MODELS.find(model => model.id === normalizeSavedChatModel(modelId))!;
 }

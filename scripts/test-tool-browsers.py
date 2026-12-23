@@ -18,6 +18,8 @@ SCRIPTS = [
     "export-backup-browser.py",
     "standup-race-browser.py",
     "web-reader-review-browser.py",
+    "model-picker-browser.py",
+    "chat-voice-browser.py",
 ]
 
 def main():

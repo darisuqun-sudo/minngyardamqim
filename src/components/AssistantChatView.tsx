@@ -77,6 +77,9 @@ import {
   stopSpeakingAi,
   startVoiceRecorder,
   transcribeVoiceAudio,
+  voiceInputErrorMessage,
+  MAX_VOICE_SECONDS,
+  type VoiceRecorder,
 } from '../utils/aiVoiceService';
 import { latinOrPinyinToUyghurArabic } from '../utils/UyghurScriptConverter';
 
@@ -299,11 +302,14 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<any>(null);
   const timerRef = useRef<any>(null);
 
   const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
-  const voiceRecorderRef = useRef<{ stop: () => Promise<{ blob: Blob; base64: string; mimeType: string }> } | null>(null);
+  const [isStartingVoice, setIsStartingVoice] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const voiceRecorderRef = useRef<VoiceRecorder | null>(null);
+  const voiceOperationRef = useRef<AbortController | null>(null);
+  const voiceStageRef = useRef<'idle'|'starting'|'recording'|'transcribing'>('idle');
   const activeTtsStopRef = useRef<(() => void) | null>(null);
 
   const filteredSessions = chatSessions.filter((s) => {
@@ -620,82 +626,82 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     }
   }, [messages, isLoading, autoTTS]);
 
-  // Cleanup audio playback and recorder on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (activeTtsStopRef.current) activeTtsStopRef.current();
-      stopSpeakingAi();
-      if (voiceRecorderRef.current) {
-        try {
-          voiceRecorderRef.current.stop();
-        } catch {}
-      }
-    };
+  const cancelVoice = (updateUi = true) => {
+    voiceOperationRef.current?.abort();
+    voiceOperationRef.current = null;
+    voiceRecorderRef.current?.cancel();
+    voiceRecorderRef.current = null;
+    voiceStageRef.current = 'idle';
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    if(updateUi){setIsStartingVoice(false);setIsRecording(false);setIsTranscribingVoice(false);setRecordingSeconds(0);setVoiceError('');}
+  };
+  // A recording belongs only to its original session and language.
+  useEffect(()=>{
+    cancelVoice();
+    return ()=>cancelVoice(false);
+  },[activeSessionId,lang]);
+  useEffect(() => () => {
+    if (activeTtsStopRef.current) activeTtsStopRef.current();
+    stopSpeakingAi();
   }, []);
 
   const startRecordingSession = async () => {
+    if(voiceStageRef.current!=='idle')return;
+    const controller=new AbortController();
+    voiceOperationRef.current=controller;
+    voiceStageRef.current='starting';
+    setIsStartingVoice(true);setVoiceError('');
     try {
-      if (activeTtsStopRef.current) {
-        activeTtsStopRef.current();
-        activeTtsStopRef.current = null;
-      }
+      if (activeTtsStopRef.current) {activeTtsStopRef.current();activeTtsStopRef.current=null;}
       stopSpeakingAi();
-
-      const recorder = await startVoiceRecorder();
-      voiceRecorderRef.current = recorder;
-      setIsRecording(true);
-      setRecordingSeconds(0);
-
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
-    } catch (e) {
-      console.warn('Microphone recording start failed:', e);
-      setIsRecording(false);
-      // Fallback: open voice assistant modal
-      if (onOpenVoiceModal) onOpenVoiceModal();
+      const recorder=await startVoiceRecorder({signal:controller.signal,onError:error=>{
+        if(voiceOperationRef.current!==controller)return;
+        cancelVoice();setVoiceError(voiceInputErrorMessage(error,lang));
+      }});
+      if(voiceOperationRef.current!==controller||controller.signal.aborted){recorder.cancel();return;}
+      voiceRecorderRef.current=recorder;
+      voiceStageRef.current='recording';
+      setIsStartingVoice(false);setIsRecording(true);setRecordingSeconds(0);
+      let seconds=0;
+      timerRef.current=setInterval(()=>{
+        seconds++;setRecordingSeconds(seconds);
+        if(seconds>=MAX_VOICE_SECONDS)void stopRecordingSession();
+      },1000);
+    } catch (error) {
+      if(voiceOperationRef.current!==controller)return;
+      cancelVoice();setVoiceError(voiceInputErrorMessage(error,lang));
     }
   };
 
   const stopRecordingSession = async () => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    setIsRecording(false);
-
-    if (voiceRecorderRef.current) {
-      try {
-        setIsTranscribingVoice(true);
-        const { base64, mimeType } = await voiceRecorderRef.current.stop();
-        voiceRecorderRef.current = null;
-
-        // Multimodal Gemini speech recognition with specialized Uyghur support
-        const transcribedText = await transcribeVoiceAudio(base64, mimeType, lang);
-        if (transcribedText) {
-          // Pass spoken string through UyghurScriptConverter before setting into user prompt input field
-          const convertedScript = lang === 'ug'
-            ? latinOrPinyinToUyghurArabic(transcribedText)
-            : transcribedText;
-          setInput((prev) => (prev.trim() ? `${prev.trim()} ${convertedScript}` : convertedScript));
-        }
-      } catch (err) {
-        console.error('Voice transcription error:', err);
-      } finally {
-        setIsTranscribingVoice(false);
-        setRecordingSeconds(0);
+    const recorder=voiceRecorderRef.current;
+    const controller=voiceOperationRef.current;
+    if(!recorder||!controller||voiceStageRef.current!=='recording')return;
+    voiceStageRef.current='transcribing';
+    if(timerRef.current)clearInterval(timerRef.current);timerRef.current=null;
+    setIsRecording(false);setIsTranscribingVoice(true);
+    try{
+      const {base64,mimeType}=await recorder.stop();
+      if(voiceOperationRef.current!==controller||controller.signal.aborted)return;
+      const transcribedText=await transcribeVoiceAudio(base64,mimeType,lang,controller.signal);
+      if(voiceOperationRef.current!==controller||controller.signal.aborted)return;
+      setInput(prev=>prev.trim()?prev.trim()+' '+transcribedText:transcribedText);
+      textareaRef.current?.focus();
+    }catch(error){
+      if(voiceOperationRef.current!==controller||controller.signal.aborted)return;
+      setVoiceError(voiceInputErrorMessage(error,lang,'transcription'));
+    }finally{
+      if(voiceOperationRef.current===controller){
+        voiceOperationRef.current=null;voiceRecorderRef.current=null;voiceStageRef.current='idle';
+        setIsTranscribingVoice(false);setRecordingSeconds(0);
       }
     }
   };
 
   const toggleRecording = () => {
-    if (isRecording) {
-      stopRecordingSession();
-    } else {
-      startRecordingSession();
-    }
+    if(voiceStageRef.current==='recording')void stopRecordingSession();
+    else if(voiceStageRef.current==='idle')void startRecordingSession();
   };
 
   // Text-To-Speech with natural Gemini AI voice and Uyghur pronunciation
@@ -1006,14 +1012,10 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   // Submit Handler
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((!input.trim() && attachments.length === 0) || isLoading) return;
-
-    if (isRecording) {
-      stopRecordingSession();
-    }
+    if ((!input.trim() && attachments.length === 0) || isLoading || voiceStageRef.current!=='idle') return;
 
     const rawText = input.trim();
-    const finalPromptText = lang === 'ug' && rawText
+    const finalPromptText = lang === 'ug' && rawText && !/[\u0600-\u06ff]/.test(rawText)
       ? latinOrPinyinToUyghurArabic(rawText)
       : rawText;
 
@@ -1874,7 +1876,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                             title={lang === 'ug' ? 'مودېلنى ئالماشتۇرۇش' : 'Switch model'}
                           >
                             <Sparkles className="w-2.5 h-2.5 text-indigo-500" />
-                            <span>{msg.modelUsed || currentModelInfo.name}</span>
+                            <span>{msg.modelUsed || ({ug:'مودېل نامەلۇم',en:'Model unknown',tr:'Model bilinmiyor',ar:'النموذج غير معروف'}[lang])}</span>
                           </button>
                         )}
                       </div>
@@ -2132,6 +2134,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         )}
 
         {/* Live Audio Recording Status Indicator */}
+        {voiceError && <p role="alert" className="mx-3 mt-2 text-xs text-red-700 dark:text-red-300">{voiceError}</p>}
+        {isStartingVoice && <p role="status" className="mx-3 mt-2 text-xs"><span>{lang==='ug'?'مىكروفون تەييارلىنىۋاتىدۇ…':'Opening microphone…'}</span> <button type="button" onClick={()=>cancelVoice()} className="underline">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></p>}
         {isRecording && (
           <div className="px-4 py-2 bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200 dark:border-rose-900/50 flex items-center justify-between text-xs text-rose-700 dark:text-rose-300">
             <div className="flex items-center gap-2">
@@ -2160,6 +2164,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               <StopCircle className="w-4 h-4" />
               <span>{lang === 'ug' ? 'تاماملاش' : 'Done'}</span>
             </button>
+            <button type="button" onClick={()=>cancelVoice()} className="underline">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
           </div>
         )}
 
@@ -2173,6 +2178,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 : 'Transcribing speech with Gemini...'
               }
             </span>
+            <button type="button" onClick={()=>cancelVoice()} className="underline">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
           </div>
         )}
 
@@ -2366,7 +2372,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                   type="button"
                   data-chat-mic
                   onClick={toggleRecording}
-                  disabled={isTranscribingVoice}
+                  disabled={isTranscribingVoice||isStartingVoice}
+                  aria-label={isRecording?t.voiceInputStop:t.voiceInputStart}
                   className={`w-7 h-7 rounded-lg transition-all cursor-pointer flex items-center justify-center border shadow-xs ${
                     isRecording
                       ? 'bg-rose-600 text-white animate-pulse shadow-md shadow-rose-600/30 ring-2 ring-rose-400 border-rose-600'
@@ -2384,19 +2391,19 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       : t.voiceInputStart
                   }
                 >
-                  {isTranscribingVoice ? (
+                  {isTranscribingVoice||isStartingVoice ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : isRecording ? (
                     <Mic className="w-3.5 h-3.5" />
                   ) : (
-                    <MicOff className="w-3.5 h-3.5" />
+                    <Mic className="w-3.5 h-3.5" />
                   )}
                 </button>
 
                 {/* Send Button */}
                 <button
                   type="submit"
-                  disabled={(!input.trim() && attachments.length === 0) || isLoading}
+                  disabled={(!input.trim() && attachments.length === 0) || isLoading || isStartingVoice || isRecording || isTranscribingVoice}
                   className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs font-medium text-xs disabled:opacity-40 transition-all cursor-pointer flex items-center gap-1"
                   title={t.sendBtn}
                 >

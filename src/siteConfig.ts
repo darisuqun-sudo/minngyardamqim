@@ -1,5 +1,5 @@
 import type { NewsDraft } from './aiNews';
-import { GEMINI_MODELS } from './data/geminiModels';
+import { DEFAULT_GEMINI_MODEL_ID, selectableChatModels } from './data/geminiModels';
 
 export const githubExportEnabled = false;
 
@@ -10,8 +10,8 @@ export function isSiteTabEnabled(tab: string, modules?: SiteConfig['modules']): 
   const module = managedModules.find((entry) => entry === tab || (entry === 'codingStudio' && tab === 'codeStudio'));
   return module === undefined || modules?.[module] !== false;
 }
-export const chatModels = GEMINI_MODELS.filter(({ category }) => category !== 'vision' && category !== 'audio');
-export const defaultChatModel = chatModels[0].id;
+export const chatModels = selectableChatModels;
+export const defaultChatModel = DEFAULT_GEMINI_MODEL_ID;
 
 export interface SiteConfig {
   announcement: string;

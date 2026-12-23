@@ -71,7 +71,8 @@ export interface GeminiModelInfo {
   descriptionEn: string;
   descriptionTr?: string;
   descriptionAr?: string;
-  category: 'default' | 'fast' | 'reasoning' | 'pro' | 'lite' | 'vision' | 'audio';
+  category: 'default' | 'fast' | 'reasoning' | 'pro' | 'lite' | 'vision' | 'audio' | 'live' | 'video';
+  chatAvailability: 'free' | 'paid' | 'specialized';
   speedLevel: number; // 1 to 5
   intelligenceLevel: number; // 1 to 5
   contextWindow: string;

@@ -1,5 +1,4 @@
 import { AppLanguage } from '../types';
-import { latinOrPinyinToUyghurArabic } from './UyghurScriptConverter';
 
 let currentAudio: HTMLAudioElement | null = null;
 let currentAbortController: AbortController | null = null;
@@ -155,100 +154,117 @@ function fallbackToBrowserTTS(
   }
 }
 
-/**
- * Records user's voice directly from microphone via MediaRecorder.
- * Works seamlessly in all modern browsers and handles iframe permissions.
- */
-export async function startVoiceRecorder(): Promise<{
+export type VoiceError = 'permission' | 'microphone' | 'recording' | 'empty' | 'too-long' | 'transcription' | 'unconfigured' | 'quota';
+export class VoiceInputError extends Error {
+  constructor(readonly code: VoiceError) { super(code); this.name = 'VoiceInputError'; }
+}
+export const MAX_VOICE_SECONDS = 90;
+const MAX_AUDIO_BYTES = 2_800_000; // Stay beneath the hosting request limit after base64 encoding.
+const messages: Record<VoiceError, Record<AppLanguage, string>> = {
+  permission: { ug: 'مىكروفون ھوقۇقى رەت قىلىندى. تور كۆرگۈچ تەڭشىكىدىن رۇخسەت بېرىڭ.', en: 'Microphone permission denied. Allow microphone access in your browser settings.', tr: 'Mikrofon izni reddedildi. Tarayıcı ayarlarından izin verin.', ar: 'تم رفض إذن الميكروفون. اسمح بالوصول إليه في إعدادات المتصفح.' },
+  microphone: { ug: 'مىكروفون تېپىلمىدى ياكى ئىشلەتكىلى بولمىدى. ئۈسكۈنىنى تەكشۈرۈڭ.', en: 'Microphone unavailable. Check that a microphone is connected and not in use.', tr: 'Mikrofon kullanılamıyor. Aygıtı kontrol edin.', ar: 'الميكروفون غير متاح. تحقق من الجهاز.' },
+  recording: { ug: 'ئاۋاز خاتىرىلەش مەغلۇپ بولدى. قايتا سىناڭ ياكى تېكىست كىرگۈزۈڭ.', en: 'Voice recording failed. Try again or type your message.', tr: 'Ses kaydı başarısız. Tekrar deneyin veya mesajınızı yazın.', ar: 'فشل تسجيل الصوت. أعد المحاولة أو اكتب رسالتك.' },
+  empty: { ug: 'سۆزلەش ئاۋازى قوبۇل قىلىنمىدى. قايتا سىناڭ ياكى تېكىست كىرگۈزۈڭ.', en: 'No speech was captured. Try again or type your message.', tr: 'Konuşma algılanmadı. Tekrar deneyin veya mesajınızı yazın.', ar: 'لم يتم التقاط كلام. أعد المحاولة أو اكتب رسالتك.' },
+  'too-long': { ug: 'ئاۋاز بەك ئۇزۇن. قىسقىراق سۆزلەپ قايتا سىناڭ.', en: 'Recording is too long. Please try a shorter recording.', tr: 'Kayıt çok uzun. Daha kısa bir kayıt deneyin.', ar: 'التسجيل طويل جدًا. جرّب تسجيلًا أقصر.' },
+  transcription: { ug: 'ئاۋازنى تېكىستكە ئايلاندۇرۇش مەغلۇپ بولدى. قايتا سىناڭ ياكى تېكىست كىرگۈزۈڭ.', en: 'AI transcription failed. Try again or type your message.', tr: 'Sesin yazıya dönüştürülmesi başarısız. Tekrar deneyin veya yazın.', ar: 'تعذر تحويل الصوت إلى نص. أعد المحاولة أو اكتب رسالتك.' },
+  unconfigured: { ug: 'ئاۋازنى تېكىستكە ئايلاندۇرۇش مۇلازىمىتى ھازىر تەييار ئەمەس.', en: 'Speech transcription service is not configured.', tr: 'Ses dönüştürme hizmeti yapılandırılmamış.', ar: 'خدمة نسخ الصوت غير مهيأة.' },
+  quota: { ug: 'ئاۋاز مۇلازىمىتىنىڭ چېكىگە يەتتى. كېيىن قايتا سىناڭ.', en: 'Voice service limit reached. Try again later.', tr: 'Ses hizmeti sınırına ulaşıldı. Daha sonra deneyin.', ar: 'تم بلوغ حد خدمة الصوت. أعد المحاولة لاحقًا.' },
+};
+export function voiceInputErrorMessage(error: unknown, lang: AppLanguage, fallback: VoiceError = 'recording'): string {
+  const name = (error as {name?: unknown} | null)?.name;
+  const code = error instanceof VoiceInputError ? error.code :
+    ['NotAllowedError','PermissionDeniedError','SecurityError'].includes(String(name)) ? 'permission' :
+    ['NotFoundError','DevicesNotFoundError','NotReadableError','TrackStartError','OverconstrainedError'].includes(String(name)) ? 'microphone' : fallback;
+  return messages[code][lang] || messages[code].en;
+}
+export interface VoiceRecorder {
+  stream: MediaStream;
   stop: () => Promise<{ blob: Blob; base64: string; mimeType: string }>;
-}> {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('Microphone recording is not supported in this browser');
-  }
-
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
-
-  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-    ? 'audio/webm;codecs=opus'
-    : MediaRecorder.isTypeSupported('audio/webm')
-    ? 'audio/webm'
-    : MediaRecorder.isTypeSupported('audio/mp4')
-    ? 'audio/mp4'
-    : 'audio/ogg';
-
-  const mediaRecorder = new MediaRecorder(stream, { mimeType });
-  const chunks: BlobPart[] = [];
-
-  mediaRecorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) {
-      chunks.push(e.data);
-    }
-  };
-
-  mediaRecorder.start(250); // Slice every 250ms
-
-  return {
-    stop: () => {
-      return new Promise<{ blob: Blob; base64: string; mimeType: string }>((resolve, reject) => {
-        mediaRecorder.onstop = () => {
-          // Stop all audio tracks to turn off the microphone indicator
-          stream.getTracks().forEach((track) => track.stop());
-
-          const blob = new Blob(chunks, { type: mimeType });
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const resultStr = reader.result as string;
-            const base64 = resultStr.replace(/^data:[^;]+;base64,/, '');
-            resolve({ blob, base64, mimeType });
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        };
-
-        try {
-          if (mediaRecorder.state !== 'inactive') {
-            mediaRecorder.stop();
-          }
-        } catch (err) {
-          reject(err);
-        }
-      });
-    },
-  };
+  cancel: () => void;
 }
 
-/**
- * Transcribes voice audio data using Gemini Multimodal Audio Model (with specialized Uyghur script transcription)
- */
-export async function transcribeVoiceAudio(
-  audioBase64: string,
-  mimeType: string,
-  language: AppLanguage
-): Promise<string> {
+/** Give provider the real audio container, never a codec-bearing data URL. */
+function normalizedAudioMime(value: string): string {
+  const type = value.toLowerCase().split(';')[0];
+  return type === 'audio/mp4' ? 'audio/m4a' : type;
+}
+export async function startVoiceRecorder(options?: { signal?: AbortSignal; onError?: (error: unknown) => void }): Promise<VoiceRecorder> {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new VoiceInputError('microphone');
+  const {signal, onError} = options || {};
+  if(signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  });
+  let released=false;
+  const release = () => { if(!released){ released=true; stream.getTracks().forEach(track=>track.stop()); } };
+  if(signal?.aborted) { release(); throw new DOMException('Cancelled','AbortError'); }
+  let recorder: MediaRecorder;
+  try {
+    const mime = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg','audio/mp4'].find(type=>MediaRecorder.isTypeSupported?.(type));
+    recorder = new MediaRecorder(stream, {...(mime ? {mimeType:mime} : {}), audioBitsPerSecond:64_000});
+  } catch(error){ release(); throw error; }
+  const chunks: Blob[]=[];
+  let size=0, settled=false, cancelled=false, stopping=false, timer:number|undefined;
+  let resolveResult!: (result: {blob:Blob;base64:string;mimeType:string})=>void;
+  let rejectResult!: (error:unknown)=>void;
+  const completion=new Promise<{blob:Blob;base64:string;mimeType:string}>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
+  // Attach immediately so a browser error before the user presses stop doesn't reject unhandled.
+  void completion.catch(()=>{});
+  const cleanup=()=>{window.clearTimeout(timer); signal?.removeEventListener('abort',cancel); release();};
+  const fail=(error:unknown, notify=false)=>{
+    if(settled)return;settled=true;cleanup();rejectResult(error);if(notify&&!cancelled)onError?.(error);
+  };
+  const cancel=()=>{cancelled=true; fail(new DOMException('Cancelled','AbortError')); try{if(recorder.state!=='inactive')recorder.stop();}catch{}};
+  signal?.addEventListener('abort',cancel,{once:true});
+  recorder.ondataavailable=event=>{
+    if(settled||!event.data?.size)return;
+    size+=event.data.size;
+    if(size>MAX_AUDIO_BYTES){fail(new VoiceInputError('too-long'),true);try{if(recorder.state!=='inactive')recorder.stop();}catch{};return;}
+    chunks.push(event.data);
+  };
+  recorder.onerror=()=>fail(new VoiceInputError('recording'),true);
+  recorder.onstop=async()=>{
+    if(settled)return;
+    cleanup();
+    try{
+      const mimeType=normalizedAudioMime(recorder.mimeType || chunks[0]?.type || '');
+      if(!mimeType.startsWith('audio/'))throw new VoiceInputError('recording');
+      const blob=new Blob(chunks,{type:mimeType});
+      if(!blob.size)throw new VoiceInputError('empty');
+      const bytes=new Uint8Array(await blob.arrayBuffer()); let binary='';
+      for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      if(!settled){settled=true;resolveResult({blob,base64:btoa(binary),mimeType});}
+    }catch(error){fail(error);}
+  };
+  try{recorder.start(250);}catch(error){fail(error);throw error;}
+  return {stream, cancel, stop:()=>{
+    if(!settled&&!stopping){
+      stopping=true;
+      // Per MediaRecorder spec final dataavailable is delivered before stop.
+      timer=window.setTimeout(()=>fail(new VoiceInputError('recording')),4000);
+      try{if(recorder.state!=='inactive')recorder.stop();}
+      catch(error){fail(error);}
+    }
+    return completion;
+  }};
+}
+
+/** Empty/failed transcription is never treated as an accepted voice message. */
+export async function transcribeVoiceAudio(audioBase64: string, mimeType: string, language: AppLanguage, signal?: AbortSignal): Promise<string> {
+  if(!audioBase64)throw new VoiceInputError('empty');
   const response = await fetch('/api/transcribe-voice', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      audioBase64,
-      mimeType,
-      language,
-    }),
+    body: JSON.stringify({ audioBase64, mimeType: normalizedAudioMime(mimeType), language }),
+    signal,
   });
-
   if (!response.ok) {
-    throw new Error(`Transcription failed: ${response.status}`);
+    const data=await response.json().catch(()=>null);
+    throw new VoiceInputError(data?.code==='NO_SPEECH'?'empty':data?.code==='VOICE_NOT_CONFIGURED'?'unconfigured':response.status===429?'quota':response.status===413?'too-long':'transcription');
   }
-
   const data = await response.json();
-  const rawTranscript = (data.transcript || '').trim();
-  if (language === 'ug' && rawTranscript) {
-    return latinOrPinyinToUyghurArabic(rawTranscript);
-  }
+  if(typeof data?.transcript!=='string')throw new VoiceInputError('transcription');
+  const rawTranscript=data.transcript.trim();
+  if(!rawTranscript)throw new VoiceInputError('empty');
   return rawTranscript;
 }

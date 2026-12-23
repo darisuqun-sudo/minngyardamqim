@@ -26,7 +26,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { VoiceMemo, AppLanguage, TaskItem, NoteItem } from '../types';
-import { transcribeVoiceAudio } from '../utils/aiVoiceService';
+import { transcribeVoiceAudio, VoiceInputError } from '../utils/aiVoiceService';
 import { localDay } from '../utils/workspaceDates';
 
 type VoiceMemoError = 'permission' | 'microphone' | 'recording' | 'empty' | 'transcription' | 'ai';
@@ -289,7 +289,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
           transcriptToProcess = (await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language)).trim();
           if (!transcriptToProcess) missingTranscript = 'empty';
         }
-      } catch { if (missingTranscript !== 'transcription') missingTranscript = 'recording'; }
+      } catch (error) { if (error instanceof VoiceInputError && error.code === 'empty') missingTranscript = 'empty'; else if (missingTranscript !== 'transcription') missingTranscript = 'recording'; }
     }
     if (!alive.current || !transcriptToProcess) {
       if (alive.current) { setToolError(missingTranscript); setIsProcessing(false); setRecordingSeconds(0); }

@@ -1,3 +1,4 @@
+import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
@@ -245,28 +246,14 @@ function WorkspaceApp() {
 
   // Selected Gemini Model (Persisted)
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<string>(() => {
-    try {
-      const saved = appStorage.getItem('gemini_selected_model');
-      if (
-        saved &&
-        saved !== 'gemini-3.7-flash' &&
-        saved !== 'gemini-3.1-pro-preview' &&
-        !saved.includes('2.5') &&
-        !saved.includes('2.0')
-      ) {
-        return saved;
-      }
-      return 'gemini-3.1-flash-lite';
-    } catch (e) {
-      return 'gemini-3.1-flash-lite';
-    }
+    try { return normalizeSavedChatModel(appStorage.getItem('gemini_selected_model')); }
+    catch { return DEFAULT_GEMINI_MODEL_ID; }
   });
 
   const handleSelectGeminiModel = (modelId: string) => {
+    if (!isSelectableChatModel(modelId)) return;
     setSelectedGeminiModel(modelId);
-    try {
-      appStorage.setItem('gemini_selected_model', modelId);
-    } catch (e) {}
+    try { appStorage.setItem('gemini_selected_model', modelId); } catch {}
   };
 
   // Roadmap phases
@@ -776,26 +763,18 @@ function WorkspaceApp() {
         : [...messages, userMsg]
       ).slice(-8);
 
-      const safeModel =
-        !chosenModel ||
-        chosenModel === 'gemini-3.7-flash' ||
-        chosenModel === 'gemini-3.1-pro-preview' ||
-        chosenModel.includes('2.5') ||
-        chosenModel.includes('2.0')
-          ? 'gemini-3.1-flash-lite'
-          : chosenModel;
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: historyContext,
           persona: personaId,
-          model: safeModel,
+          model: chosenModel,
         }),
       });
 
-      if (!res.ok) throw new Error('AI response unavailable');
       const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.code === 'string' ? data.code : 'AI response unavailable');
       if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') {
         throw new Error('Invalid AI response');
       }
@@ -825,10 +804,12 @@ function WorkspaceApp() {
       return replyContent;
     } catch (error) {
       console.error('Chat error:', error);
+      const modelUnavailable = error instanceof Error && ['CHAT_MODEL_DISABLED','CHAT_MODEL_QUOTA','CHAT_MODEL_UNAVAILABLE'].includes(error.message);
+      const unavailableText = {ug:'تاللىغان مودېل ھازىر ئىشلىمىدى. باشقا مودېلغا ئاپتوماتىك ئۆتۈلمىدى. قايتا سىناڭ ياكى باشقا مودېل تاللاڭ.',en:'The selected model is unavailable. No other model was tried. Retry or choose another model.',tr:'Seçili model kullanılamıyor. Başka bir model denenmedi. Yeniden deneyin veya başka model seçin.',ar:'النموذج المحدد غير متاح. لم تتم تجربة نموذج آخر. أعد المحاولة أو اختر نموذجًا آخر.'};
       const errorMsg: ChatMessage = {
         id: `msg-err-${Date.now()}`,
         role: 'model',
-        content:
+        content: modelUnavailable ? unavailableText[lang] :
           lang === 'ug'
             ? 'كەچۈرۈڭ، مۇلازىمېتىردىن جاۋاب ئېلىشتا خاتالىق يۈز بەردى. قايتا سىناپ بېقىڭ.'
             : lang === 'tr'
@@ -851,7 +832,7 @@ function WorkspaceApp() {
         )
       );
 
-      return errorMsg.content;
+      return undefined;
     } finally {
       setIsLoadingChat(false);
     }
