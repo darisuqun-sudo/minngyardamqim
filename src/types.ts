@@ -93,6 +93,7 @@ export interface ChatSession {
   messages: ChatMessage[];
   personaId?: string;
   pinned?: boolean;
+  notesSyncDisabled?: boolean; // A deleted conversation notebook must not reappear.
 }
 
 export interface AssistantPersona {
@@ -163,6 +164,10 @@ export interface TaskItem {
   createdAt: string;
   dueDate?: string;
   recurring?: 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+  repeatEnabled?: boolean; // Legacy repeat labels are not activated silently.
+  repeatSeriesId?: string;
+  repeatFromTaskId?: string;
+  repeatAnchorDay?: number;
   estimatedMinutes?: number;
   subtasks?: { id: string; title: string; done: boolean }[];
 }
