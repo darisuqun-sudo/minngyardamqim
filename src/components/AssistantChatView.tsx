@@ -733,16 +733,19 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     }
     stopSpeakingAi();
 
+    setVoiceError('');
+    const playbackError = {ug:'ئاۋازلىق ئوقۇشنى قويغىلى بولمىدى. كېيىن قايتا سىناڭ؛ تېكىستلىك جاۋاب ساقلىنىدۇ.',en:'Read-aloud audio is unavailable. Try again later; the written answer is unchanged.',tr:'Sesli okuma kullanılamıyor. Daha sonra tekrar deneyin.',ar:'تعذر تشغيل القراءة الصوتية. حاول مرة أخرى لاحقًا.'}[lang];
     try {
       const stopFn = await speakTextAi(text, lang, {
+        voice:'Iapetus',
         onStart: () => setSpeakingMsgIdx(idx),
         onEnd: () => setSpeakingMsgIdx(null),
-        onError: () => setSpeakingMsgIdx(null),
+        onError: () => {setSpeakingMsgIdx(null);setVoiceError(playbackError);},
       });
       activeTtsStopRef.current = stopFn;
     } catch (err) {
       console.error('Speech error:', err);
-      setSpeakingMsgIdx(null);
+      setSpeakingMsgIdx(null);setVoiceError(playbackError);
     }
   };
 

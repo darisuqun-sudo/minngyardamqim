@@ -6,11 +6,30 @@ offlineFixtureEnv();
 const nativeFetch=globalThis.fetch;
 const calls=[];
 let mode='success';
+const ttsCalls=[];
+const pcm=Buffer.alloc(80);
+for(let i=0;i<pcm.length;i+=2)pcm.writeInt16LE(i%4===0?1200:-1200,i);
+function wav(samples) {
+  const h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+samples.length,4);h.write('WAVEfmt ',8);
+  h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(24000,24);
+  h.writeUInt32LE(48000,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(samples.length,40);
+  return Buffer.concat([h,samples]);
+}
 const audio=Buffer.from('mock final voice audio chunk').toString('base64');
 globalThis.fetch=async (input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.hostname!=='generativelanguage.googleapis.com')throw new Error('Non-fixture provider traffic blocked.');
   const data=init?.body?JSON.parse(init.body):await input.clone().json();
+  if(url.pathname.includes('flash-tts')){
+    ttsCalls.push(url.pathname);
+    assert.match(url.pathname,/gemini-3.8-flash-tts/);
+    assert.equal(data.contents[0].parts[0].text,'ئۇيغۇرچە ئاۋاز سىنىقى');
+    assert.deepEqual(data.generationConfig.responseModalities,['AUDIO']);
+    assert.equal(data.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Iapetus');
+    if(mode==='tts-quota')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'fixture quota'}},{status:429});
+    const bytes=mode==='tts-raw'?pcm:mode==='tts-silent'?wav(Buffer.alloc(80)):mode==='tts-invalid'?Buffer.from('not audio'):wav(pcm);
+    return Response.json({candidates:[{content:{role:'model',parts:[{inlineData:{mimeType:mode==='tts-raw'?'audio/L16;rate=24000':'audio/wav',data:bytes.toString('base64')}}]},finishReason:'STOP'}]});
+  }
   const inline=data.contents.flatMap(c=>c.parts||[]).find(p=>p.inlineData)?.inlineData;
   assert.equal(inline.data,audio,'provider receives exact base64 bytes, not a data URI');
   assert.equal(inline.mimeType,mode==='mp4'?'audio/m4a':'audio/webm');
@@ -47,5 +66,15 @@ try{
   mode='bad';await post(valid,502,'TRANSCRIPTION_FAILED');assert.equal(calls.length,6,'invalid request does not retry');
   mode='fallback';await post(valid,200);assert.equal(calls.length,8,'explicit unavailable model permits one fallback');
   assert.match(calls.at(-1),/gemini-flash-latest/);
+  async function speech(status){
+    const response=await nativeFetch(base+'/api/text-to-speech',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'ئۇيغۇرچە ئاۋاز سىنىقى',language:'ug',voice:'Iapetus'})});
+    const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;
+  }
+  mode='tts-wav';const rendered=await speech(200);assert.deepEqual(Buffer.from(rendered.audioBase64,'base64'),wav(pcm),'WAV passed through without double RIFF header');
+  mode='tts-raw';const raw=await speech(200);assert.deepEqual(Buffer.from(raw.audioBase64,'base64'),wav(pcm));
+  mode='tts-silent';assert.equal((await speech(502)).code,'TTS_INVALID_AUDIO');
+  mode='tts-invalid';assert.equal((await speech(502)).code,'TTS_INVALID_AUDIO');
+  mode='tts-quota';await speech(429);assert.equal(ttsCalls.length,5,'no hidden retries on TTS quota');
+  console.log('PASS TTS: documented current Uyghur-capable model, exact WAV and raw PCM compatibility, silent/invalid output rejected, bounded quota failure.');
   console.log('PASS voice endpoint: no-provider, type/size/MIME validation, codec-bearing data URI compatibility, exact raw audio bytes, M4A, mixed script, honest no speech/error, no quota retry, bounded fallback.');
 }finally{globalThis.fetch=nativeFetch;delete process.env.GEMINI_API_KEY;await new Promise(resolve=>server.close(resolve));}

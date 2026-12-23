@@ -51,6 +51,7 @@ export async function speakTextAi(
     onStart?: () => void;
     onEnd?: () => void;
     onError?: (err: any) => void;
+    voice?: 'Iapetus' | 'Kore';
   }
 ): Promise<() => void> {
   // Stop existing playback
@@ -64,94 +65,70 @@ export async function speakTextAi(
 
   const abortController = new AbortController();
   currentAbortController = abortController;
-
+  let done=false, fallbackStarted=false;
+  let timeout:number|undefined;
+  const clear=()=>window.clearTimeout(timeout);
+  const finish=()=>{ if(done||abortController.signal.aborted)return;done=true;clear();options?.onEnd?.(); };
+  const fail=(error:unknown)=>{ if(done||abortController.signal.aborted)return;done=true;clear();options?.onError?.(error); };
+  abortController.signal.addEventListener('abort',clear,{once:true});
+  const fallback=(error:unknown)=>{
+    if(done||fallbackStarted||abortController.signal.aborted)return;
+    fallbackStarted=true;clear();
+    // Never silently read Uyghur using an unrelated language voice.
+    if(!('speechSynthesis' in window)){fail(error);return;}
+    try{
+      const synth=window.speechSynthesis;
+      const voices=typeof synth.getVoices==='function'?synth.getVoices():[];
+      const matching=voices.find(v=>v.lang.toLowerCase().split(/[-_]/)[0]===lang);
+      if(lang==='ug'&&!matching){fail(new Error('Uyghur playback unavailable'));return;}
+      const utterance=new SpeechSynthesisUtterance(text);
+      utterance.text=cleaned;
+      utterance.lang=lang==='tr'?'tr-TR':lang==='ar'?'ar-SA':lang==='en'?'en-US':'ug';
+      if(matching)utterance.voice=matching;
+      utterance.onstart=()=>{if(!abortController.signal.aborted)options?.onStart?.();};
+      utterance.onend=finish;
+      utterance.onerror=(e)=>fail(e);
+      timeout=window.setTimeout(()=>{try{synth.cancel();}catch{}fail(new Error('Browser playback timed out'));},Math.min(120000,Math.max(15000,cleaned.length*170)));
+      synth.speak(utterance);
+    }catch(e){fail(e);}
+  };
   try {
     options?.onStart?.();
-
-    // Call server TTS endpoint powered by Gemini 3.1 Flash TTS
+    timeout=window.setTimeout(()=>{fail(new Error('Speech service timed out'));abortController.abort();},22000);
     const response = await fetch('/api/text-to-speech', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: cleaned,
-        language: lang,
-        voice: 'Kore',
-      }),
+      body: JSON.stringify({text:cleaned, language:lang, voice:options?.voice || 'Kore'}),
       signal: abortController.signal,
     });
-
     if (abortController.signal.aborted) return () => {};
-
-    if (!response.ok) {
-      throw new Error(`TTS server error: ${response.status}`);
-    }
-
+    if (!response.ok) throw new Error(`TTS server error: ${response.status}`);
     const data = await response.json();
-    if (!data.audioBase64) {
-      throw new Error('No audio base64 in TTS response');
-    }
-
-    const audioUrl = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
-    const audio = new Audio(audioUrl);
+    if (!data.audioBase64 || data.mimeType!=='audio/wav') throw new Error('Invalid audio in TTS response');
+    if (abortController.signal.aborted) return () => {};
+    clear();
+    const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
     currentAudio = audio;
-
     audio.onended = () => {
       if (currentAudio === audio) currentAudio = null;
-      options?.onEnd?.();
+      finish();
     };
-
-    audio.onerror = (e) => {
-      console.warn('Audio element error, falling back to Web Speech:', e);
-      if (currentAudio === audio) currentAudio = null;
-      fallbackToBrowserTTS(cleaned, lang, options);
+    audio.onerror = e => {
+      if(abortController.signal.aborted||currentAudio!==audio)return;
+      currentAudio=null;audio.onended=null;fallback(e);
     };
-
+    timeout=window.setTimeout(()=>{
+      if(currentAudio!==audio||done||abortController.signal.aborted)return;
+      audio.onended=null;audio.onerror=null;audio.pause();currentAudio=null;
+      fail(new Error('Audio playback timed out'));
+    },Math.min(120000,Math.max(20000,cleaned.length*180)));
     await audio.play();
-  } catch (err: any) {
-    if (abortController.signal.aborted) return () => {};
-    console.warn('Gemini TTS failed, attempting browser Web Speech fallback:', err);
-    fallbackToBrowserTTS(cleaned, lang, options);
+  } catch (err) {
+    if (!abortController.signal.aborted) { if(currentAudio){currentAudio.onended=null;currentAudio.onerror=null;currentAudio.pause();currentAudio=null;} fallback(err); }
   }
-
   return () => {
-    stopSpeakingAi();
-    options?.onEnd?.();
+    if(currentAbortController===abortController){done=true;clear();stopSpeakingAi();}
   };
-}
-
-/**
- * Fallback to browser SpeechSynthesis if network fails or for basic reading
- */
-function fallbackToBrowserTTS(
-  text: string,
-  lang: AppLanguage,
-  options?: { onStart?: () => void; onEnd?: () => void; onError?: (err: any) => void }
-) {
-  if (!('speechSynthesis' in window)) {
-    options?.onEnd?.();
-    return;
-  }
-
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (lang === 'tr') utterance.lang = 'tr-TR';
-    else if (lang === 'ar') utterance.lang = 'ar-SA';
-    else if (lang === 'en') utterance.lang = 'en-US';
-    else utterance.lang = 'ug';
-
-    utterance.onstart = () => options?.onStart?.();
-    utterance.onend = () => options?.onEnd?.();
-    utterance.onerror = (e) => {
-      options?.onError?.(e);
-      options?.onEnd?.();
-    };
-
-    window.speechSynthesis.speak(utterance);
-  } catch (e) {
-    options?.onError?.(e);
-    options?.onEnd?.();
-  }
 }
 
 export type VoiceError = 'permission' | 'microphone' | 'recording' | 'empty' | 'too-long' | 'transcription' | 'unconfigured' | 'quota';
