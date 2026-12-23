@@ -102,7 +102,12 @@ try:
             context, page, requests, errors = create_context(browser, width, height, lang)
             dialog = open_modal(page)
             expect(dialog.get_by_role('heading', name=title)).to_be_visible()
-            expect(dialog.locator('#gemini-key-status')).to_contain_text(key_label)
+            expect(dialog.locator('#gemini-key-status')).to_have_count(0)
+            expect(dialog.locator('#gemini-model-search')).to_have_count(0)
+            expect(dialog.locator('footer')).to_have_count(0)
+            expect(dialog.get_by_role('link', name='Google AI Studio')).to_have_count(0)
+            assert key_label not in dialog.inner_text()
+            assert dialog.locator('#gemini-search-toggle').get_attribute('aria-expanded') == 'false'
             assert page.locator('#gemini-model-selector-modal').get_attribute('dir') == ('rtl' if lang in ['ug', 'ar'] else 'ltr')
             expect(dialog.locator('button[id^="model-card-"]')).to_have_count(7)
             assert len(dialog.inner_text()) < 850
@@ -118,7 +123,10 @@ try:
                 page.evaluate("document.fonts.ready")
                 page.screenshot(path=str(args.screenshots / f'gemini-picker-{width}.png'), animations='disabled')
             # Search by locale; exact IDs and model names also work.
+            dialog.locator('#gemini-search-toggle').click()
             search = dialog.locator('#gemini-model-search')
+            expect(search).to_be_focused()
+            no_overflow(dialog)
             search.fill(query)
             expect(dialog.locator('button[id^="model-card-"][data-access="specialized"]')).to_have_count(5)
             assert not dialog.locator('button[id^="model-card-"][data-access="specialized"]:enabled').count()
@@ -135,13 +143,20 @@ try:
             dialog.locator('#model-filter-multimodal').click()
             expect(dialog.locator('button[id^="model-card-"]')).to_have_count(17)
             dialog.locator('#model-filter-all').click()
+            search.fill('Pro Preview')
+            dialog.locator('#gemini-search-toggle').click()
+            expect(search).to_have_count(0)
+            expect(dialog.locator('button[id^="model-card-"]')).to_have_count(7)
+            expect(dialog.locator('#gemini-search-toggle')).to_be_focused()
             dialog.locator('#gemini-other-models').click()
             expect(dialog.locator('button[id^="model-card-"]')).to_have_count(27)
+            expect(dialog.get_by_role('link', name='Google AI Studio')).to_have_count(1)
             for mid in ['gemini-4-carbon', 'gemini-4-neon', 'gemini-3.1-pro-preview', 'gemini-live-1', 'gemini-nano-banana-3', 'gemini-transcribe-1']:
                 expect(dialog.locator(f'[id="model-card-{mid}"]')).to_be_disabled()
             for mid in ['gemini-helium','gemini-4-hydrogen','gemini-3.5-flash-lite','gemini-3.6-flash']:
                 expect(dialog.locator(f'[id="model-card-{mid}"]')).to_be_enabled()
             dialog.locator('#gemini-other-models').click()
+            expect(dialog.get_by_role('link', name='Google AI Studio')).to_have_count(0)
             dialog.locator(f'[id="model-card-{ids[1]}"]').click()
             expect(dialog).to_have_count(0)
             assert page.evaluate("localStorage.getItem('gemini_selected_model')") == ids[1]
@@ -149,12 +164,13 @@ try:
             assert dialog.locator(f'[id="model-card-{ids[1]}"]').get_attribute('aria-pressed') == 'true'
             page.keyboard.press('Escape')
             expect(dialog).to_have_count(0)
-            for response, want in [((200, {'status': 'ok', 'hasApiKey': False}), 'unconfigured'),
-                                   ((503, {'error':'offline'}), 'unknown'),
-                                   ((200, unknown), 'unknown')]:
+            for response in [(200, {'status': 'ok', 'hasApiKey': False}),
+                             (503, {'error':'offline'}), (200, unknown)]:
                 state['health'] = response
                 dialog = open_modal(page)
-                expect(dialog.locator('#gemini-key-status')).to_have_attribute('data-status', want)
+                expect(dialog.locator('#gemini-key-status')).to_have_count(0)
+                expect(dialog.locator('#gemini-model-search')).to_have_count(0)
+                expect(dialog.locator('button[id^="model-card-"]')).to_have_count(7)
                 assert 'never-display-this-marker' not in dialog.inner_text()
                 assert not dialog.locator('input[type=password]').count()
                 dialog.locator('#close-model-selector-btn').click()
@@ -163,7 +179,7 @@ try:
             assert not [x for x in requests if x[0] in ('/api/gemini/status', '/api/gemini/key')], requests
             assert not errors, errors
             context.close()
-            print(f'PASS Gemini picker {lang} {width}px: layouts, filters, locale search, selection, key status & no secret input', flush=True)
+            print(f'PASS Gemini picker {lang} {width}px: compact default, optional filters, locale search, selection & no secret input', flush=True)
         browser.close()
 finally:
     server.shutdown()
