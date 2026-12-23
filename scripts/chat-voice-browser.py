@@ -165,7 +165,7 @@ with sync_playwright() as p:
     expect(dialog.get_by_text('Mock answer only',exact=True)).to_be_visible()
     page.wait_for_function("document.querySelector('[data-voice-modal-mic]').getAttribute('aria-label')==='Finish recording'")
     assert len(chat)==3 and chat[-1]['messages'][-1]['content']=='Live automatic words'
-    assert len(tts)>=2 and all(req.get('voice')=='Iapetus' for req in tts),'chat and voice modal use the clear male preset'
+    assert len(tts)>=2 and all(req.get('voice')=='Algieba' for req in tts),'chat and voice modal use the selected male preset'
     stops=eval('window.__stopped');dialog.get_by_role('button',name='End Call').click()
     page.wait_for_function('(n)=>window.__stopped===n',arg=stops+1)
     assert requests()==7

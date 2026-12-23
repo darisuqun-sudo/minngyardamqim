@@ -25,7 +25,7 @@ globalThis.fetch=async (input,init)=>{
     assert.match(url.pathname,/gemini-3.8-flash-tts/);
     assert.equal(data.contents[0].parts[0].text,'ئۇيغۇرچە ئاۋاز سىنىقى');
     assert.deepEqual(data.generationConfig.responseModalities,['AUDIO']);
-    assert.equal(data.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Iapetus');
+    assert.equal(data.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algieba');
     if(mode==='tts-quota')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'fixture quota'}},{status:429});
     const bytes=mode==='tts-raw'?pcm:mode==='tts-silent'?wav(Buffer.alloc(80)):mode==='tts-invalid'?Buffer.from('not audio'):wav(pcm);
     return Response.json({candidates:[{content:{role:'model',parts:[{inlineData:{mimeType:mode==='tts-raw'?'audio/L16;rate=24000':'audio/wav',data:bytes.toString('base64')}}]},finishReason:'STOP'}]});
@@ -67,7 +67,7 @@ try{
   mode='fallback';await post(valid,200);assert.equal(calls.length,8,'explicit unavailable model permits one fallback');
   assert.match(calls.at(-1),/gemini-flash-latest/);
   async function speech(status){
-    const response=await nativeFetch(base+'/api/text-to-speech',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'ئۇيغۇرچە ئاۋاز سىنىقى',language:'ug',voice:'Iapetus'})});
+    const response=await nativeFetch(base+'/api/text-to-speech',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'ئۇيغۇرچە ئاۋاز سىنىقى',language:'ug',voice:'Algieba'})});
     const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;
   }
   mode='tts-wav';const rendered=await speech(200);assert.deepEqual(Buffer.from(rendered.audioBase64,'base64'),wav(pcm),'WAV passed through without double RIFF header');

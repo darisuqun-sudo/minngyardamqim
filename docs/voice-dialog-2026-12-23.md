@@ -9,3 +9,5 @@ The owner reported both voice-dialog modes not working as expected. Their suppli
 - Tests exercise synthetic microphone/audio, exact provider request/response shapes, local mute/recovery and narrow layouts. Physical mic and real-provider pronunciation/quota are not verified in these tests.
 
 Owner follow-up: select **Iapetus**, documented by [Google Gemini TTS voices](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts#voice_options) as male and [speech generation](https://aistudio.google.com/docs/speech-generation#prebuilt-voices) as clear. Use it for conversation and message read-aloud only; other tool voices remain unchanged. This is not the ElevenLabs narrator and its actual Uyghur pronunciation must be heard to assess quality.
+
+After the live Iapetus test, the owner noted Uzbek-like pronunciation. Two actual live samples of the same Uyghur sentence were generated: Charon (4.88s) and Algieba (5.75s). The owner selected Algieba; replace the two conversation/read-aloud callers accordingly. Other tool voices and the ElevenLabs bot are unchanged.
