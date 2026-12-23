@@ -1339,7 +1339,7 @@ function WorkspaceApp() {
             lang={lang}
             onSaveToNotes={(title, content) => {
               handleSaveNote({
-                id: `note-${Date.now()}`,
+                id: workspaceItemId('note'),
                 title,
                 content,
                 tags: ['AI-Image', 'Design'],

@@ -52,7 +52,7 @@ with sync_playwright() as p:
         if path in held:
             pending[path]=r; held.pop(path); return
         if path=='/api/image/generate':
-            return r.fulfill(json={'success':True,'provider':'cloudflare-flux','imageUrl':raster,'prompt':request['prompt'],'style':request['style'],'revisedPrompt':'English prompt'})
+            return r.fulfill(json={'success':True,'provider':'cloudflare-flux','imageUrl':raster,'prompt':request['prompt'],'style':request['style'],'revisedPrompt':'English prompt','requestedAspectRatio':request['aspectRatio']})
         if path=='/api/image/enhance-prompt': return r.fulfill(json={'enhancedPromptEn':'Enhanced prompt','enhancedPromptUg':'ئۇيغۇرچە','suggestedTags':['art']})
         if path=='/api/language-tutor/generate-lesson': return r.fulfill(json=lesson(request['targetLanguage']))
         if path=='/api/language-tutor/check-grammar': return r.fulfill(json={'correctedText':'Correct sentence','hasErrors':True,'score':75,'explanations':[],'tips':[]})
