@@ -43,7 +43,15 @@ with sync_playwright() as p:
  page.evaluate('()=>{window.__printed=0; window.print=()=>window.__printed++; Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:()=>Promise.reject(Error("denied"))}})}')
  page.get_by_role('button',name='Printable PDF').click();page.locator('#download-doc-btn').click();assert page.evaluate('window.__printed')==1
  page.locator('#copy-doc-content-btn').click();page.get_by_text('Copy failed; download the file instead.').wait_for()
- page.emulate_media(media='print');assert page.locator('#intil-doc-print').is_visible() and not page.locator('#download-doc-btn').is_visible();page.emulate_media(media='screen');print('PASS #21: honest empty report, real blueprint, optional knowledge sections, scoped exact JSON and text download, PDF print action and clipboard denial',flush=True)
+ print_root=page.locator('#intil-print-root');assert not print_root.is_visible();assert print_root.text_content()==preview.text_content()
+ # Add an intentionally unrelated body child (e.g. a portal/sidebar) and verify
+ # it cannot leak into the print layout. Test actual print media, not :has CSS.
+ page.evaluate("()=>{const el=document.createElement('div');el.id='private-print-fixture';el.textContent='UNRELATED-PRIVATE-DATA';document.body.append(el)}")
+ page.emulate_media(media='print');assert print_root.is_visible() and not preview.is_visible() and not page.locator('#download-doc-btn').is_visible() and not page.locator('#private-print-fixture').is_visible()
+ printed=page.locator('body').inner_text();assert 'PRIVATE-ORIGINAL-DOC' in printed and 'PRIVATE-TASK-FIXTURE' not in printed and 'UNRELATED-PRIVATE-DATA' not in printed
+ assert page.evaluate("Array.from(document.body.children).filter(e=>getComputedStyle(e).display!=='none').map(e=>e.id)")==['intil-print-root']
+ page.emulate_media(media='screen');assert preview.is_visible() and not print_root.is_visible();page.evaluate("document.getElementById('private-print-fixture').remove()")
+ print('PASS #21: honest empty report, real blueprint, optional knowledge sections, scoped exact JSON and text download, PDF print action (only selected document body, no :has selector), clipboard denial',flush=True)
  go(page,'cloudSync');page.get_by_role('button',name='Create Backup').wait_for()
  with page.expect_download() as d:page.get_by_role('button',name='Create Backup').click()
  exported=json.loads(pathlib.Path(d.value.path()).read_text());assert exported['data']['app_tasks'][0]['title']=='PRIVATE-TASK-FIXTURE';assert 'app_sync_snapshots' not in exported['data']
@@ -62,6 +70,38 @@ with sync_playwright() as p:
  assert saved(page,'app_sync_snapshots')=='null';c.close();print('PASS #22 malformed legacy history preserved without preventing new file export',flush=True)
  # Signed-in synthetic account: restore with staged ciphertext and account-local isolation.
  c=ctx(b,390,'en',account=True);page=c.new_page();page.goto(origin+'/#/tools/settings');page.get_by_role('button',name='ئايرىم يېڭى ھېسابات / Keep separate').click();page.locator('#settings-sync-container').wait_for();upload(page,backup);page.get_by_role('button',name='Confirm restore').click();page.wait_for_function("window.IntilAccountVault?.mode()==='account' && JSON.parse(window.IntilAccountVault.storage.getItem('app_tasks'))[0].title==='RESTORED-TASK'");page.locator('#settings-sync-container').wait_for();assert page.evaluate("!JSON.stringify(Object.entries(localStorage)).includes('RESTORED-TASK')");assert page.evaluate("localStorage.getItem('app_tasks').includes('PRIVATE-TASK-FIXTURE')");c.close();print('PASS #23 signed-in UI backup restore encrypts selected state and preserves guest data',flush=True)
+ # Simulate a browser that cannot refresh (HTTP 204 navigation keeps the current page).
+ # The selected records are already committed, the old workspace is inert, and
+ # the notice offers a manual refresh rather than saying restoration failed.
+ c=ctx(b,390,'en');page=c.new_page();go(page,'settings');page.locator('#settings-sync-container').wait_for()
+ def block_refresh(r):
+  if r.request.is_navigation_request():r.fulfill(status=204,body='')
+  else:r.fallback()
+ page.route(origin+'/',block_refresh)
+ upload(page,backup);page.get_by_role('button',name='Confirm restore').click()
+ notice=page.get_by_role('alertdialog');notice.get_by_text('Selected changes were saved locally.',exact=False).wait_for()
+ assert 'RESTORED-TASK' in saved(page,'app_tasks')
+ assert page.evaluate("()=>{try{window.IntilAccountVault.storage.setItem('app_tasks','[]');return false}catch{return true}}")
+ assert 'RESTORED-TASK' in saved(page,'app_tasks')
+ page.unroute(origin+'/',block_refresh)
+ with page.expect_navigation(wait_until='domcontentloaded'):notice.get_by_role('button',name=re.compile('Refresh workspace')).click()
+ page.locator('#settings-sync-container').wait_for();assert 'RESTORED-TASK' in saved(page,'app_tasks')
+ c.close();print('PASS #23 committed restore survives blocked refresh, stale edits are blocked, manual refresh reads committed data',flush=True)
+
+ # Force mid-write quota plus failed rollback; both Cloud and Settings must
+ # expose an uncertainty notice rather than a generic failure. Keep test
+ # records separate from the real browser and preserve the original backup.
+ for route_name in ['cloudSync','settings']:
+  c=ctx(b,390,'en');page=c.new_page();go(page,route_name)
+  two_sections=json.loads(json.dumps(backup));two_sections['data']['app_knowledge_docs']=[]
+  upload(page,two_sections);page.get_by_role('button',name='Confirm restore').wait_for()
+  page.evaluate("""()=>{const write=Storage.prototype.setItem;let writes=0;Storage.prototype.setItem=function(k,v){if((k==='app_tasks'||k==='app_knowledge_docs')&&writes++>=1)throw Error('fixture write and rollback failure');return write.call(this,k,v)}}""")
+  page.get_by_role('button',name='Confirm restore').click()
+  notice=page.get_by_role('alertdialog');notice.get_by_text('Restore rollback could not be confirmed.',exact=False).wait_for()
+  assert 'RESTORED-TASK' in saved(page,'app_tasks') and 'MANUAL-KNOWLEDGE-DOC' in saved(page,'app_knowledge_docs')
+  assert page.evaluate("()=>{try{window.IntilAccountVault.storage.setItem('app_tasks','[]');return false}catch{return true}}")
+  c.close()
+ print('PASS #22/#23 partial rollback uncertainty is stated, both views freeze further edits',flush=True)
  for width,lang in [(320,'ug'),(390,'ug'),(1440,'en')]:
   c=ctx(b,width,lang);page=c.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   for nav in routes:

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { localDay } from '../utils/workspaceDates';
 import {
   FileDown,
@@ -435,11 +436,17 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
             </div>
 
             {copyError && <p role="alert" className="p-3 text-red-700">{language === 'ug' ? 'نۇسخىلىغىلى بولمىدى؛ ھۆججەتنى چۈشۈرۈڭ.' : 'Copy failed; download the file instead.'}</p>}
-            <style>{`@media print {
-              body *:not(:has(#intil-doc-print)):not(#intil-doc-print):not(#intil-doc-print *) { display: none !important; }
-              body *:has(#intil-doc-print) { display: block !important; position: static !important; width: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: white !important; }
-              #intil-doc-print { display: block !important; overflow: visible !important; max-height: none !important; color: black !important; background: white !important; padding: 0 !important; white-space: pre-wrap !important; overflow-wrap: anywhere; }
-            }`}</style>
+            {/* Print only a body-level portal, rather than relying on :has() (unsupported in older WebViews).
+                Direct-child hiding removes the workspace and unrelated private records from the printed layout. */}
+            <style>{`
+              #intil-print-root { display: none; }
+              @media print {
+                html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; background: white !important; color: black !important; }
+                body > :not(#intil-print-root) { display: none !important; }
+                #intil-print-root { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; color: black !important; background: white !important; padding: 0 !important; margin: 0 !important; white-space: pre-wrap !important; word-wrap: break-word; overflow-wrap: break-word; }
+              }
+            `}</style>
+            {createPortal(<div id="intil-print-root" lang={language} dir={isRTL ? 'rtl' : 'ltr'}>{visibleContent}</div>, document.body)}
             {/* Document Content View */}
             <div id="intil-doc-print" className="p-8 max-h-[620px] overflow-y-auto font-sans leading-relaxed text-sm bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap selection:bg-purple-500/20">
               {visibleContent}

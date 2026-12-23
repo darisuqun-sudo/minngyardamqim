@@ -215,10 +215,10 @@ with sync_playwright() as p:
 
         # #10 fake microphone delivers the final MediaRecorder chunk only when
         # stop is requested. No real microphone or browser speech service.
-        fake_mic="""window.__stopped=0;window.__denied=false;
+        fake_mic="""window.__stopped=0;window.__micError=null;window.__recorderError=false;window.__emptyRecording=false;
         Object.defineProperty(window,'SpeechRecognition',{value:undefined});Object.defineProperty(window,'webkitSpeechRecognition',{value:undefined});
-        Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{if(window.__denied)throw Error('Denied');return {getTracks:()=>[{stop:()=>window.__stopped++}]}}}});
-        window.MediaRecorder=class extends EventTarget{constructor(){super();this.state='inactive';this.mimeType='audio/webm';this.ondataavailable=null}start(){this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{this.ondataavailable?.({data:new Blob(['final audio chunk'],{type:'audio/webm'})});this.dispatchEvent(new Event('stop'))},100)}};
+        Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{if(window.__micError)throw new DOMException('Fixture microphone error',window.__micError);return {getTracks:()=>[{stop:()=>window.__stopped++}]}}}});
+        window.MediaRecorder=class extends EventTarget{constructor(){super();this.state='inactive';this.mimeType='audio/webm';this.ondataavailable=null;window.__recorder=this}start(){if(window.__recorderError)throw new DOMException('Fixture recorder failed','InvalidStateError');this.state='recording'}stop(){this.state='inactive';setTimeout(()=>{if(!window.__emptyRecording)this.ondataavailable?.({data:new Blob(['final audio chunk'],{type:'audio/webm'})});this.dispatchEvent(new Event('stop'))},100)}};
         """
         c,page=new_page(fake_mic)
         goto(page,'voicememos')
@@ -242,16 +242,49 @@ with sync_playwright() as p:
         assert page.evaluate('window.__stopped')==3
         page.evaluate("location.hash='#/tools/voicememos'")
         expect(page.locator('#start-voice-recording-btn')).to_be_visible()
-        page.evaluate('window.__denied=true')
+        note_input=page.get_by_role('textbox',name='Quick note')
+        note_input.fill('Manual note survives')
+        before_calls=len(calls)
+        page.evaluate("window.__micError='NotAllowedError'")
         page.locator('#start-voice-recording-btn').click()
-        expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
-        assert page.locator('#finish-voice-recording-btn').count()==0
+        expect(page.get_by_role('alert')).to_contain_text('Microphone permission denied')
+        expect(note_input).to_have_value('Manual note survives')
+        assert page.locator('#finish-voice-recording-btn').count()==0 and len(calls)==before_calls
+        page.evaluate("window.__micError='NotFoundError'")
+        page.locator('#start-voice-recording-btn').click()
+        expect(page.get_by_role('alert')).to_contain_text('Microphone unavailable')
+        page.evaluate('window.__micError=null; window.__recorderError=true')
+        page.locator('#start-voice-recording-btn').click()
+        expect(page.get_by_role('alert')).to_contain_text('Voice recording failed')
+        assert page.evaluate('window.__stopped')==4 and len(calls)==before_calls
+        page.evaluate('window.__recorderError=false')
+        page.locator('#start-voice-recording-btn').click()
+        expect(page.locator('#finish-voice-recording-btn')).to_be_visible()
+        page.evaluate("window.__recorder.onerror(new Event('error'))")
+        expect(page.get_by_role('alert')).to_contain_text('Voice recording failed')
+        expect(note_input).to_have_value('Manual note survives')
+        assert page.evaluate('window.__stopped')==5 and len(calls)==before_calls
+        page.evaluate('window.__emptyRecording=true')
+        page.locator('#start-voice-recording-btn').click()
+        expect(page.locator('#finish-voice-recording-btn')).to_be_visible()
+        page.locator('#finish-voice-recording-btn').click()
+        expect(page.get_by_role('alert')).to_contain_text('No speech was captured')
+        assert page.evaluate('window.__stopped')==6 and len(calls)==before_calls
+        page.evaluate('window.__emptyRecording=false')
+        fail.add('/api/transcribe-voice')
+        page.locator('#start-voice-recording-btn').click()
+        expect(page.locator('#finish-voice-recording-btn')).to_be_visible()
+        page.locator('#finish-voice-recording-btn').click()
+        expect(page.get_by_role('alert')).to_contain_text('AI transcription failed')
+        assert page.evaluate('window.__stopped')==7
+        fail.clear()
         fail.add('/api/process-voice-memo')
-        page.get_by_role('textbox',name='Quick note').fill('Manual note survives')
+        expect(note_input).to_have_value('Manual note survives')
         button(page,'Process',True).click()
+        expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
         expect(page.get_by_text('Original text saved; AI summary unavailable.',exact=True).last).to_be_visible()
         expect(page.get_by_text('Manual note survives',exact=True).last).to_be_visible()
-        fail.clear();c.close(); print('PASS #10 final audio chunk, track release on finish/cancel/navigation, denied mic, manual fallback',flush=True)
+        fail.clear();c.close(); print('PASS #10 final audio chunk, track release on finish/cancel/navigation, denied/missing mic, recording error, no speech, transcription failure, manual fallback',flush=True)
 
     browser.close()
     assert not errors, errors

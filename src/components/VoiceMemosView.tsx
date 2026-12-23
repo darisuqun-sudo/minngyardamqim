@@ -29,6 +29,52 @@ import { VoiceMemo, AppLanguage, TaskItem, NoteItem } from '../types';
 import { transcribeVoiceAudio } from '../utils/aiVoiceService';
 import { localDay } from '../utils/workspaceDates';
 
+type VoiceMemoError = 'permission' | 'microphone' | 'recording' | 'empty' | 'transcription' | 'ai';
+const voiceMemoError = {
+  permission: {
+    ug: 'مىكروفون ئىشلىتىش ھوقۇقى رەت قىلىندى. تور كۆرگۈچ تەڭشىكىدىن رۇخسەت بېرىڭ ياكى خاتىرىنى تېكىست شەكلىدە كىرگۈزۈڭ.',
+    en: 'Microphone permission denied. Allow microphone access in your browser settings or type a quick note.',
+    tr: 'Mikrofon izni reddedildi. Tarayıcı ayarlarından izin verin veya kısa bir not yazın.',
+    ar: 'تم رفض إذن الميكروفون. اسمح بالوصول إليه في إعدادات المتصفح أو اكتب ملاحظة سريعة.',
+  },
+  microphone: {
+    ug: 'مىكروفون تېپىلمىدى ياكى ئاچقىلى بولمىدى. ئۈسكۈنىنى تەكشۈرۈڭ ياكى خاتىرىنى تېكىست شەكلىدە كىرگۈزۈڭ.',
+    en: 'Microphone unavailable. Check that it is connected and not in use, or type a quick note.',
+    tr: 'Mikrofon kullanılamıyor. Bağlantısını ve kullanım durumunu kontrol edin veya kısa bir not yazın.',
+    ar: 'الميكروفون غير متاح. تحقق من اتصاله وأنه غير مستخدم أو اكتب ملاحظة سريعة.',
+  },
+  recording: {
+    ug: 'ئاۋاز خاتىرىلەش مۇۋەپپەقىيەتلىك بولمىدى. قايتا سىناڭ ياكى خاتىرىنى تېكىست شەكلىدە كىرگۈزۈڭ.',
+    en: 'Voice recording failed. Try again or type a quick note.',
+    tr: 'Ses kaydı başarısız oldu. Tekrar deneyin veya kısa bir not yazın.',
+    ar: 'تعذّر تسجيل الصوت. حاول مجدداً أو اكتب ملاحظة سريعة.',
+  },
+  empty: {
+    ug: 'ئاۋاز ياكى سۆز خاتىرىلەنمىدى. مىكروفوننى تەكشۈرۈپ قايتا سىناڭ ياكى تېكىست كىرگۈزۈڭ.',
+    en: 'No speech was captured. Check your microphone, try again, or type a quick note.',
+    tr: 'Konuşma algılanmadı. Mikrofonu kontrol edip tekrar deneyin veya kısa bir not yazın.',
+    ar: 'لم يتم التقاط أي كلام. تحقق من الميكروفون وحاول مجدداً أو اكتب ملاحظة سريعة.',
+  },
+  transcription: {
+    ug: 'AI ئاۋازنى تېكىستكە ئايلاندۇرالمىدى. قايتا سىناڭ ياكى خاتىرىنى تېكىست شەكلىدە كىرگۈزۈڭ.',
+    en: 'AI transcription failed. Try again or type a quick note.',
+    tr: 'Yapay zekâ sesin yazıya dönüştürülmesini tamamlayamadı. Tekrar deneyin veya kısa bir not yazın.',
+    ar: 'تعذّر تحويل الصوت إلى نص بالذكاء الاصطناعي. حاول مجدداً أو اكتب ملاحظة سريعة.',
+  },
+  ai: toolFailure,
+} satisfies Record<VoiceMemoError, Record<AppLanguage, string>>;
+const fallbackSummary = {
+  ug: 'ئەسلى تېكىست ساقلاندى؛ AI خۇلاسىسى ئېلىنمىدى.', en: 'Original text saved; AI summary unavailable.',
+  tr: 'Özgün metin kaydedildi; yapay zekâ özeti alınamadı.', ar: 'تم حفظ النص الأصلي؛ تعذّر الحصول على ملخص الذكاء الاصطناعي.',
+};
+function captureError(error: unknown): VoiceMemoError {
+  const name = typeof error === 'object' && error !== null && 'name' in error ? error.name : error;
+  if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError', 'not-allowed', 'service-not-allowed'].includes(String(name))) return 'permission';
+  if (['NotFoundError', 'DevicesNotFoundError', 'NotReadableError', 'TrackStartError', 'OverconstrainedError', 'audio-capture'].includes(String(name))) return 'microphone';
+  if (name === 'no-speech') return 'empty';
+  return 'recording';
+}
+
 interface VoiceMemosViewProps {
   voiceMemos: VoiceMemo[];
   onAddVoiceMemo: (memo: VoiceMemo) => void;
@@ -48,7 +94,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   language,
   isRTL,
 }) => {
-  const [toolError, setToolError] = useState(false);
+  const [toolError, setToolError] = useState<VoiceMemoError | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -95,6 +141,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
     if (recorder) {
+      recorder.onerror = null;
       recorder.ondataavailable = null;
       try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
     }
@@ -104,6 +151,17 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     recordingRef.current = false;
     startingRef.current = false;
   };
+  const recordingFailed = (reason: VoiceMemoError) => {
+    // Keep an already captured transcript and any pre-existing typed draft.
+    const captured = transcriptRef.current.trim();
+    if (captured) setManualNoteInput(previous => [previous.trim(), captured].filter(Boolean).join(' '));
+    discardRecording();
+    setIsRecording(false);
+    setIsStarting(false);
+    setRecordingSeconds(0);
+    setLiveTranscript('');
+    setToolError(reason);
+  };
   useEffect(() => {
     alive.current = true;
     return () => { alive.current = false; discardRecording(); };
@@ -111,7 +169,8 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) return;
-    const recognition = new SpeechRecognition();
+    let recognition: any;
+    try { recognition = new SpeechRecognition(); } catch { return; }
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = language === 'ug' ? 'ug-CN' : language === 'tr' ? 'tr-TR' : language === 'ar' ? 'ar-SA' : 'en-US';
@@ -120,6 +179,12 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       const transcript = Array.from(event.results as ArrayLike<any>).map(result => result[0].transcript).join(' ');
       transcriptRef.current = transcript;
       setLiveTranscript(transcript);
+    };
+    recognition.onerror = (event: any) => {
+      // Native recognition errors are optional when audio is still being captured;
+      // the recorded audio can be transcribed after Finish instead.
+      if (!alive.current || !recordingRef.current || processingRef.current || mediaRecorderRef.current) return;
+      recordingFailed(captureError(event.error));
     };
     recognitionRef.current = recognition;
     return () => { try { recognition.abort(); } catch {} recognitionRef.current = null; };
@@ -130,7 +195,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     startingRef.current = true;
     const current = ++captureId.current;
     setIsStarting(true);
-    setToolError(false);
+    setToolError(null);
     setLiveTranscript('');
     transcriptRef.current = '';
     audioChunksRef.current = [];
@@ -149,24 +214,23 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
         recorder.ondataavailable = event => {
           if (current === captureId.current && event.data.size > 0) audioChunksRef.current.push(event.data);
         };
+        recorder.onerror = () => {
+          if (!alive.current || current !== captureId.current || processingRef.current) return;
+          recordingFailed('recording');
+        };
         mediaRecorderRef.current = recorder;
         recorder.start();
         audioStarted = true;
       }
       if (recognitionRef.current) {
-        try { recognitionRef.current.start(); speechStarted = true; } catch {}
+        try { recognitionRef.current.start(); speechStarted = true; } catch (error) { if (!audioStarted) throw error; }
       }
-      if (!audioStarted && !speechStarted) throw new Error('Recording unavailable');
+      if (!audioStarted && !speechStarted) { recordingFailed('microphone'); return; }
       recordingRef.current = true;
       setIsRecording(true);
       timerRef.current = setInterval(() => setRecordingSeconds(prev => prev + 1), 1000);
-    } catch {
-      if (alive.current && current === captureId.current) {
-        discardRecording();
-        setIsRecording(false);
-        setToolError(true);
-        setIsStarting(false);
-      }
+    } catch (error) {
+      if (alive.current && current === captureId.current) recordingFailed(captureError(error));
     } finally {
       if (alive.current && current === captureId.current) { startingRef.current = false; setIsStarting(false); }
     }
@@ -177,7 +241,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     const wasRecording = recordingRef.current;
     if (!wasRecording && !manualNoteInput.trim()) return;
     processingRef.current = true;
-    setToolError(false);
+    setToolError(null);
     setIsProcessing(true);
     clearTimer();
     setIsRecording(false);
@@ -187,19 +251,30 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     // event. Await that event before reading chunks, then release the mic.
     const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
+    let captureEndedWithError = false;
     if (recorder && recorder.state !== 'inactive') {
       await new Promise<void>(resolve => {
         let settled = false;
-        const finish = () => { if (!settled) { settled = true; clearTimeout(timeout); resolve(); } };
-        const timeout = setTimeout(finish, 3000);
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          recorder.removeEventListener('stop', finish);
+          recorder.removeEventListener('error', failed);
+          resolve();
+        };
+        const failed = () => { captureEndedWithError = true; finish(); };
+        const timeout = setTimeout(failed, 3000);
         recorder.addEventListener('stop', finish, { once: true });
-        try { recorder.stop(); } catch { finish(); }
+        recorder.addEventListener('error', failed, { once: true });
+        try { recorder.stop(); } catch { failed(); }
       });
     }
     stopTracks();
     recordingRef.current = false;
     if (!alive.current) { processingRef.current = false; return; }
     let transcriptToProcess = wasRecording ? transcriptRef.current.trim() : manualNoteInput.trim();
+    let missingTranscript: VoiceMemoError = captureEndedWithError ? 'recording' : 'empty';
     if (!transcriptToProcess && wasRecording && audioChunksRef.current.length > 0) {
       try {
         const audioBlob = new Blob(audioChunksRef.current, { type: recorder?.mimeType || audioChunksRef.current[0]?.type || 'audio/webm' });
@@ -209,11 +284,15 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
           reader.onerror = reject;
           reader.readAsDataURL(audioBlob);
         });
-        if (base64 && alive.current) transcriptToProcess = (await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language)).trim();
-      } catch {}
+        if (base64 && alive.current) {
+          missingTranscript = 'transcription';
+          transcriptToProcess = (await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language)).trim();
+          if (!transcriptToProcess) missingTranscript = 'empty';
+        }
+      } catch { if (missingTranscript !== 'transcription') missingTranscript = 'recording'; }
     }
     if (!alive.current || !transcriptToProcess) {
-      if (alive.current) { setToolError(true); setIsProcessing(false); setRecordingSeconds(0); }
+      if (alive.current) { setToolError(missingTranscript); setIsProcessing(false); setRecordingSeconds(0); }
       processingRef.current = false;
       audioChunksRef.current = [];
       return;
@@ -247,10 +326,10 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
       onAddVoiceMemo(newMemo);
       setSelectedMemo(newMemo);
       setLiveTranscript('');
-      setManualNoteInput('');
+      if (!wasRecording) setManualNoteInput('');
     } catch (err) {
       if (!alive.current) return;
-      setToolError(true);
+      setToolError('ai');
       // Fallback local memo
       const fallbackMemo: VoiceMemo = {
         id: `memo-${Date.now()}`,
@@ -258,14 +337,14 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
         transcript: transcriptToProcess,
         durationSec: actualDuration,
         createdAt: new Date().toISOString(),
-        summary: language === 'ug' ? 'ئەسلى تېكىست ساقلاندى؛ AI خۇلاسىسى ئېلىنمىدى.' : 'Original text saved; AI summary unavailable.',
+        summary: fallbackSummary[language],
         actionItems: [],
         tags: ['Voice', 'QuickNote'],
         category: 'idea',
       };
       onAddVoiceMemo(fallbackMemo);
       setSelectedMemo(fallbackMemo);
-      setManualNoteInput('');
+      if (!wasRecording) setManualNoteInput('');
       setLiveTranscript('');
     } finally {
       processingRef.current = false;
@@ -352,7 +431,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   return (
     <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
       {copyFailed && <p role="alert" className="text-sm text-red-700">{language === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى.' : 'Copy failed.'}</p>}
-      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[language]}</p>}
+      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{voiceMemoError[toolError][language]}</p>}
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-emerald-600/15 via-teal-600/10 to-indigo-600/15 border border-emerald-500/25 rounded-2xl p-6 relative overflow-hidden backdrop-blur-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">

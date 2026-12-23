@@ -1,7 +1,7 @@
 """Isolated mock-provider browser audit. Usage: python scripts/planning-tools-browser.py [dist-dir]"""
 from playwright.sync_api import sync_playwright
 from datetime import date,timedelta
-import functools,http.server,threading,json,pathlib,sys
+import functools,http.server,threading,json,pathlib,sys,os
 dist=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else 'dist').resolve()
 class Static(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -18,7 +18,7 @@ tasks=[{'id':'t1','title':'Recent task','completed':True,'createdAt':today,'comp
 seed={'app_okr_goals':[okr],'app_standup_history':hist,'app_habits':habits,'app_tasks':tasks}
 article={'originalTitle':'Fixture reader result','authors':'','readingTimeMin':2,'tldr':'Accurate excerpt summary','keyTakeaways':['Test insight'],'inDepthSummary':'Fixture in-depth result','actionItems':['Review fixture notes'],'translations':{'en':'English synopsis'},'tags':['test']}
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/tmp/chromium', headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'])
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/tmp/chromium'), headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'])
  c=b.new_context(viewport={'width':390,'height':900},service_workers='block',accept_downloads=True)
  c.add_init_script("localStorage.setItem('app_lang','en'); if(!localStorage.getItem('fixture_seed')){localStorage.setItem('fixture_seed','1'); for(const [k,v] of Object.entries("+json.dumps(seed)+"))localStorage.setItem(k,JSON.stringify(v));}")
  state={'reader':'malformed','plan':'success','audit':'failure','okr':'failure','standup':'failure'}
@@ -104,7 +104,13 @@ with sync_playwright() as p:
  assert data('app_okr_goals')[0]['status']=='on-track'
  card.get_by_text('Start reading').click()
  assert data('app_okr_goals')[0]['keyResults'][0]['progressPercentage']==35
- pg.reload();card.get_by_text('35%',exact=True).first.wait_for()
+ # User changes a numeric field and immediately clicks a milestone, blurring
+ # the input. Both edits must compose instead of replacing a stale goal.
+ field.fill('9');card.get_by_text('Start reading').click()
+ card.get_by_text('45%',exact=True).first.wait_for()
+ pg.wait_for_function("()=>{const kr=JSON.parse(window.IntilAccountVault.storage.getItem('app_okr_goals'))[0].keyResults[0];return kr.currentValue===9 && kr.progressPercentage===45 && kr.milestones[0].completed}")
+ pg.reload();card.get_by_text('45%',exact=True).first.wait_for()
+ assert card.get_by_role('checkbox',name='Start reading').is_checked()
  pg.locator('#open-ai-okr-modal-btn').click();pg.locator('#okr-objective-input').fill('Read more');pg.locator('#submit-generate-okr-btn').click()
  pg.locator('body').get_by_text('AI result unavailable. Please try again.',exact=True).last.wait_for()
  state['okr']='success';pg.locator('#submit-generate-okr-btn').click();visible('New goal fixture')

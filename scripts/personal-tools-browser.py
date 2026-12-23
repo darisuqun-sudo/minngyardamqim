@@ -146,16 +146,37 @@ with sync_playwright() as p:
     click(page,'Done Today');assert records(page,'app_habits')[0]['streak']==0
     click(page,'💰 Budget & Cash Flow')
     click(page,'Log Transaction');page.get_by_placeholder('e.g. Freelance project milestone 1').fill('Quarter-cent audit')
-    page.locator('form input[type=number]').fill('0.25')
-    assert page.locator('form input[type=number]').evaluate('el=>el.checkValidity()')
+    amount_field=page.get_by_label('Amount ($)',exact=True)
+    before=records(page,'app_transactions')
+    for invalid in ['', '0', '0.001', '1.234', '-5', 'abc', '1e3', '900719925474099100']:
+        amount_field.fill(invalid)
+        click(page,'Save Transaction')
+        expect(page.get_by_role('alert')).to_contain_text('Enter a valid amount')
+        expect(amount_field).to_have_value(invalid)
+        expect(amount_field).to_have_attribute('aria-invalid','true')
+        assert records(page,'app_transactions')==before
+    amount_field.fill('0.25')
+    expect(page.get_by_role('alert')).not_to_be_visible()
+    title_field=page.get_by_label('Description / Title',exact=True)
+    title_field.fill(' ')
+    click(page,'Save Transaction')
+    expect(page.get_by_role('alert')).to_have_text('Enter a transaction title.')
+    assert records(page,'app_transactions')==before
+    title_field.fill('Quarter-cent audit')
     click(page,'Save Transaction')
     expect(page.get_by_text('Quarter-cent audit',exact=True)).to_be_visible()
     assert records(page,'app_transactions')[0]['amount']==0.25
+    click(page,'Log Transaction')
+    title_field.fill('Decimal comma audit')
+    amount_field.fill('0,01')
+    click(page,'Save Transaction')
+    expect(page.get_by_text('Decimal comma audit',exact=True)).to_be_visible()
+    assert records(page,'app_transactions')[0]['amount']==0.01
     click(page,'AI Wealth & Budget Coach');expect(page.get_by_text('Mock advice',exact=True)).to_be_visible()
     fails.add('finance-advisor');click(page,'AI Wealth & Budget Coach')
     expect(page.get_by_role('alert')).to_be_visible();expect(page.get_by_text('Mock advice',exact=True)).not_to_be_visible()
     fails.clear()
-    print('PASS #18 habit add/done/undo, fractional expense, stale AI advice cleared on failure',flush=True)
+    print('PASS #18 habit add/done/undo, invalid amount/title messages with input retained, exact cents, stale AI advice cleared on failure',flush=True)
     # Focus timers and AI
     goto(page,'focus'); click(page,'Start Focus')
     page.wait_for_timeout(1200)

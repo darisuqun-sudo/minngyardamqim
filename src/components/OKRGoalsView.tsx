@@ -25,7 +25,7 @@ import { OKRGoal, OKRKeyResult, OKRMilestone, AppLanguage, TaskItem } from '../t
 interface OKRGoalsViewProps {
   okrGoals: OKRGoal[];
   onAddGoal: (goal: OKRGoal) => void;
-  onUpdateGoal: (goal: OKRGoal) => void;
+  onUpdateGoal: (goalId: string, update: (latest: OKRGoal) => OKRGoal) => void;
   onDeleteGoal: (id: string) => void;
   onAddTask: (task: TaskItem) => void;
   language: AppLanguage;
@@ -94,11 +94,11 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   };
 
   const handleToggleMilestone = (goal: OKRGoal, krId: string, milestoneId: string) => {
-    onUpdateGoal(withKeyResults(goal, goal.keyResults.map(kr => kr.id === krId ? toggleMilestone(kr, milestoneId) : kr)));
+    onUpdateGoal(goal.id, latest => withKeyResults(latest, latest.keyResults.map(kr => kr.id === krId ? toggleMilestone(kr, milestoneId) : kr)));
   };
 
   const handleMeasuredValue = (goal: OKRGoal, krId: string, currentValue: number) => {
-    onUpdateGoal(withKeyResults(goal, goal.keyResults.map(kr => kr.id === krId ? setMeasuredValue(kr, currentValue) : kr)));
+    onUpdateGoal(goal.id, latest => withKeyResults(latest, latest.keyResults.map(kr => kr.id === krId ? setMeasuredValue(kr, currentValue) : kr)));
   };
 
   const handlePushMilestoneToTasks = (milestone: OKRMilestone) => {

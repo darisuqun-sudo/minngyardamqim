@@ -1,4 +1,4 @@
-import { accountStorage, vault } from '../accountVault';
+import { accountStorage, vault, backupRestoreMessage, restoreWorkspaceBackup } from '../accountVault';
 import React, { useState, useRef } from 'react';
 import {
   Cloud,
@@ -122,13 +122,9 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
     if (!pendingRestore || restoring) return;
     setRestoring(true);
     try {
-      await vault().replaceBackupEntries(pendingRestore);
-      setPendingRestore(null);
-      if (!await vault().reload()) throw Error('Restore save not confirmed');
-    } catch {
-      setImportStatus(lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.' : 'Restore failed. Check browser storage before retrying.');
-      setPendingRestore(null);
-    } finally { setRestoring(false); }
+      const outcome = await restoreWorkspaceBackup(pendingRestore);
+      setImportStatus(backupRestoreMessage(outcome, lang));
+    } finally { setPendingRestore(null); setRestoring(false); }
   };
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';

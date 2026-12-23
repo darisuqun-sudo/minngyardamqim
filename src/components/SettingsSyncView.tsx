@@ -1,3 +1,4 @@
+import { backupRestoreMessage, type BackupRestoreOutcome } from '../accountVault';
 import { parseLocalBackup, maxLocalBackupBytes } from '../localWorkspaceBackup';
 import React, { useRef, useState } from 'react';
 import {
@@ -25,8 +26,8 @@ interface SettingsSyncViewProps {
   themeMode: ThemeMode;
   onSelectTheme: (theme: ThemeMode) => void;
   onExportAllData: () => boolean;
-  onImportAllData: (jsonData: unknown) => Promise<boolean>;
-  onResetDefaults: () => Promise<boolean>;
+  onImportAllData: (jsonData: unknown) => Promise<BackupRestoreOutcome>;
+  onResetDefaults: () => Promise<BackupRestoreOutcome>;
 }
 
 export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
@@ -63,9 +64,11 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
     if(!pendingBackup || busy)return;
     setBusy(true);setImportError(null);
     try {
-      if(!await onImportAllData(JSON.parse(pendingBackup.raw)))throw Error('Backup save not confirmed');
-      setImportSuccess(true);setPendingBackup(null);
-    } catch {setImportError(importFailure);setPendingBackup(null);}
+      const outcome = await onImportAllData(JSON.parse(pendingBackup.raw));
+      setImportSuccess(outcome === 'saved-refresh-required');
+      if(outcome !== 'saved-refresh-required')setImportError(backupRestoreMessage(outcome,lang));
+      setPendingBackup(null);
+    } catch {setImportError(backupRestoreMessage('rejected',lang));setPendingBackup(null);}
     finally {setBusy(false);}
   };
 
@@ -238,8 +241,12 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             <div className="flex items-center gap-2">
               <button
                 disabled={busy} onClick={async () => {
-                  if(busy)return;setBusy(true);setConfirmReset(false);setImportError(null);
-                  try {if(!await onResetDefaults())setImportError(importFailure);} catch {setImportError(importFailure);} finally {setBusy(false);}
+                  if(busy)return;setBusy(true);setConfirmReset(false);setImportError(null);setImportSuccess(false);
+                  try {
+                    const outcome = await onResetDefaults();
+                    setImportSuccess(outcome === 'saved-refresh-required');
+                    if(outcome !== 'saved-refresh-required')setImportError(backupRestoreMessage(outcome,lang));
+                  } catch {setImportError(backupRestoreMessage('rejected',lang));} finally {setBusy(false);}
                 }}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white hover:bg-red-700 text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -272,7 +279,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
         {importSuccess && (
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4" />
-            <span>{lang === 'ug' ? 'تاللانغان خاتىرىلەر مۇۋەپپەقىيەتلىك ئەسلىگە كەلتۈرۈلدى.' : 'Selected sections restored locally.'}</span>
+            <span>{backupRestoreMessage('saved-refresh-required',lang)}</span>
           </div>
         )}
 

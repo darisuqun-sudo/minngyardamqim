@@ -1,5 +1,5 @@
 import { localDay, storedLocalDay } from '../utils/workspaceDates';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ClipboardList,
   Sparkles,
@@ -58,6 +58,27 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
     standupHistory[0]?.motivationalQuote || null
   );
   const [copied, setCopied] = useState<boolean>(false);
+  const requestRef = useRef<AbortController | null>(null);
+  // A report request belongs to the current tool/language. History selection,
+  // language changes and leaving the tool cancel it before it can save or
+  // replace the user's selected report.
+  useLayoutEffect(() => {
+    setIsGenerating(false);
+    setReportError(false);
+    return () => {
+      const active = requestRef.current;
+      requestRef.current = null;
+      active?.abort();
+    };
+  }, [lang]);
+
+  const cancelGeneration = () => {
+    const active = requestRef.current;
+    requestRef.current = null;
+    active?.abort();
+    setIsGenerating(false);
+    setReportError(false);
+  };
 
   const todayStr = localDay();
   const completedTasks = tasks.filter((t) => t.completed && storedLocalDay(t.completedAt)===todayStr);
@@ -66,12 +87,16 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   const eventsDone = events.filter((e) => e.date === todayStr && e.completed);
 
   const handleGenerateStandup = async () => {
+    if (requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsGenerating(true);
     setReportError(false);
     try {
       const res = await fetch('/api/generate-standup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           completedTasks: completedTasks.map((t) => t.title),
           pendingTasks: pendingTasks.map((t) => t.title),
@@ -86,6 +111,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
 
       if (!res.ok) throw new Error("AI report unavailable");
       const data = await res.json();
+      if (requestRef.current !== controller || controller.signal.aborted) return;
       if (typeof data.reportMarkdown !== "string" || !data.reportMarkdown.trim() || typeof data.motivationalQuote !== "string") throw new Error("Invalid AI report");
       const reportMarkdown = data.reportMarkdown || '';
       const quote = data.motivationalQuote || '';
@@ -111,10 +137,15 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
       };
 
       onSaveStandup(newRecord);
-    } catch (e) {
-      setReportError(true);
+    } catch {
+      if (requestRef.current === controller && !controller.signal.aborted) {
+        setReportError(true);
+      }
     } finally {
-      setIsGenerating(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -349,6 +380,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                   <button
                     key={hist.id}
                     onClick={() => {
+                      cancelGeneration();
                       setCopied(false);
                       setCopyError(false);
                       setReportDate(hist.date);

@@ -5,9 +5,20 @@ import { summarizeAnalyticsRecords } from '../src/utils/analyticsRecords.ts';
 const valid={originalTitle:'Source test',authors:'',readingTimeMin:0.5,tldr:'Accurate summary.',keyTakeaways:['One'],inDepthSummary:'Only pasted excerpt.',actionItems:['Review'],translations:{en:'Summary'},tags:['Study']};
 assert.equal(requireArticleResult(valid).authors,undefined);
 assert.deepEqual(requireArticleResult(valid).translations,{en:'Summary'});
+assert.equal(requireArticleResult({...valid,readingTimeMin:' 5 '}).readingTimeMin,5);
+assert.equal(requireArticleResult({...valid,readingTimeMin:0},'short excerpt').readingTimeMin,1);
+assert.equal(requireArticleResult({...valid,readingTimeMin:'0'},'word '.repeat(401)).readingTimeMin,3);
+assert.equal(requireArticleResult({...valid,readingTimeMin:undefined},'short excerpt').readingTimeMin,1);
+assert.deepEqual(requireArticleResult({...valid,actionItems:['', ' Review ', '  '],tags:['', 'Study']}).actionItems,['Review']);
+assert.deepEqual(requireArticleResult({...valid,actionItems:[''],tags:['', 'Study']}).tags,['Study']);
+assert.deepEqual(requireArticleResult({...valid,actionItems:null,tags:undefined}).actionItems,[]);
+assert.deepEqual(requireArticleResult({...valid,actionItems:null,tags:undefined}).tags,[]);
 for(const bad of [
- {...valid,tldr:' '},{...valid,inDepthSummary:''},{...valid,tags:[42]},{...valid,keyTakeaways:[{}]},{...valid,actionItems:['']},{...valid,translations:{en:1}},{...valid,readingTimeMin:0},{...valid,originalTitle:3},{...valid,error:'Unusable'}
+ {...valid,tldr:' '},{...valid,inDepthSummary:''},{...valid,tags:[42]},{...valid,keyTakeaways:[{}]},{...valid,actionItems:[{}]},{...valid,translations:{en:1}},{...valid,readingTimeMin:0},{...valid,originalTitle:3},{...valid,error:'Unusable'}
 ])assert.throws(()=>requireArticleResult(bad));
+for(const bad of [-1,Infinity,NaN,'invalid','-1','Infinity','0x2',true,{},'']) {
+ assert.throws(()=>requireArticleResult({...valid,readingTimeMin:bad},'valid excerpt'));
+}
 const kr={id:'kr',title:'Study',currentValue:0,targetValue:20,unit:'pages',progressPercentage:0,milestones:[{id:'m',title:'First step',completed:false}]};
 const goal={id:'g',title:'Learn',status:'on-track',keyResults:[kr]};
 const checked=toggleMilestone(kr,'m');
