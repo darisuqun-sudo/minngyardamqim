@@ -2,6 +2,7 @@ import { chatFailureText } from './utils/chatFailure';
 import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
+import { toggleTaskWithRepeat, workspaceItemId, validTaskDate, type TaskEdit } from './utils/taskManagement';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import {
@@ -543,7 +544,7 @@ function WorkspaceApp() {
 
     // Find sessions that have at least 1 user message
     const sessionsWithChat = chatSessions.filter(
-      (s) => s.messages && s.messages.some((m) => m.role === 'user')
+      (s) => !s.notesSyncDisabled && s.messages && s.messages.some((m) => m.role === 'user')
     );
 
     if (sessionsWithChat.length === 0) return;
@@ -571,6 +572,7 @@ function WorkspaceApp() {
 
         if (existingIdx >= 0) {
           const current = updatedNotes[existingIdx];
+          if(current.isChatSync===false)continue; // Manual edits detach this note from the transcript.
           if (current.content !== formattedContent || current.title !== sessionTitle) {
             updatedNotes[existingIdx] = {
               ...current,
@@ -950,16 +952,24 @@ function WorkspaceApp() {
   const handleAddTask = (newTask: Omit<TaskItem, 'id' | 'createdAt'>) => {
     const task: TaskItem = {
       ...newTask,
-      id: `task-${Date.now()}`,
+      id: workspaceItemId('task'),
       createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [task, ...prev]);
   };
 
-  const handleToggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed, completedAt:t.completed?undefined:new Date().toISOString() } : t))
-    );
+  const handleEditTask = (id:string, edits:TaskEdit) => {
+    setTasks(prev=>prev.map(task=>task.id===id?{...task,...edits,
+      repeatAnchorDay: task.dueDate!==edits.dueDate ? (validTaskDate(edits.dueDate)?Number(edits.dueDate!.slice(-2)):undefined) : task.repeatAnchorDay}:task));
+  };
+
+  const handleToggleTask = (id:string) => {
+    const now=new Date();
+    setTasks(prev=>toggleTaskWithRepeat(prev,id,now));
+  };
+
+  const handleRemoveSubtask=(taskId:string,subtaskId:string)=>{
+    setTasks(prev=>prev.map(t=>t.id===taskId?{...t,subtasks:(t.subtasks||[]).filter(s=>s.id!==subtaskId)}:t));
   };
 
   const handleDeleteTask = (id: string) => {
@@ -971,7 +981,12 @@ function WorkspaceApp() {
     subtasks: { id: string; title: string; done: boolean }[]
   ) => {
     setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, subtasks: [...(t.subtasks || []), ...subtasks] } : t))
+      prev.map(t=>{
+        if(t.id!==taskId)return t;
+        const seen=new Set((t.subtasks||[]).map(st=>st.title.trim().toLowerCase()));
+        const additions=subtasks.filter(st=>{const key=st.title.trim().toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true;});
+        return {...t,subtasks:[...(t.subtasks||[]),...additions]};
+      })
     );
   };
 
@@ -995,7 +1010,9 @@ function WorkspaceApp() {
       const idx = prev.findIndex((n) => n.id === note.id);
       if (idx >= 0) {
         const copy = [...prev];
-        copy[idx] = note;
+        const current=prev[idx];
+        const manual=current.isChatSync===true && (note.title!==current.title || note.content!==current.content || JSON.stringify(note.tags)!==JSON.stringify(current.tags));
+        copy[idx] = manual || current.isChatSync===false ? {...note,isChatSync:false} : note;
         return copy;
       }
       return [note, ...prev];
@@ -1003,6 +1020,9 @@ function WorkspaceApp() {
   };
 
   const handleDeleteNote = (id: string) => {
+    const note=notes.find(n=>n.id===id);
+    const sessionId=note?.chatSessionId || (id.startsWith('nb-chat-')?id.slice('nb-chat-'.length):undefined);
+    if(sessionId)setChatSessions(prev=>prev.map(s=>s.id===sessionId?{...s,notesSyncDisabled:true}:s));
     setNotes((prev) => prev.filter((n) => n.id !== id));
   };
 
@@ -1255,6 +1275,7 @@ function WorkspaceApp() {
             selectedModelId={selectedGeminiModel}
             notes={notes}
             onSaveNote={handleSaveNote}
+            onDeleteNote={handleDeleteNote}
             onSelectModel={handleSelectGeminiModel}
             onSendMessage={handleSendMessage}
             onCreateNewSession={handleCreateNewSession}
@@ -1418,6 +1439,8 @@ function WorkspaceApp() {
             tasks={tasks}
             notes={notes}
             onAddTask={handleAddTask}
+            onEditTask={handleEditTask}
+            onRemoveSubtask={handleRemoveSubtask}
             onToggleTask={handleToggleTask}
             onDeleteTask={handleDeleteTask}
             onAddSubtasks={handleAddSubtasks}

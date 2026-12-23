@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = [
     "productivity-browser-audit.py",
+    "task-notes-deep-browser.py",
     "creation-tools-browser-fixture.py",
     "planning-tools-browser.py",
     "personal-tools-browser.py",

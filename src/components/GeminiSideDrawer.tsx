@@ -1,4 +1,5 @@
 import { accountStorage } from '../accountVault';
+import { workspaceItemId } from '../utils/taskManagement';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -32,6 +33,7 @@ interface GeminiSideDrawerProps {
   currentMessages: ChatMessage[];
   notes?: NoteItem[];
   onSaveNote?: (note: NoteItem) => void;
+  onDeleteNote?: (id:string)=>void;
   onNewChat: () => void;
   onSelectSession?: (sessionId: string) => void;
   onInsertTextIntoChat?: (text: string) => void;
@@ -47,6 +49,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
   currentMessages = [],
   notes,
   onSaveNote,
+  onDeleteNote,
   onNewChat,
   onSelectSession,
   onInsertTextIntoChat,
@@ -57,105 +60,9 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Notebooks state initialized from accountStorage
-  const [notebooks, setNotebooks] = useState<NoteItem[]>(() => {
-    try {
-      const saved = accountStorage.getItem('app_notes');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {}
-    return [
-      {
-        id: 'nb-1',
-        title: lang === 'ug' ? 'پروگرامما لايىھە خاتىرىسى' : 'Programming Architecture Notes',
-        content: lang === 'ug' ? 'React + TypeScript + Tailwind CSS بىلەن يۇقىرى ئىقتىدارلىق ئەپ لايىھەلىرى.' : 'High performance app designs with React and TypeScript.',
-        tags: ['Code', 'Architecture'],
-        updatedAt: new Date().toISOString(),
-      },
-      {
-        id: 'nb-2',
-        title: lang === 'ug' ? 'سۈنئىي ئەقىل مودېل تەتقىقاتى' : 'AI Models Research',
-        content: lang === 'ug' ? 'Gemini 3.8 Flash ۋە Gemini 3.7 Reasoning مودېللىرىنىڭ سۈرئىتى ۋە ئالاھىدىلىكى.' : 'Gemini 3.8 Flash and Reasoning model capabilities.',
-        tags: ['AI', 'Gemini'],
-        updatedAt: new Date().toISOString(),
-      },
-    ];
-  });
-
-  // Automatically sync chat conversations into notebooks (ھەر قېتىم پاراڭلاشقان پاراڭلار يېڭى خاتىرىلەرگە ئاپتوماتىك ساقلىنىدۇ)
-  useEffect(() => {
-    let sourceNotes: NoteItem[] = [];
-    if (notes && notes.length > 0) {
-      sourceNotes = [...notes];
-    } else {
-      try {
-        const saved = accountStorage.getItem('app_notes');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) sourceNotes = parsed;
-        }
-      } catch (e) {}
-    }
-
-    // Sessions that have actual messages from user
-    const chattedSessions = chatSessions.filter(
-      (s) => s.messages && s.messages.some((m) => m.role === 'user')
-    );
-
-    let changed = false;
-    const mergedNotes = [...sourceNotes];
-
-    for (const session of chattedSessions) {
-      const noteId = `nb-chat-${session.id}`;
-      const existingIdx = mergedNotes.findIndex((n) => n.id === noteId);
-
-      const dialogue = session.messages
-        .filter((m) => m.content && m.content.trim().length > 0)
-        .map((m) => {
-          const role = m.role === 'user' ? '👤 سىز' : '🤖 Gemini AI';
-          const time = m.timestamp ? ` [${m.timestamp}]` : '';
-          return `${role}${time}:\n${m.content}`;
-        })
-        .join('\n\n---\n\n');
-
-      const title = session.title?.trim() || (lang === 'ug' ? 'سۆھبەت خاتىرىسى' : 'Chat Note');
-      const content = `# 💬 ${title}\n\n${dialogue}`;
-
-      if (existingIdx >= 0) {
-        if (mergedNotes[existingIdx].content !== content || mergedNotes[existingIdx].title !== title) {
-          mergedNotes[existingIdx] = {
-            ...mergedNotes[existingIdx],
-            title,
-            content,
-            updatedAt: session.updatedAt || new Date().toISOString(),
-            isChatSync: true,
-            chatSessionId: session.id,
-          };
-          changed = true;
-        }
-      } else {
-        mergedNotes.unshift({
-          id: noteId,
-          title,
-          content,
-          tags: ['سۆھبەت', 'Gemini'],
-          updatedAt: session.updatedAt || new Date().toISOString(),
-          isChatSync: true,
-          chatSessionId: session.id,
-        });
-        changed = true;
-      }
-    }
-
-    if (changed || mergedNotes.length !== notebooks.length) {
-      setNotebooks(mergedNotes);
-      try {
-        accountStorage.setItem('app_notes', JSON.stringify(mergedNotes));
-      } catch (e) {}
-    }
-  }, [chatSessions, notes, lang, isOpen]);
+  // App owns the notes and chat sync. Do not maintain a second writer or
+  // populate a new guest/account with example notes.
+  const notebooks=notes||[];
 
   // New notebook form state
   const [isCreatingNotebook, setIsCreatingNotebook] = useState(false);
@@ -214,32 +121,25 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Persist notebooks
-  const saveNotebooks = (updated: NoteItem[]) => {
-    setNotebooks(updated);
-    try {
-      accountStorage.setItem('app_notes', JSON.stringify(updated));
-    } catch (e) {}
-  };
-
   const handleCreateNotebook = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNotebookTitle.trim()) return;
     const newNb: NoteItem = {
-      id: `nb-${Date.now()}`,
+      id: workspaceItemId('nb'),
       title: newNotebookTitle.trim(),
       content: newNotebookContent.trim(),
       tags: ['Notebook'],
       updatedAt: new Date().toISOString(),
     };
-    saveNotebooks([newNb, ...notebooks]);
+    onSaveNote?.(newNb);
     setNewNotebookTitle('');
     setNewNotebookContent('');
     setIsCreatingNotebook(false);
   };
 
   const handleDeleteNotebook = (id: string) => {
-    saveNotebooks(notebooks.filter((n) => n.id !== id));
+    if(!window.confirm(({ug:'بۇ خاتىرىنى ئۆچۈرەمسىز؟',en:'Delete this note?',tr:'Bu not silinsin mi?',ar:'هل تريد حذف هذه الملاحظة؟'}[lang])))return;
+    onDeleteNote?.(id);
     if (selectedNotebook?.id === id) {
       setSelectedNotebook(null);
     }
@@ -512,7 +412,7 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
                   </p>
                 ) : (
                   notebooks.map((nb) => {
-                    const isChat = nb.isChatSync || nb.tags?.includes('سۆھبەت') || nb.id.startsWith('nb-chat-');
+                    const isChat = nb.isChatSync === true;
                     return (
                       <div
                         key={nb.id}
@@ -857,9 +757,9 @@ export const GeminiSideDrawer: React.FC<GeminiSideDrawerProps> = ({
                 <textarea
                   value={selectedNotebook.content}
                   onChange={(e) => {
-                    const updated = { ...selectedNotebook, content: e.target.value };
+                    const updated = { ...selectedNotebook, content: e.target.value, ...(selectedNotebook.isChatSync?{isChatSync:false}:{}),updatedAt:new Date().toISOString() };
                     setSelectedNotebook(updated);
-                    saveNotebooks(notebooks.map((n) => (n.id === updated.id ? updated : n)));
+                    onSaveNote?.(updated);
                   }}
                   rows={9}
                   className="w-full p-3 text-xs rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-hidden leading-relaxed resize-none text-slate-800 dark:text-slate-200 font-sans"

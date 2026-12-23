@@ -51,6 +51,7 @@ async def test_productivity(browser):
         await p.wait_for_timeout(900)
         await expect(p.get_by_placeholder('Write your notes in Markdown format...')).to_have_value('Beta original')
         await p.get_by_title('Delete Note').click()
+        await p.locator('[data-confirm-note-delete]').click()
         await expect(p.get_by_placeholder('Note Title...')).to_have_value('Note alpha fixture')
         await p.get_by_role('button',name='Save',exact=True).click()
         assert [n['id'] for n in await p.evaluate("JSON.parse(localStorage.getItem('app_notes'))")]==['note-a']

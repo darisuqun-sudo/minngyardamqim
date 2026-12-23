@@ -109,6 +109,7 @@ interface AssistantChatViewProps {
   onOpenVoiceModal?: () => void;
   notes?: NoteItem[];
   onSaveNote?: (note: NoteItem) => void;
+  onDeleteNote?: (id:string)=>void;
 }
 
 export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
@@ -129,6 +130,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   onOpenVoiceModal,
   notes,
   onSaveNote,
+  onDeleteNote,
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
@@ -3028,6 +3030,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         currentMessages={messages}
         notes={notes}
         onSaveNote={onSaveNote}
+        onDeleteNote={onDeleteNote}
         onNewChat={() => {
           if (onCreateNewSession) {
             onCreateNewSession();
