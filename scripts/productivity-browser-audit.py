@@ -118,13 +118,13 @@ async def test_knowledge(browser):
 async def test_coding(browser):
     ctx,p,errors=await setup(browser,'codingStudio')
     try:
-        await p.locator('main textarea').fill('Generate a sample arithmetic function');await p.get_by_role('button',name='Generate Production Code').click();await expect(p.get_by_role('alert')).to_be_visible()
+        await p.locator('main textarea').fill('Generate a sample arithmetic function');await p.get_by_role('button',name='Generate Code Draft').click();await expect(p.get_by_role('alert')).to_be_visible()
         await p.get_by_role('button',name='▶️ Live JS Runner').click()
         editor=p.locator('main textarea');await editor.fill('console.log(2+3);')
         await p.get_by_role('button',name='Execute JAVASCRIPT Instantly').click(); await expect(p.get_by_text('5',exact=True)).to_be_visible()
-        await p.get_by_role('button',name='🐍 Python',exact=True).click();await p.get_by_role('button',name='Execute PYTHON Instantly').click();await expect(p.get_by_text('Run Python on your own computer.',exact=True)).to_be_visible()
+        await p.get_by_role('button',name='🐍 Python',exact=True).click();await expect(p.locator('[data-runner-run]')).to_be_disabled();await expect(p.locator('[data-python-local-only]')).to_be_visible()
         await p.get_by_role('button',name=re.compile(r'⚡ JS')).click();await expect(editor).to_have_value('console.log(2+3);')
-        await p.get_by_role('button',name='🌐 HTML/Web').click();await editor.fill('<h1>Test live HTML</h1>');await expect(p.frame_locator('iframe[title="Live Web Sandbox"]').get_by_text('Test live HTML')).to_be_visible()
+        await p.get_by_role('button',name='🌐 HTML/Web').click();await editor.fill('<h1>Test live HTML</h1>');await p.locator('[data-runner-run]').click();await expect(p.frame_locator('iframe[title="Live Web Sandbox"]').get_by_text('Test live HTML')).to_be_visible()
         await p.get_by_role('button',name=re.compile(r'⚡ JS')).click();await expect(editor).to_have_value('console.log(2+3);')
         assert not errors,errors
     finally:await ctx.close()
