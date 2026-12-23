@@ -18,7 +18,7 @@ assert.doesNotMatch(html, /id="startup-fallback"/);
 const handlers = new Map();
 const deleted = [];
 const records = new Map();
-const shellKey = 'minngyardamqim-shell-v6';
+const shellKey = 'minngyardamqim-shell-v7';
 let offline = false;
 let version = 'first';
 let missingAsset = false;
@@ -84,6 +84,15 @@ version = 'built';
 await event('install');
 const builtAssets = [...html.matchAll(/(?:href|src)="(\/assets\/[^"?#]+\.(?:js|css))"/g)].map((match) => match[1]);
 assert.ok(builtAssets.length >= 2);
+const offlineAssets = [...html.matchAll(/<meta name="offline-shell-asset" content="(\/assets\/[a-zA-Z0-9_.-]+\.(?:js|css))">/g)].map(match => match[1]);
+assert.equal(offlineAssets.length, [...html.matchAll(/<meta name="offline-shell-asset"/g)].length);
+for (const name of ['BlueprintView', 'AssistantChatView', 'CalendarView', 'KnowledgeBaseView',
+  'ProjectsHubView', 'HabitsAndFinanceView', 'ProductivityView', 'FocusToolsView',
+  'DailyStandupView', 'PromptLabView', 'VoiceMemosView', 'OKRGoalsView', 'MindfulnessView']) {
+  assert.ok(offlineAssets.some(asset => asset.startsWith('/assets/' + name + '-')), name);
+}
+builtAssets.push(...offlineAssets);
+
 for (const asset of builtAssets) {
   await access('dist' + asset);
   assert.ok(records.has(asset));

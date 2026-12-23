@@ -1,3 +1,4 @@
+import { chatFailureText } from './utils/chatFailure';
 import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
@@ -58,22 +59,9 @@ import { isChatMessage, recoverChatSessions, workspaceLanguage, workspaceTheme }
 import { collectLocalBackup, parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
-import { BlueprintView } from './components/BlueprintView';
-import { AssistantChatView } from './components/AssistantChatView';
-import { CalendarView } from './components/CalendarView';
-import { KnowledgeBaseView } from './components/KnowledgeBaseView';
-import { ProjectsHubView } from './components/ProjectsHubView';
-import { HabitsAndFinanceView } from './components/HabitsAndFinanceView';
-import { ProductivityView } from './components/ProductivityView';
-import { FocusToolsView } from './components/FocusToolsView';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
-import { DailyStandupView } from './components/DailyStandupView';
-import { PromptLabView } from './components/PromptLabView';
-import { VoiceMemosView } from './components/VoiceMemosView';
-import { OKRGoalsView } from './components/OKRGoalsView';
 import { MorningBriefingModal } from './components/MorningBriefingModal';
-import { MindfulnessView } from './components/MindfulnessView';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
@@ -81,6 +69,19 @@ import { VisitorAccountControl } from "./components/VisitorAccountControl";
 
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
+const BlueprintView = lazy(() => import('./components/BlueprintView').then((module) => ({ default: module.BlueprintView })));
+const AssistantChatView = lazy(() => import('./components/AssistantChatView').then((module) => ({ default: module.AssistantChatView })));
+const CalendarView = lazy(() => import('./components/CalendarView').then((module) => ({ default: module.CalendarView })));
+const KnowledgeBaseView = lazy(() => import('./components/KnowledgeBaseView').then((module) => ({ default: module.KnowledgeBaseView })));
+const ProjectsHubView = lazy(() => import('./components/ProjectsHubView').then((module) => ({ default: module.ProjectsHubView })));
+const HabitsAndFinanceView = lazy(() => import('./components/HabitsAndFinanceView').then((module) => ({ default: module.HabitsAndFinanceView })));
+const ProductivityView = lazy(() => import('./components/ProductivityView').then((module) => ({ default: module.ProductivityView })));
+const FocusToolsView = lazy(() => import('./components/FocusToolsView').then((module) => ({ default: module.FocusToolsView })));
+const DailyStandupView = lazy(() => import('./components/DailyStandupView').then((module) => ({ default: module.DailyStandupView })));
+const PromptLabView = lazy(() => import('./components/PromptLabView').then((module) => ({ default: module.PromptLabView })));
+const VoiceMemosView = lazy(() => import('./components/VoiceMemosView').then((module) => ({ default: module.VoiceMemosView })));
+const OKRGoalsView = lazy(() => import('./components/OKRGoalsView').then((module) => ({ default: module.OKRGoalsView })));
+const MindfulnessView = lazy(() => import('./components/MindfulnessView').then((module) => ({ default: module.MindfulnessView })));
 const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((module) => ({ default: module.AnalyticsView })));
 const ImageStudioView = lazy(() => import('./components/ImageStudioView').then((module) => ({ default: module.ImageStudioView })));
 const SettingsSyncView = lazy(() => import('./components/SettingsSyncView').then((module) => ({ default: module.SettingsSyncView })));
@@ -757,11 +758,12 @@ function WorkspaceApp() {
 
     setIsLoadingChat(true);
 
+    let failureText = chatFailureText(lang);
     try {
       const historyContext = (updatedSessionMessages.length > 0
         ? updatedSessionMessages
         : [...messages, userMsg]
-      ).slice(-8);
+      ).filter(message => !message.id.startsWith('msg-err-')).slice(-8);
 
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -773,8 +775,12 @@ function WorkspaceApp() {
         }),
       });
 
+      if (!res.ok) {
+        const failure = await res.json().catch(() => ({}));
+        failureText = chatFailureText(lang, failure?.code, res.headers.get('retry-after'), failure?.providerStatus);
+        throw new Error('Chat response unavailable');
+      }
       const data = await res.json();
-      if (!res.ok) throw new Error(typeof data.code === 'string' ? data.code : 'AI response unavailable');
       if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') {
         throw new Error('Invalid AI response');
       }
@@ -802,21 +808,11 @@ function WorkspaceApp() {
       );
 
       return replyContent;
-    } catch (error) {
-      console.error('Chat error:', error);
-      const modelUnavailable = error instanceof Error && ['CHAT_MODEL_DISABLED','CHAT_MODEL_QUOTA','CHAT_MODEL_UNAVAILABLE'].includes(error.message);
-      const unavailableText = {ug:'تاللىغان مودېل ھازىر ئىشلىمىدى. باشقا مودېلغا ئاپتوماتىك ئۆتۈلمىدى. قايتا سىناڭ ياكى باشقا مودېل تاللاڭ.',en:'The selected model is unavailable. No other model was tried. Retry or choose another model.',tr:'Seçili model kullanılamıyor. Başka bir model denenmedi. Yeniden deneyin veya başka model seçin.',ar:'النموذج المحدد غير متاح. لم تتم تجربة نموذج آخر. أعد المحاولة أو اختر نموذجًا آخر.'};
+    } catch {
       const errorMsg: ChatMessage = {
         id: `msg-err-${Date.now()}`,
         role: 'model',
-        content: modelUnavailable ? unavailableText[lang] :
-          lang === 'ug'
-            ? 'كەچۈرۈڭ، مۇلازىمېتىردىن جاۋاب ئېلىشتا خاتالىق يۈز بەردى. قايتا سىناپ بېقىڭ.'
-            : lang === 'tr'
-            ? 'Üzgünüz, sunucudan yanıt alınırken hata oluştu. Lütfen tekrar deneyin.'
-            : lang === 'ar'
-            ? 'عذراً، حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.'
-            : 'Sorry, failed to fetch AI response. Please try again.',
+        content: failureText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 

@@ -1,3 +1,4 @@
+import { privacyCopy } from '../data/privacyCopy';
 import { accountStorage } from '../accountVault';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -143,6 +144,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const privacy = privacyCopy[lang];
+  // Bind approval to the exact file list: adding or removing files requires re-confirmation.
+  const attachmentKey = JSON.stringify(attachments.map(file => file.id));
+  const [approvedAttachmentKey, setApprovedAttachmentKey] = useState<string | null>(null);
+  const attachmentsApproved = attachments.length === 0 || approvedAttachmentKey === attachmentKey;
+  useEffect(() => { setApprovedAttachmentKey(null); }, [attachmentKey, activeSessionId]);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [previewImageModal, setPreviewImageModal] = useState<string | null>(null);
 
@@ -1012,7 +1019,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   // Submit Handler
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((!input.trim() && attachments.length === 0) || isLoading || voiceStageRef.current!=='idle') return;
+    if ((!input.trim() && attachments.length === 0) || isLoading || voiceStageRef.current!=='idle' || !attachmentsApproved) return;
 
     const rawText = input.trim();
     const finalPromptText = lang === 'ug' && rawText && !/[\u0600-\u06ff]/.test(rawText)
@@ -2182,12 +2189,24 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           </div>
         )}
 
+        {attachments.length > 0 && (
+          <div className="shrink-0 px-3 py-1.5 text-xs leading-relaxed bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-t border-amber-200 dark:border-amber-900" id="chat-attachment-warning">
+            <p>{privacy.attachment}</p>
+            <label className="flex items-start gap-2 cursor-pointer mt-1">
+              <input type="checkbox" id="chat-attachment-consent" className="shrink-0 mt-1 size-4" checked={attachmentsApproved} onChange={event=>setApprovedAttachmentKey(event.target.checked ? attachmentKey : null)} />
+              <span>{privacy.confirm}</span>
+            </label>
+          </div>
+        )}
         {/* Bottom Input Area Styled Exactly Matching User Photo */}
         <div className="chat-composer">
           <form
             onSubmit={handleSubmit}
             className="chat-form"
           >
+            <p id="chat-privacy-notice" className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+              {privacy.chat} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacy.details}</a>
+            </p>
             {/* Main Textarea with RTL format for Uyghur script */}
             <div className="relative">
               <textarea
@@ -2197,6 +2216,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 value={input}
                 dir={input ? 'auto' : isRTL ? 'rtl' : 'ltr'}
                 aria-label={chatCopy.composer}
+                aria-describedby="chat-privacy-notice"
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={isRecording ? t.voiceInputListening : chatCopy.composer}
@@ -2403,7 +2423,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 {/* Send Button */}
                 <button
                   type="submit"
-                  disabled={(!input.trim() && attachments.length === 0) || isLoading || isStartingVoice || isRecording || isTranscribingVoice}
+                  disabled={(!input.trim() && attachments.length === 0) || isLoading || isStartingVoice || isRecording || isTranscribingVoice || !attachmentsApproved}
                   className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs font-medium text-xs disabled:opacity-40 transition-all cursor-pointer flex items-center gap-1"
                   title={t.sendBtn}
                 >

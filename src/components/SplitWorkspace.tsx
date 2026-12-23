@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Bot, House, Layers, Search } from 'lucide-react';
+import { privacyCopy } from '../data/privacyCopy';
 import type { AppLanguage, NavTab } from '../types';
 import { workspaceHash } from '../workspaceRoutes';
 import { getNavigationGroups, navigationLabels } from './SiteNavigation';
@@ -44,6 +45,7 @@ export function ToolDirectory({lang,modules,navigate}:{lang:AppLanguage;modules?
         {!query && <span className="split-search-hint" aria-hidden="true"><Search size={18}/><span>{c.search}</span></span>}
       </label>
     </header>
+    <p className="text-xs text-[var(--workspace-muted)] leading-relaxed" id="tools-privacy-notice">{privacyCopy[lang].tools} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacyCopy[lang].title}</a></p>
     {groups.every(items=>!items.length) && <p className="split-empty" role="status">{c.none}</p>}
     {groups.map((items,i)=>items.length>0 && <section key={i} className="split-directory-group" aria-labelledby={`split-category-${i}`}>
       <h2 id={`split-category-${i}`}>{navigationLabels[lang].groups[i]}</h2>

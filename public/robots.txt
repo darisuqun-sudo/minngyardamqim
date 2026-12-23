@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /yusuf
+Disallow: /admin
+Disallow: /ustaz/projects
+Sitemap: https://intil.umutwar.com/sitemap.xml

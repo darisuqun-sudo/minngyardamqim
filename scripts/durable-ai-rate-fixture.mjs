@@ -104,6 +104,7 @@ try {
   let blocked=await req(b,'CHAT/','POST',chat,{'x-real-ip':'192.0.2.99'});
   assert.equal(blocked.status,429);assert.equal(blocked.headers.get('retry-after'),'33');
   assert.equal(blocked.headers.get('cache-control'),'no-store');
+  assert.equal((await blocked.json()).code,'SITE_AI_MINUTE_LIMIT');
   blocked=await req(a,'ustaz/tutor','POST',{lesson:1,mode:'example'});assert.equal(blocked.status,429);
   assert.equal(modelCalls,c0+durableAiLimits.text,'blocked alias/tutor never invokes model');
 
@@ -119,6 +120,7 @@ try {
   assert.equal(oldBucket,rpcRequests[0].p_bucket);
   const countBeforeMalformed=rpcRequests.length;cost=modelCalls;
   blocked=await req(a,'chat','POST',chat,{'x-forwarded-for':'192.0.2.1, 203.0.113.5'});assert.equal(blocked.status,503);assert.equal(blocked.headers.get('retry-after'),'30');
+  assert.equal((await blocked.json()).code,'SITE_AI_LIMIT_UNAVAILABLE');
   assert.equal(rpcRequests.length,countBeforeMalformed);assert.equal(modelCalls,cost);
 
   // IPv6 privacy addresses in the same /64 share the quota identity.
@@ -129,7 +131,7 @@ try {
   assert.equal((await req(b,'chat','POST',chat)).status,200,'fresh minute permits calls');
   dayCount=durableAiLimits.daily;cost=modelCalls;
   blocked=await req(a,'image/generate','POST',image);assert.equal(blocked.status,429);assert.equal(blocked.headers.get('retry-after'),'1200');
-  blocked=await req(b,'chat','POST',chat);assert.equal(blocked.status,429);assert.equal(modelCalls,cost);
+  blocked=await req(b,'chat','POST',chat);assert.equal(blocked.status,429);assert.equal((await blocked.json()).code,'SITE_AI_DAILY_LIMIT');assert.equal(modelCalls,cost);
   const beforeReads=rpcRequests.length;
   for(const route of ['health','gemini/models','public-news','site-config','account/session','admin/session'])assert.equal((await req(a,route)).status,200);
   assert.equal((await req(a,'code/run-python','POST',{})).status,410);
