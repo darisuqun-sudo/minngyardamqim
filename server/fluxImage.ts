@@ -22,7 +22,7 @@ export function validFluxInput(prompt:unknown, style:unknown, ratio:unknown): bo
     &&typeof style==='string'&&styles.has(style)&&typeof ratio==='string'&&fluxRatios.has(ratio);
 }
 export type FluxErrorCode='image_not_configured'|'image_quota'|'image_provider_access'|'image_timeout'|'image_provider_error'|'image_invalid_response'|'image_invalid_request'|'image_translation_failed';
-export type FluxResult={ok:true;imageUrl:string;revisedPrompt?:string}|{ok:false;status:number;code:FluxErrorCode};
+export type FluxResult={ok:true;imageUrl:string;revisedPrompt?:string}|{ok:false;status:number;code:FluxErrorCode;providerStatus?:number;providerCode?:number};
 const failure=(status:number,code:FluxErrorCode):FluxResult=>({ok:false,status,code});
 function imageMime(value:string):string|undefined {
   if(value.length>maxBase64||value.length<24||value.length%4!==0||!(/^[A-Za-z0-9+/]+={0,2}$/.test(value)))return;
@@ -41,6 +41,15 @@ async function limitedJson(response:Response,limit=maxResponseBytes){
     total+=value.length;if(total>limit){await reader.cancel();throw Error('Response too big');}chunks.push(value);
   }}finally{reader.releaseLock();}
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+// Preserve only numeric upstream diagnostics, never raw provider error messages,
+// tokens, account metadata or arbitrary provider response objects.
+async function generationFailure(response:Response,status:number,code:FluxErrorCode):Promise<FluxResult>{
+  let providerCode:number|undefined;
+  try{const raw=await limitedJson(response,16384);const candidate=raw?.errors?.[0]?.code;
+    if(Number.isSafeInteger(candidate)&&candidate>=100&&candidate<=999999)providerCode=candidate;
+  }catch{}
+  return {ok:false,status,code,providerStatus:response.status,...(providerCode===undefined?{}:{providerCode})};
 }
 type TranslationResult={ok:true;english:string}|{ok:false;status:number;code:FluxErrorCode};
 const translationFailure=(status:number,code:FluxErrorCode):TranslationResult=>({ok:false,status,code});
@@ -84,10 +93,10 @@ export async function generateFluxImage(config:FluxConfig,prompt:string,style:st
       method:'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json',Accept:'application/json'},
       body:JSON.stringify({prompt:composed,steps:4}),redirect:'error',signal:AbortSignal.timeout(25000)
     });
-    if(response.status===429)return failure(429,'image_quota');
-    if(response.status===401||response.status===403)return failure(503,'image_provider_access');
-    if(response.status===408||response.status===504)return failure(504,'image_timeout');
-    if(!response.ok)return failure(502,'image_provider_error');
+    if(response.status===429)return generationFailure(response,429,'image_quota');
+    if(response.status===401||response.status===403)return generationFailure(response,503,'image_provider_access');
+    if(response.status===408||response.status===504)return generationFailure(response,504,'image_timeout');
+    if(!response.ok)return generationFailure(response,502,'image_provider_error');
     let data:any;
     try{data=await limitedJson(response);}catch{return failure(502,'image_invalid_response');}
     if(data?.success!==true||typeof data.result?.image!=='string')return failure(502,'image_invalid_response');

@@ -17,6 +17,7 @@ SCRIPTS = [
     "calendar-deep-browser.py",
     "knowledge-deep-browser.py",
     "coding-deep-browser.py",
+    "image-studio-deep-browser.py",
     "creation-tools-browser-fixture.py",
     "planning-tools-browser.py",
     "personal-tools-browser.py",

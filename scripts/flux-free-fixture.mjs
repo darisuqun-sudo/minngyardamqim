@@ -30,7 +30,7 @@ assert.equal(calls,1);
 assert.equal(success.ok,true);assert.ok(safeRasterDataUrl(success.imageUrl));
 for(const [status,code] of [[429,'image_quota'],[403,'image_provider_access'],[401,'image_provider_access'],[408,'image_timeout'],[500,'image_provider_error']]){
  const res=await generateFluxImage(cfg,'test','digital-art','1:1',async()=>new Response('provider private details secret',{status}));
- assert.deepEqual(res,{ok:false,status:status===429?429:status===401||status===403?503:status===408?504:502,code});
+ assert.deepEqual(res,{ok:false,status:status===429?429:status===401||status===403?503:status===408?504:502,code,providerStatus:status});
 }
 for(const response of [
  {success:false,result:{image:raster}},
@@ -85,3 +85,8 @@ for(const [reply,status,code] of [
  assert.equal(count,1);assert.deepEqual(result,{ok:false,status,code});
 }
 console.log('PASS Uyghur prompts translated before FLUX, English bypass, original retained, invalid or refused translation fails closed, and no wasted image call.');
+
+const diagnostic=await generateFluxImage(cfg,'blue circle','digital-art','1:1',async()=>Response.json({errors:[{code:5007,message:'private provider data'}]},{status:400}));
+assert.deepEqual(diagnostic,{ok:false,status:502,code:'image_provider_error',providerStatus:400,providerCode:5007});
+assert.ok(!JSON.stringify(diagnostic).includes('private'));
+console.log('PASS sanitized image-provider HTTP status and numeric diagnostic without private messages.');
