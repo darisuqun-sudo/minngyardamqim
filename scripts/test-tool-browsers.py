@@ -22,6 +22,7 @@ SCRIPTS = [
     "chat-voice-browser.py",
     "privacy-browser.py",
     "offline-route-browser.py",
+    "chat-redesign-browser.py",
 ]
 
 def main():

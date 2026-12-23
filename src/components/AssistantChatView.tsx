@@ -290,6 +290,10 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   // Chat History & Session Management State
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  useEffect(() => {
+    if (!isHistoryOpen) return;
+    document.getElementById('close-chatgpt-drawer-btn')?.focus();
+  }, [isHistoryOpen]);
   const [searchHistory, setSearchHistory] = useState('');
   const [isDrawerSearchActive, setIsDrawerSearchActive] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
@@ -1237,13 +1241,13 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           </label>
           <div className="chat-toolbar-actions">
             <button type="button" id="header-history-drawer-btn" title={chatCopy.history} aria-label={chatCopy.history}
-              onClick={() => setIsHistoryOpen(true)}><Clock size={18} aria-hidden="true" /></button>
+              onClick={() => setIsHistoryOpen(true)}><Clock size={18} aria-hidden="true" /><span>{chatCopy.history}</span></button>
             <button type="button" id="header-new-chat-btn" title={chatCopy.newChat} aria-label={chatCopy.newChat}
               onClick={() => {
                 onCreateNewSession?.();
                 setInput('');
                 setAttachments([]);
-              }}><SquarePen size={18} aria-hidden="true" /></button>
+              }}><SquarePen size={18} aria-hidden="true" /><span>{chatCopy.newChat}</span></button>
             <details className="chat-more" onKeyDown={e => {
               if (e.key !== 'Escape' || !e.currentTarget.open) return;
               e.currentTarget.open = false;
@@ -1259,23 +1263,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                   details.querySelector('summary')?.focus();
                 }
               }}>
-                            {/* Gemini Model Selector Pill */}
-            <button
-              id="open-gemini-model-selector-btn"
-              type="button"
-              onClick={() => setIsModelSelectorOpen(true)}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200/90 dark:border-indigo-800/90 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-95 shrink-0"
-              title={lang === 'ug' ? 'Gemini مودېلىنى تاللاش' : 'Select Gemini Model'}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <bdi dir="ltr">{currentModelInfo.name}</bdi>
-              <span className="hidden lg:inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-indigo-200/60 dark:bg-indigo-900/80 text-indigo-800 dark:text-indigo-200">
-                {lang === 'ug' ? currentModelInfo.badgeUg : currentModelInfo.badgeEn}
-              </span>
-              <ChevronDown className="w-3 h-3 text-indigo-400" />
-            </button>
-
-
                 <button type="button" onClick={() => setIsGeminiDrawerOpen(true)} className="chat-more-menu-button">
                   <Menu size={16} aria-hidden="true" />{chatCopy.menu}
                 </button>
@@ -1635,8 +1622,17 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           <div className="chat-message-content">
           {!messages.length ? (
             <div className="chat-empty">
-              <Bot size={25} aria-hidden="true" />
+              <div className="chat-welcome-mark"><img src="/assets/assistant-brand-book-03.webp" alt="" width={56} height={56} /></div>
               <h1>{chatCopy.greeting}</h1>
+              <div className="chat-starters" aria-label={chatCopy.greeting}>
+                {([
+                  [FileText, {ug:'تېكىست يېزىشقا ياردەم بەر',en:'Help me write',tr:'Yazmama yardım et',ar:'ساعدني في الكتابة'}],
+                  [Sparkles, {ug:'بىر تېمىنى چۈشەندۈر',en:'Explain a topic',tr:'Bir konuyu açıkla',ar:'اشرح موضوعًا'}],
+                  [FileCode, {ug:'كود يېزىشنى ئۆگەت',en:'Teach me to code',tr:'Kod yazmayı öğret',ar:'علّمني البرمجة'}],
+                ] as const).map(([Icon, labels]) => <button key={labels.en} type="button" disabled={Boolean(input.trim()) || isLoading || isRecording || isTranscribingVoice} onClick={() => { setInput(labels[lang]); textareaRef.current?.focus(); }}>
+                  <Icon size={17} aria-hidden="true"/><span>{labels[lang]}</span>
+                </button>)}
+              </div>
             </div>
           ) : (
             messages.map((msg, idx) => {
@@ -1644,27 +1640,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
               return (
                 <div
                   key={msg.id || idx}
-                  className={`flex items-start gap-3 ${
-                    isUser ? 'flex-row-reverse' : 'flex-row'
-                  }`}
+                  className={`chat-turn ${isUser ? 'chat-turn-user' : 'chat-turn-assistant'}`}
+                  aria-label={isUser ? ({ug:'سىز',en:'You',tr:'Siz',ar:'أنت'}[lang]) : ({ug:'ياردەمچى',en:'Assistant',tr:'Asistan',ar:'المساعد'}[lang])}
                 >
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-xs font-bold ${
-                      isUser
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-                  </div>
-
-                  <div
-                    className={`max-w-[88%] sm:max-w-[78%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed space-y-2.5 overflow-hidden ${
-                      isUser
-                        ? 'bg-indigo-600 text-white shadow-sm rounded-tr-none'
-                        : 'bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xs rounded-tl-none'
-                    }`}
-                  >
+                  {!isUser && <div className="chat-assistant-mark" aria-hidden="true"><img src="/assets/assistant-brand-book-03.webp" alt="" width={36} height={36} /></div>}
+                  <div className="chat-turn-body">
+                    {!isUser && <p className="chat-assistant-label">{({ug:'مىڭ ياردەمچىم',en:'My Assistant',tr:'Asistanım',ar:'مساعدي'}[lang])}</p>}
                     {/* Render message attachments if present */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-0.5 pb-1">
@@ -1769,9 +1750,15 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                     )}
 
                     {!isUser ? (
-                      <div className="prose dark:prose-invert prose-xs sm:prose-sm max-w-none break-words overflow-x-auto">
+                      <div className="chat-answer prose dark:prose-invert max-w-none break-words overflow-x-auto">
                         <ReactMarkdown
                           components={{
+                            p: ({node, ...props}) => <p dir="auto" {...props} />,
+                            ul: ({node, ...props}) => <ul dir="auto" {...props} />,
+                            ol: ({node, ...props}) => <ol dir="auto" {...props} />,
+                            h1: ({node, ...props}) => <h1 dir="auto" {...props} />,
+                            h2: ({node, ...props}) => <h2 dir="auto" {...props} />,
+                            h3: ({node, ...props}) => <h3 dir="auto" {...props} />,
                             code({ node, inline, className, children, ...props }: any) {
                               const match = /language-(\w+)/.exec(className || '');
                               const codeContent = String(children).replace(/\n$/, '');
@@ -1863,17 +1850,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                         </ReactMarkdown>
                       </div>
                     ) : (
-                      <p dir="auto" className="text-start whitespace-pre-wrap break-words break-all">{msg.content}</p>
+                      <p dir="auto" className="chat-user-text text-start whitespace-pre-wrap break-words">{msg.content}</p>
                     )}
 
                     <div
-                      className={`flex items-center justify-between pt-1 text-[10px] ${
-                        isUser
-                          ? 'text-indigo-200 border-t border-indigo-500/40'
-                          : 'text-slate-400 border-t border-slate-200 dark:border-slate-700/60'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
+                      className="chat-turn-meta">
+                      <div className="chat-turn-meta-info">
                         <bdi>{msg.timestamp}</bdi>
                         {!isUser && (
                           <button
@@ -1883,7 +1865,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                             title={lang === 'ug' ? 'مودېلنى ئالماشتۇرۇش' : 'Switch model'}
                           >
                             <Sparkles className="w-2.5 h-2.5 text-indigo-500" />
-                            <span>{msg.modelUsed || ({ug:'مودېل نامەلۇم',en:'Model unknown',tr:'Model bilinmiyor',ar:'النموذج غير معروف'}[lang])}</span>
+                            <bdi className="chat-actual-model" dir="ltr">{msg.modelUsed || ({ug:'مودېل نامەلۇم',en:'Model unknown',tr:'Model bilinmiyor',ar:'النموذج غير معروف'}[lang])}</bdi>
                           </button>
                         )}
                       </div>
@@ -2204,9 +2186,6 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             onSubmit={handleSubmit}
             className="chat-form"
           >
-            <p id="chat-privacy-notice" className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-              {privacy.chat} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacy.details}</a>
-            </p>
             {/* Main Textarea with RTL format for Uyghur script */}
             <div className="relative">
               <textarea
@@ -2239,9 +2218,9 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             </div>
 
             {/* Bottom Controls Row Matching User Photo */}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+            <div className="chat-composer-controls">
               {/* Left Group: (+) and [Gemini 3.7 Flash Medium v] and [📁 Local v] */}
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="chat-composer-leading">
                 {/* 1. Circular (+) Button with Floating Upward Popover */}
                 <div className="relative" ref={attachMenuRef}>
                   <button
@@ -2382,11 +2361,17 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                     </div>
                   )}
                 </div>
-
+                <button id="open-gemini-model-selector-btn" type="button" className="chat-model-choice"
+                  onClick={() => setIsModelSelectorOpen(true)}
+                  title={currentModelInfo.name} aria-label={({ug:'Gemini مودېلىنى تاللاش',en:'Select Gemini model',tr:'Gemini modeli seç',ar:'اختر نموذج Gemini'}[lang]) + ': ' + currentModelInfo.name}>
+                  <Sparkles size={15} aria-hidden="true" />
+                  <bdi dir="ltr">{currentModelInfo.name}</bdi>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </button>
               </div>
 
-              {/* Right Side: Voice Dictation & Send Button */}
-              <div className="flex items-center gap-1.5">
+              {/* Voice Dictation & Send Button */}
+              <div className="chat-composer-trailing">
                 {/* Voice Recording Button */}
                 <button
                   type="button"
@@ -2424,15 +2409,17 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 <button
                   type="submit"
                   disabled={(!input.trim() && attachments.length === 0) || isLoading || isStartingVoice || isRecording || isTranscribingVoice || !attachmentsApproved}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs font-medium text-xs disabled:opacity-40 transition-all cursor-pointer flex items-center gap-1"
-                  title={t.sendBtn}
+                  className="chat-send-button"
+                  aria-label={t.sendBtn} title={t.sendBtn}
                 >
-                  <span>{lang === 'ug' ? 'يوللاش' : 'Send'}</span>
-                  <Send className="w-3 h-3" />
+                  <Send size={18} aria-hidden="true" />
                 </button>
               </div>
             </div>
           </form>
+            <p id="chat-privacy-notice" className="chat-privacy-footnote">
+              {privacy.chat} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacy.details}</a>
+            </p>
         </div>
       </div>
 
@@ -2496,7 +2483,20 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           }}
         >
           <div
-            id="chatgpt-drawer-panel"
+            id="chatgpt-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="chat-history-title"
+            onKeyDown={e => {
+              if (e.key === 'Escape' && !editingSessionId && !confirmDeleteId && !isModelSelectorOpen) {
+                e.stopPropagation(); setIsHistoryOpen(false); setActiveItemMenuId(null);
+                document.getElementById('header-history-drawer-btn')?.focus();
+              }
+              if (e.key === 'Tab' && !isModelSelectorOpen) {
+                const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]')).filter(el => el.getClientRects().length && el.tabIndex >= 0);
+                const first = items[0], last = items[items.length - 1];
+                if (first && last && ((e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last))) {
+                  e.preventDefault(); (e.shiftKey ? last : first).focus();
+                }
+              }
+            }}
             className="w-full max-w-[320px] sm:max-w-[360px] h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col text-slate-900 dark:text-slate-100 animate-in slide-in-from-right duration-200"
             onClick={(e) => e.stopPropagation()}
             style={{ direction: isRTL ? 'rtl' : 'ltr' }}
@@ -2517,23 +2517,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 <Search className="w-4 h-4" />
               </button>
 
-              {/* Title: ChatGPT with Subtitle */}
-              <div className="text-center flex-1">
-                <div className="flex items-center justify-center gap-1.5">
-                  <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-slate-100">
-                    ChatGPT
-                  </span>
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                </div>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                  {lang === 'ug'
-                    ? 'قوشۇمچە ئىقتىدارلار'
-                    : lang === 'tr'
-                    ? 'Eklentiler'
-                    : lang === 'ar'
-                    ? 'المكونات الإضافية'
-                    : 'Plugins & Addons'}
-                </p>
+              <div className="text-center flex-1 min-w-0">
+                <h2 id="chat-history-title" className="font-bold text-base">{chatCopy.history}</h2>
               </div>
 
               {/* Projects Folder & Close Button */}
@@ -2568,7 +2553,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                     setActiveItemMenuId(null);
                   }}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Close"
+                  title={lang === "ug" ? "تاقاش" : "Close"} aria-label={lang === "ug" ? "تاقاش" : "Close"}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2610,9 +2595,9 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
             {/* 3. Active Gemini Model Switcher Card in Drawer */}
             <div className="px-3 pt-2 shrink-0">
-              <div
+              <button type="button"
                 onClick={() => setIsModelSelectorOpen(true)}
-                className="p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/80 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer flex items-center justify-between gap-2 shadow-xs group"
+                className="w-full text-start p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/80 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer flex items-center justify-between gap-2 shadow-xs group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 rounded-xl bg-indigo-600 text-white shrink-0 group-hover:scale-105 transition-transform">
@@ -2634,7 +2619,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 </div>
 
                 <ChevronDown className="w-4 h-4 text-indigo-500 shrink-0 group-hover:translate-y-0.5 transition-transform" />
-              </div>
+              </button>
             </div>
 
             {/* 4. Conversation Stream List (Matching Screenshot Sections) */}
