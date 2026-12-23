@@ -1,6 +1,9 @@
-import { readToolResult, toolFailure } from '../utils/toolResults';
+import { toolFailure } from '../utils/toolResults';
+import { useCodingRequest } from '../utils/useCodingRequest';
+import { staticHtmlPreview, runnerTarget, regexTestCode } from '../utils/codingStudioSafety';
+import { detectFileExtension } from '../utils/githubService';
 import { runIsolatedJavaScript } from '../utils/isolatedRunner';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Code2,
   Terminal,
@@ -24,7 +27,6 @@ import {
   HardDrive,
   Download,
   Share2,
-  Github,
   Monitor,
   Smartphone,
   Tablet,
@@ -32,7 +34,6 @@ import {
 } from 'lucide-react';
 import { AppLanguage } from '../types';
 import { TRANSLATIONS } from '../data/translations';
-import { GitHubExportModal } from './GitHubExportModal';
 
 interface CodingStudioViewProps {
   lang: AppLanguage;
@@ -48,7 +49,6 @@ export const CodingStudioView: React.FC<CodingStudioViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const isRTL = lang === 'ug' || lang === 'ar';
 
-  const [toolError, setToolError] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<StudioTab>('generate');
 
   // Generator State
@@ -58,8 +58,6 @@ export const CodingStudioView: React.FC<CodingStudioViewProps> = ({
   const [genComplexity, setGenComplexity] = useState<string>('intermediate');
   const [genIncludeTests, setGenIncludeTests] = useState<boolean>(true);
   const [genIncludeTypes, setGenIncludeTypes] = useState<boolean>(true);
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
-  const [genResult, setGenResult] = useState<any>(null);
 
   // Debugger State
   const [debugCode, setDebugCode] = useState<string>(`def process_transactions(data):
@@ -77,8 +75,6 @@ print(process_transactions(records))`);
   const [debugErrorLog, setDebugErrorLog] = useState<string>(`TypeError: 'NoneType' object is not subscriptable
 KeyError: 'amount'`);
   const [debugLang, setDebugLang] = useState<string>('python');
-  const [isDebugging, setIsDebugging] = useState<boolean>(false);
-  const [debugResult, setDebugResult] = useState<any>(null);
 
   // Explainer State
   const [explainCode, setExplainCode] = useState<string>(`function quicksort(arr) {
@@ -90,8 +86,6 @@ KeyError: 'amount'`);
   return [...quicksort(left), ...middle, ...quicksort(right)];
 }`);
   const [explainLang, setExplainLang] = useState<string>('javascript');
-  const [isExplaining, setIsExplaining] = useState<boolean>(false);
-  const [explainResult, setExplainResult] = useState<any>(null);
 
   // Converter State
   const [convertCode, setConvertCode] = useState<string>(`def calculate_fibonacci(n: int) -> list[int]:
@@ -103,14 +97,10 @@ KeyError: 'amount'`);
     return sequence[:n]`);
   const [fromLang, setFromLang] = useState<string>('python');
   const [toLang, setToLang] = useState<string>('typescript');
-  const [isConverting, setIsConverting] = useState<boolean>(false);
-  const [convertResult, setConvertResult] = useState<any>(null);
 
   // Database State
   const [dbPrompt, setDbPrompt] = useState<string>('ئېلېكترونلۇق تىجارەت سىستېمىسى: ئابونت، مەھسۇلات، زاكاز، زاكاز تۈرى ۋە باھا تەھلىلى');
   const [dbType, setDbType] = useState<string>('postgresql');
-  const [isBuildingDb, setIsBuildingDb] = useState<boolean>(false);
-  const [dbResult, setDbResult] = useState<any>(null);
 
   // Sandbox Runner State
   const [runnerLanguage, setRunnerLanguage] = useState<'javascript' | 'python' | 'html'>('javascript');
@@ -138,7 +128,7 @@ const result = calculateStats(data);
 console.log("تەھلىل نەتىجىسى:", result);
 result;`,
     python: `# 🐍 Python 3 — run locally\ndef analyze(records):\n    print("Python نەتىجىسى:")\n    for r in records:\n        print(f"• {r['name']}: {r['score']} نومۇر")\n    avg = sum(r['score'] for r in records) / len(records)\n    return f"ئوتتۇرىچە: {avg:.1f}"\n\ndata = [{"name": "ئالىم", "score": 96}, {"name": "دىلنۇر", "score": 89}]\nprint(analyze(data))`,
-    html: `<!DOCTYPE html>\n<html>\n<head>\n  <style>body{background:#0f172a;color:white;font:16px system-ui;display:grid;place-items:center;min-height:90vh}main{padding:24px;border-radius:16px;background:#1e293b;text-align:center}button{background:#059669;color:white;border:0;padding:10px 18px;border-radius:8px;cursor:pointer}</style>\n</head>\n<body><main><h3>نەق مەيدان Web سەھىپىسى</h3><p>HTML &amp; CSS</p><button onclick="this.textContent='سالام دۇنيا!'">بېسىپ كۆرۈڭ</button></main></body>\n</html>`,
+    html: `<!DOCTYPE html>\n<html>\n<head>\n  <style>body{background:#0f172a;color:white;font:16px system-ui;display:grid;place-items:center;min-height:90vh}main{padding:24px;border-radius:16px;background:#1e293b;text-align:center}button{background:#059669;color:white;border:0;padding:10px 18px;border-radius:8px;cursor:pointer}</style>\n</head>\n<body><main><h3>نەق مەيدان Web سەھىپىسى</h3><p>HTML &amp; CSS</p><button type="button">سالام دۇنيا!</button></main></body>\n</html>`,
   });
   const runnerCode = runnerDrafts[runnerLanguage];
   const setRunnerCode = (code: string) => setRunnerDrafts(previous => ({ ...previous, [runnerLanguage]: code }));
@@ -154,213 +144,77 @@ result;`,
 - شىركەت: contact@studio.org
 - كونا خەت: invalid-email@
 - تور بېكەت: https://github.com/developer`);
-  const [isBuildingRegex, setIsBuildingRegex] = useState<boolean>(false);
-  const [regexResult, setRegexResult] = useState<any>(null);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [clipboardError, setClipboardError] = useState(false);
-  const [gitHubExportData, setGitHubExportData] = useState<{ code: string; language: string; filename: string } | null>(null);
-
-  const copyToClipboard = async (text: string, key: string) => {
-    setCopiedKey(null); setClipboardError(false);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
-    } catch { setClipboardError(true); }
+  const [runnerNotice,setRunnerNotice]=useState('');
+  const [htmlPreview,setHtmlPreview]=useState('');
+  const [regexPattern,setRegexPattern]=useState('');
+  const [regexFlags,setRegexFlags]=useState('g');
+  const [regexOutput,setRegexOutput]=useState<{logs:string[];output:string;error:string}|null>(null);
+  const [regexBusy,setRegexBusy]=useState(false);
+  const runnerRequest=useRef<AbortController|null>(null), regexRequest=useRef<AbortController|null>(null);
+  const copyVersion=useRef(0);
+  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const [downloadError,setDownloadError]=useState(false);
+  const requests={
+    generate:useCodingRequest('code/generate',{prompt:genPrompt,language:genLanguage,framework:genFramework,complexity:genComplexity,includeTests:genIncludeTests,includeTypes:genIncludeTypes,targetLang:lang},activeSubTab==='generate'),
+    debug:useCodingRequest('code/debug',{code:debugCode,language:debugLang,errorLog:debugErrorLog,targetLang:lang},activeSubTab==='debug'),
+    explain:useCodingRequest('code/explain',{code:explainCode,language:explainLang,targetLang:lang},activeSubTab==='explain'),
+    convert:useCodingRequest('code/convert',{code:convertCode,fromLanguage:fromLang,toLanguage:toLang,targetLang:lang},activeSubTab==='convert'),
+    database:useCodingRequest('code/sql-builder',{prompt:dbPrompt,dbType,targetLang:lang},activeSubTab==='database'),
+    regex:useCodingRequest('code/regex',{prompt:regexPrompt,testString:regexTestString,targetLang:lang},activeSubTab==='regex'),
   };
-
-  // Handler: Generate Code
-  const handleGenerateCode = async () => {
-    if (!genPrompt.trim()) return;
-    setToolError(false);
-    setGenResult(null);
-    setIsGenerating(true);
-    try {
-      const res = await fetch('/api/code/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: genPrompt,
-          language: genLanguage,
-          framework: genFramework,
-          complexity: genComplexity,
-          includeTests: genIncludeTests,
-          includeTypes: genIncludeTypes,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/generate');
-      setGenResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsGenerating(false);
-    }
+  const {result:genResult,pending:isGenerating,run:handleGenerateCode}=requests.generate;
+  const {result:debugResult,pending:isDebugging,run:handleDebugCode}=requests.debug;
+  const {result:explainResult,pending:isExplaining,run:handleExplainCode}=requests.explain;
+  const {result:convertResult,pending:isConverting,run:handleConvertCode}=requests.convert;
+  const {result:dbResult,pending:isBuildingDb,run:handleBuildDatabase}=requests.database;
+  const {result:regexResult,pending:isBuildingRegex,run:handleBuildRegex}=requests.regex;
+  const toolError=activeSubTab in requests&&requests[activeSubTab as keyof typeof requests].error;
+  const copy={ug:{privacy:'AI كۇنۇپكىسى تەلەپ ياكى كودنى Gemini غا يوللايدۇ. مەخپىي ئاچقۇچ يوللىماڭ؛ چىققان كودنى تەكشۈرۈپ سىناڭ.',download:'كودنى چۈشۈرۈش',unsupported:'بۇ تىل تور ساندۇقىدا ئىجرا قىلىنمايدۇ؛ كودنى چۈشۈرۈپ ئۆز كومپيۇتېرىڭىزدا سىناڭ.',python:'Python نى ئۆز كومپيۇتېرىڭىزدا ئىجرا قىلىڭ.',html:'HTML/CSS كۆرۈنۈشى؛ JavaScript ۋە تورغا ئۇلىنىش چەكلەنگەن.',run:'كودنى سىناش',stop:'توختىتىش',regex:'Regex نى يەرلىكتە سىناش',pattern:'Regex ئىپادىسى',flags:'بەلگىلەر',useRegex:'ھاسىللانغان ئىپادىنى ئىشلىتىش',draft:'AI تەكلىپى، ئەمەلىي ئىجرا قىلىنمىدى.'},
+    en:{privacy:'AI actions send prompts or source code to Gemini. Never include secrets. Review and test generated code before use.',download:'Download code',unsupported:'This language is not executable in the browser runner. Download and test locally.',python:'Run Python on your own computer.',html:'Static HTML/CSS preview; scripts and network access are disabled.',run:'Preview HTML/CSS',stop:'Stop',regex:'Test Regex locally',pattern:'Regex pattern',flags:'Flags',useRegex:'Use generated pattern',draft:'AI suggestion, not executed or verified.'},
+    tr:{privacy:'AI işlemleri istemi veya kodu Gemini’ye gönderir. Gizli anahtar göndermeyin; kodu inceleyip test edin.',download:'Kodu indir',unsupported:'Bu dil tarayıcıda çalıştırılmaz. Yerelde test edin.',python:'Python kodunu kendi bilgisayarınızda çalıştırın.',html:'Statik HTML/CSS önizleme; betikler ve ağ erişimi kapalı.',run:'HTML/CSS önizle',stop:'Durdur',regex:'Regex yerelde test et',pattern:'Regex deseni',flags:'Bayraklar',useRegex:'Üretilen deseni kullan',draft:'AI önerisi, çalıştırılmadı ve doğrulanmadı.'},
+    ar:{privacy:'ترسل إجراءات AI الطلب أو الكود إلى Gemini. لا ترسل أسراراً؛ راجع الكود واختبره قبل استخدامه.',download:'تنزيل الكود',unsupported:'هذه اللغة لا تعمل في المتصفح. نزّلها واختبرها محلياً.',python:'شغّل Python على حاسوبك.',html:'معاينة HTML/CSS ثابتة؛ النصوص البرمجية والشبكة معطلة.',run:'معاينة HTML/CSS',stop:'إيقاف',regex:'اختبار Regex محلياً',pattern:'نمط Regex',flags:'الأعلام',useRegex:'استخدام النمط المقترح',draft:'اقتراح AI غير منفّذ أو متحقق منه.'}
+  }[lang];
+  const downloadCode=(code:string,language:string,name='solution')=>{
+    setDownloadError(false);try{
+      const url=URL.createObjectURL(new Blob([code],{type:'text/plain;charset=utf-8'}));
+      const a=document.createElement('a');a.href=url;a.download=detectFileExtension(language,name);document.body.appendChild(a);
+      try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    }catch{setDownloadError(true);}
   };
+  useEffect(()=>()=>{runnerRequest.current?.abort();regexRequest.current?.abort();copyVersion.current++;clearTimeout(timer.current);},[]);
+  useEffect(()=>{runnerRequest.current?.abort();runnerRequest.current=null;setIsExecutingRunner(false);setRunnerOutput('');setRunnerLogs([]);setRunnerError('');setRunnerExecTime(null);setHtmlPreview('');},[runnerCode,runnerLanguage,activeSubTab]);
+  useEffect(()=>{regexRequest.current?.abort();regexRequest.current=null;setRegexBusy(false);setRegexOutput(null);},[regexPattern,regexFlags,regexTestString,activeSubTab]);
 
-  // Handler: Debug Code
-  const handleDebugCode = async () => {
-    if (!debugCode.trim()) return;
-    setToolError(false);
-    setDebugResult(null);
-    setIsDebugging(true);
-    try {
-      const res = await fetch('/api/code/debug', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: debugCode,
-          language: debugLang,
-          errorLog: debugErrorLog,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/debug');
-      setDebugResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsDebugging(false);
-    }
+
+  const copyToClipboard=async(text:string,key:string)=>{
+    const version=++copyVersion.current;clearTimeout(timer.current);setCopiedKey(null);setClipboardError(false);
+    try{await navigator.clipboard.writeText(text);if(version!==copyVersion.current)return;setCopiedKey(key);timer.current=setTimeout(()=>{if(version===copyVersion.current)setCopiedKey(null);},2000);}
+    catch{if(version===copyVersion.current)setClipboardError(true);}
   };
-
-  // Handler: Explain Code
-  const handleExplainCode = async () => {
-    if (!explainCode.trim()) return;
-    setToolError(false);
-    setExplainResult(null);
-    setIsExplaining(true);
-    try {
-      const res = await fetch('/api/code/explain', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: explainCode,
-          language: explainLang,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/explain');
-      setExplainResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsExplaining(false);
-    }
+  const handleRunSandbox=async()=>{
+    if(runnerLanguage==='html'){try{setHtmlPreview(staticHtmlPreview(runnerCode));setRunnerNotice('');}catch{setHtmlPreview('');setRunnerNotice(lang==='ug'?'64,000 ھەرپتىن ئاشقان HTML نى چۈشۈرۈپ يەرلىكتە ئېچىڭ.':'HTML preview is limited to 64,000 characters. Download the full file.');}return;}
+    if(runnerLanguage==='python'){setRunnerError(copy.python);return;}
+    runnerRequest.current?.abort();const control=new AbortController();runnerRequest.current=control;
+    setRunnerError('');setRunnerOutput('');setRunnerLogs([]);setIsExecutingRunner(true);
+    const start=performance.now();
+    try{
+      const result=await runIsolatedJavaScript(runnerCode,control.signal);
+      if(!control.signal.aborted&&runnerRequest.current===control){setRunnerLogs(result.logs);setRunnerOutput(result.output);setRunnerError(result.error);setRunnerExecTime(Math.round(performance.now()-start));}
+    }finally{if(runnerRequest.current===control){runnerRequest.current=null;setIsExecutingRunner(false);}}
   };
-
-  // Handler: Convert Code
-  const handleConvertCode = async () => {
-    if (!convertCode.trim()) return;
-    setToolError(false);
-    setConvertResult(null);
-    setIsConverting(true);
-    try {
-      const res = await fetch('/api/code/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: convertCode,
-          fromLanguage: fromLang,
-          toLanguage: toLang,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/convert');
-      setConvertResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsConverting(false);
-    }
+  const handleRunInSandbox=(code:string,language:string)=>{
+    const target=runnerTarget(language);if(!target){setRunnerNotice(copy.unsupported);return;}
+    setRunnerNotice('');setRunnerLanguage(target);setRunnerDrafts(previous=>({...previous,[target]:code}));setActiveSubTab('runner');
   };
-
-  // Handler: Database Builder
-  const handleBuildDatabase = async () => {
-    if (!dbPrompt.trim()) return;
-    setToolError(false);
-    setDbResult(null);
-    setIsBuildingDb(true);
-    try {
-      const res = await fetch('/api/code/sql-builder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: dbPrompt,
-          dbType,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/sql-builder');
-      setDbResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsBuildingDb(false);
-    }
+  const testRegex=async()=>{
+    regexRequest.current?.abort();const control=new AbortController();regexRequest.current=control;
+    setRegexBusy(true);setRegexOutput(null);
+    const result=await runIsolatedJavaScript(regexTestCode(regexPattern,regexFlags,regexTestString),control.signal);
+    if(regexRequest.current===control&&!control.signal.aborted){setRegexOutput(result);regexRequest.current=null;setRegexBusy(false);}
   };
-
-  // Handler: Run Multi-language Sandbox (JS, Python, HTML/Web)
-  const handleRunSandbox = async () => {
-    setRunnerError('');
-    setRunnerOutput('');
-    setRunnerLogs([]);
-    setIsExecutingRunner(true);
-
-    const start = performance.now();
-    if (runnerLanguage === 'python') {
-      setRunnerError(lang === 'ug' ? 'بىخەتەرلىك سەۋەبىدىن Python نى ئۆز كومپيۇتېرىڭىزدا ئىجرا قىلىڭ.' : 'Run Python on your own computer.');
-    } else if (runnerLanguage === 'javascript') {
-      const result = await runIsolatedJavaScript(runnerCode);
-      setRunnerLogs(result.logs);
-      setRunnerOutput(result.output);
-      setRunnerError(result.error);
-    }
-    setRunnerExecTime(Math.round(performance.now() - start));
-    setIsExecutingRunner(false);
-  };
-
-  const handleRunInSandbox = (code: string, langHint: string) => {
-    const l = (langHint || '').toLowerCase();
-    let targetLang: 'javascript' | 'python' | 'html' = 'javascript';
-    if (l.includes('py')) {
-      targetLang = 'python';
-    } else if (l.includes('html') || l.includes('xml')) {
-      targetLang = 'html';
-    } else {
-      targetLang = 'javascript';
-    }
-    setRunnerLanguage(targetLang);
-    setRunnerDrafts(previous => ({ ...previous, [targetLang]: code }));
-    setRunnerOutput(''); setRunnerLogs([]); setRunnerError(''); setRunnerExecTime(null);
-    setActiveSubTab('runner');
-  };
-
-  // Handler: Regex Studio
-  const handleBuildRegex = async () => {
-    if (!regexPrompt.trim()) return;
-    setToolError(false); setRegexResult(null);
-    setIsBuildingRegex(true);
-    try {
-      const res = await fetch('/api/code/regex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: regexPrompt,
-          testString: regexTestString,
-          targetLang: lang,
-        }),
-      });
-      const data = await readToolResult(res, 'code/regex');
-      setRegexResult(data);
-    } catch (e) {
-      setToolError(true);
-    } finally {
-      setIsBuildingRegex(false);
-    }
-  };
-
   // Built-in presets
   const presets = [
     {
@@ -382,7 +236,7 @@ result;`,
       framework: 'none',
     },
     {
-      title: 'Gemini 3.7 AI Function Calling Tool',
+      title: 'Gemini API Function Calling Example',
       prompt: 'Complete Google GenAI TypeScript SDK setup with schema-based function calling and streaming response',
       lang: 'typescript',
       framework: 'nodejs',
@@ -396,9 +250,11 @@ result;`,
   ];
 
   return (
-    <div id="coding-studio-view" className="space-y-6 pb-12">
+    <div id="coding-studio-view" className="space-y-4 pb-12 min-w-0">
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {clipboardError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{{ug:"كود كۆچۈرۈلمىدى. قايتا سىناڭ ياكى كودنى قولدا تاللاڭ.",en:"Code was not copied. Try again or select the code manually.",tr:"Kod kopyalanamadı. Tekrar deneyin veya kodu elle seçin.",ar:"لم يتم نسخ الرمز. أعد المحاولة أو حدده يدوياً."}[lang]}</p>}
+      <p className="text-xs text-slate-500">{copy.privacy} {lang==='ug'?'GitHub قا يوللاش ئۈچۈن كودنى چۈشۈرۈپ ئۆزىڭىزنىڭ GitHub قورالىنى ئىشلىتىڭ.':'Download files to publish using your own GitHub client; no token is needed here.'}</p>
+      {runnerNotice&&<p role="status">{runnerNotice}</p>}{downloadError&&<p role="alert">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl">
         <div className="space-y-1">
@@ -431,7 +287,7 @@ result;`,
       </div>
 
       {/* Sub-Tabs Navigation */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 max-w-full overflow-x-auto pb-1">
         {[
           { id: 'generate', label: lang === 'ug' ? '✨ كود ھاسىللاش' : '✨ Code Generator', icon: Sparkles },
           { id: 'debug', label: lang === 'ug' ? '🐞 خاتالىق تۈزىتىش' : '🐞 AI Debugger', icon: Bug },
@@ -447,7 +303,7 @@ result;`,
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveSubTab(tab.id as StudioTab)}
+              data-coding-tab={tab.id} aria-pressed={isSelected} onClick={() => {setRunnerNotice('');setActiveSubTab(tab.id as StudioTab);}}
               className={`px-4 py-2.5 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all border flex items-center gap-2 ${
                 isSelected
                   ? 'bg-emerald-600 border-emerald-600 text-white shadow-md'
@@ -465,7 +321,7 @@ result;`,
       {activeSubTab === 'generate' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Controls */}
-          <div className="lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-500" />
               <span>{lang === 'ug' ? 'كود تەلىپى ۋە تەڭشەكلىرى' : 'Code Requirements & Settings'}</span>
@@ -519,12 +375,13 @@ result;`,
                 </label>
                 <select
                   value={genLanguage}
-                  onChange={(e) => setGenLanguage(e.target.value)}
+                  onChange={(e) => {setGenLanguage(e.target.value);setGenFramework('none');}}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200"
                 >
                   <option value="python">Python 3.12</option>
                   <option value="typescript">TypeScript</option>
                   <option value="javascript">JavaScript (ESNext)</option>
+                  <option value="html">HTML/CSS</option>
                   <option value="react">React / Next.js</option>
                   <option value="cpp">Modern C++20</option>
                   <option value="sql">SQL / PostgreSQL</option>
@@ -545,6 +402,8 @@ result;`,
                   <option value="fastapi">FastAPI / Pydantic</option>
                   <option value="nextjs">Next.js / Tailwind</option>
                   <option value="express">Express / Node.js</option>
+                  <option value="nodejs">Node.js</option>
+                  <option value="postgresql">PostgreSQL</option>
                   <option value="pytorch">PyTorch / ML</option>
                   <option value="genai">Google GenAI / LLM</option>
                   <option value="none">Standard Library / None</option>
@@ -552,8 +411,9 @@ result;`,
               </div>
             </div>
 
+            <label className="block text-xs font-semibold">{lang==='ug'?'كود سەۋىيەسى':'Complexity'}<select aria-label="Complexity" value={genComplexity} onChange={e=>setGenComplexity(e.target.value)} className="w-full border rounded-xl p-2 bg-transparent"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
             {/* Options Checkboxes */}
-            <div className="flex items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-4 pt-1">
               <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
@@ -577,7 +437,7 @@ result;`,
 
             {/* Action button */}
             <button
-              onClick={handleGenerateCode}
+              data-coding-request="generate" onClick={handleGenerateCode}
               disabled={isGenerating || !genPrompt.trim()}
               className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
             >
@@ -589,17 +449,17 @@ result;`,
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>{lang === 'ug' ? 'كود ھاسىل قىلىش' : 'Generate Production Code'}</span>
+                  <span>{lang === 'ug' ? 'كود ھاسىل قىلىش' : 'Generate Code Draft'}</span>
                 </>
               )}
             </button>
           </div>
 
           {/* Code Viewer Output */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             <div className="rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 overflow-hidden shadow-2xl flex flex-col min-h-[460px]">
               {/* Header */}
-              <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-3 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
                 <div className="flex items-center gap-2">
                   <div className="flex gap-1.5 mr-2">
                     <div className="w-3 h-3 rounded-full bg-red-500/80" />
@@ -607,38 +467,32 @@ result;`,
                     <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
                   </div>
                   <span className="font-mono text-slate-300 font-semibold">
-                    {genResult?.title || 'generated_solution.py'}
+                    {genResult?.title || 'code draft'}
                   </span>
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 font-mono uppercase">
-                    {genResult?.language || genLanguage}
+                    {genLanguage}
                   </span>
                 </div>
 
                 {genResult && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => handleRunInSandbox(genResult.code, genResult.language || genLanguage)}
+                      onClick={() => handleRunInSandbox(genResult.code, genLanguage)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-                      title={lang === 'ug' ? 'نەق مەيداندا ئىجرا قىلىش' : 'Run in Sandbox'}
+                      title={lang === 'ug' ? 'ساندۇققا ئېچىش' : 'Open in runner'}
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{lang === 'ug' ? 'ئىجرا قىلىش' : 'Run'}</span>
+                      <span>{lang==='ug'?'ساندۇققا ئېچىش':'Open in runner'}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setGitHubExportData({
-                          code: genResult.code,
-                          language: genResult.language || genLanguage,
-                          filename: `generated-${genResult.language || genLanguage}`,
-                        })
-                      }
+                      onClick={()=>downloadCode(genResult.code,genLanguage,`generated-${genLanguage}`)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors border border-slate-700 cursor-pointer"
-                      title={lang === 'ug' ? 'گىتخوپقا (GitHub) يۈكلەش' : 'Push to GitHub'}
+                      title={copy.download}
                     >
-                      <Github className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>GitHub</span>
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{copy.download}</span>
                     </button>
                     <button
                       onClick={() => copyToClipboard(genResult.code, 'gen-code')}
@@ -652,7 +506,7 @@ result;`,
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Copy Code</span>
+                          <span>{lang==='ug'?'كود كۆچۈرۈش':'Copy Code'}</span>
                         </>
                       )}
                     </button>
@@ -663,14 +517,14 @@ result;`,
               {/* Code content */}
               <div className="flex-1 p-5 overflow-auto font-mono text-xs leading-relaxed text-emerald-300/90 bg-slate-950/90">
                 {genResult ? (
-                  <pre className="whitespace-pre-wrap">{genResult.code}</pre>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{genResult.code}</pre>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 dark:text-slate-500 space-y-2 py-16">
                     <Code2 className="w-12 h-12 stroke-[1.5] text-slate-700" />
                     <p className="text-xs">
                       {lang === 'ug'
                         ? 'سول تەرەپتىن تەلەپنى كىرگۈزۈپ "كود ھاسىل قىلىش" نى بېسىڭ'
-                        : 'Enter your requirements on the left and click "Generate Production Code"'}
+                        : 'Enter your requirements on the left and click "Generate Code Draft"'}
                     </p>
                   </div>
                 )}
@@ -681,20 +535,21 @@ result;`,
                 <div className="p-4 bg-slate-900/90 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                   <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/60">
                     <span className="text-slate-400 block font-mono">Time Complexity</span>
-                    <span className="text-emerald-400 font-bold font-mono">{genResult.timeComplexity || 'O(N)'}</span>
+                    <span className="text-emerald-400 font-bold font-mono">{genResult.timeComplexity}</span>
                   </div>
                   <div className="p-2 rounded-xl bg-slate-950 border border-slate-800/60">
                     <span className="text-slate-400 block font-mono">Space Complexity</span>
-                    <span className="text-emerald-400 font-bold font-mono">{genResult.spaceComplexity || 'O(1)'}</span>
+                    <span className="text-emerald-400 font-bold font-mono">{genResult.spaceComplexity}</span>
                   </div>
                   <div className="col-span-2 p-2 rounded-xl bg-slate-950 border border-slate-800/60">
                     <span className="text-slate-400 block font-mono">Architecture Notes</span>
-                    <span className="text-slate-200 line-clamp-1">{genResult.explanation || 'Clean modular implementation'}</span>
+                    <span className="text-slate-200 line-clamp-1">{genResult.explanation}</span>
                   </div>
                 </div>
               )}
             </div>
 
+            {typeof genResult?.testCases==='string'&&genResult.testCases.trim()&&<div className="p-4 rounded-2xl border bg-white dark:bg-slate-900"><p className="text-xs text-slate-500">{copy.draft}</p><pre dir="ltr" className="text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{genResult.testCases}</pre><button className="px-3 py-2 rounded-xl border" onClick={()=>downloadCode(genResult.testCases,genLanguage,'tests')}>{copy.download}</button></div>}
             {/* Explanation & Best Practices Box */}
             {genResult && genResult.explanation && (
               <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -725,7 +580,7 @@ result;`,
       {/* TAB 2: AI DEBUGGER */}
       {activeSubTab === 'debug' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -747,7 +602,7 @@ result;`,
               </div>
 
               <textarea
-                value={debugCode}
+                dir="ltr" value={debugCode}
                 onChange={(e) => setDebugCode(e.target.value)}
                 rows={9}
                 className="w-full p-3.5 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/50"
@@ -759,7 +614,7 @@ result;`,
                   <span>{lang === 'ug' ? 'خاتالىق تېكىستى / ئىز قوغلاش خاتىرىسى (Error / Stack Trace)' : 'Error Log / Stack Trace'}</span>
                 </label>
                 <textarea
-                  value={debugErrorLog}
+                  dir="ltr" value={debugErrorLog}
                   onChange={(e) => setDebugErrorLog(e.target.value)}
                   placeholder="Paste error logs here..."
                   rows={3}
@@ -768,7 +623,7 @@ result;`,
               </div>
 
               <button
-                onClick={handleDebugCode}
+                data-coding-request="debug" onClick={handleDebugCode}
                 disabled={isDebugging || !debugCode.trim()}
                 className="w-full py-3 px-4 rounded-2xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
               >
@@ -780,16 +635,16 @@ result;`,
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
-                    <span>{lang === 'ug' ? 'خاتالىقنى تەكشۈرۈش ۋە تولۇق تۈزىتىش' : 'Diagnose & Fix All Bugs'}</span>
+                    <span>{lang === 'ug' ? 'خاتالىقنى تەكشۈرۈپ تۈزىتىش تەكلىپى' : 'Suggest Bug Fix'}</span>
                   </>
                 )}
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             <div className="rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 overflow-hidden shadow-2xl flex flex-col min-h-[460px]">
-              <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-3 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   <span className="font-mono text-slate-300 font-semibold">
@@ -798,30 +653,24 @@ result;`,
                 </div>
 
                 {debugResult && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleRunInSandbox(debugResult.fixedCode, debugLang)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-                      title={lang === 'ug' ? 'نەق مەيداندا ئىجرا قىلىش' : 'Run in Sandbox'}
+                      title={lang === 'ug' ? 'ساندۇققا ئېچىش' : 'Open in runner'}
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{lang === 'ug' ? 'ئىجرا قىلىش' : 'Run'}</span>
+                      <span>{lang==='ug'?'ساندۇققا ئېچىش':'Open in runner'}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setGitHubExportData({
-                          code: debugResult.fixedCode,
-                          language: debugLang,
-                          filename: `fixed-${debugLang}`,
-                        })
-                      }
+                      onClick={()=>downloadCode(debugResult.fixedCode,debugLang,`fixed-${debugLang}`)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors border border-slate-700 cursor-pointer"
-                      title={lang === 'ug' ? 'گىتخوپقا (GitHub) يۈكلەش' : 'Push to GitHub'}
+                      title={copy.download}
                     >
-                      <Github className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>GitHub</span>
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{copy.download}</span>
                     </button>
                     <button
                       onClick={() => copyToClipboard(debugResult.fixedCode, 'debug-fixed')}
@@ -845,13 +694,13 @@ result;`,
 
               <div className="flex-1 p-5 overflow-auto font-mono text-xs leading-relaxed text-emerald-300/90 bg-slate-950/90">
                 {debugResult ? (
-                  <pre className="whitespace-pre-wrap">{debugResult.fixedCode}</pre>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{debugResult.fixedCode}</pre>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 py-16 space-y-2">
                     <Bug className="w-12 h-12 stroke-[1.5] text-slate-700" />
                     <p className="text-xs">
                       {lang === 'ug'
-                        ? 'كودنى كىرگۈزۈپ "خاتالىقنى تەكشۈرۈش ۋە تولۇق تۈزىتىش" نى بېسىڭ'
+                        ? 'كودنى كىرگۈزۈپ "خاتالىقنى تەكشۈرۈپ تۈزىتىش تەكلىپى" نى بېسىڭ'
                         : 'Submit your code on the left to get a root cause breakdown and fixed code.'}
                     </p>
                   </div>
@@ -871,10 +720,11 @@ result;`,
                   </p>
                 </div>
 
+                {typeof debugResult.unitTestToVerify==='string'&&debugResult.unitTestToVerify.trim()&&<div className="space-y-2"><p className="text-xs text-slate-500">{copy.draft}</p><pre dir="ltr" className="text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{debugResult.unitTestToVerify}</pre><button className="px-3 py-2 rounded-xl border" onClick={()=>downloadCode(debugResult.unitTestToVerify,debugLang,'test-fix')}>{copy.download}</button></div>}
                 {debugResult.changesSummary && debugResult.changesSummary.length > 0 && (
                   <div className="space-y-1.5 pt-1">
                     <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                      {lang === 'ug' ? 'تۈزىتىلگەن نۇقتىلار:' : 'Changes Applied:'}
+                      {lang === 'ug' ? 'تۈزىتىش تەكلىپلىرى:' : 'Suggested Changes:'}
                     </span>
                     <ul className="list-disc list-inside text-xs text-slate-600 dark:text-slate-400 space-y-1">
                       {debugResult.changesSummary.map((item: string, idx: number) => (
@@ -892,21 +742,22 @@ result;`,
       {/* TAB 3: CODE EXPLAINER */}
       {activeSubTab === 'explain' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-blue-500" />
               <span>{lang === 'ug' ? 'چۈشەندۈرمەكچى بولغان كود' : 'Code to Explain'}</span>
             </h2>
 
+            <label className="text-xs font-semibold">Language<select aria-label="Explain language" value={explainLang} onChange={e=>setExplainLang(e.target.value)} className="w-full rounded-xl border p-2 bg-transparent"><option value="javascript">JavaScript</option><option value="python">Python</option><option value="typescript">TypeScript</option><option value="go">Go</option><option value="cpp">C++</option><option value="java">Java</option><option value="sql">SQL</option></select></label>
             <textarea
-              value={explainCode}
+              dir="ltr" value={explainCode}
               onChange={(e) => setExplainCode(e.target.value)}
               rows={12}
               className="w-full p-3.5 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
             />
 
             <button
-              onClick={handleExplainCode}
+              data-coding-request="explain" onClick={handleExplainCode}
               disabled={isExplaining || !explainCode.trim()}
               className="w-full py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
             >
@@ -924,7 +775,7 @@ result;`,
             </button>
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 min-h-[460px]">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-500" />
@@ -968,17 +819,18 @@ result;`,
                     <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
                       <span className="text-[11px] font-bold text-slate-500 block uppercase">Complexity</span>
                       <span className="text-slate-800 dark:text-slate-200 font-mono font-bold mt-1 block">
-                        {explainResult.timeAndSpaceComplexity || 'Time: O(N log N), Space: O(N)'}
+                        {explainResult.timeAndSpaceComplexity}
                       </span>
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
                       <span className="text-[11px] font-bold text-slate-500 block uppercase">Data Structures & Patterns</span>
                       <span className="text-slate-800 dark:text-slate-200 font-mono mt-1 block">
-                        {explainResult.dataStructuresAndPatterns?.join(', ') || 'Divide & Conquer, Recursion'}
+                        {explainResult.dataStructuresAndPatterns?.join(', ')}
                       </span>
                     </div>
                   </div>
+                  {explainResult.suggestedImprovements?.map((tip:string,i:number)=><p key={i} className="text-xs text-slate-500">{tip}</p>)}
                 </div>
               ) : (
                 <div className="h-64 flex flex-col items-center justify-center text-slate-400 dark:text-slate-600 space-y-2">
@@ -998,7 +850,7 @@ result;`,
       {/* TAB 4: POLYGLOT CONVERTER */}
       {activeSubTab === 'convert' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1041,14 +893,14 @@ result;`,
               </div>
 
               <textarea
-                value={convertCode}
+                dir="ltr" value={convertCode}
                 onChange={(e) => setConvertCode(e.target.value)}
                 rows={12}
                 className="w-full p-3.5 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
               />
 
               <button
-                onClick={handleConvertCode}
+                data-coding-request="convert" onClick={handleConvertCode}
                 disabled={isConverting || !convertCode.trim()}
                 className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
               >
@@ -1067,38 +919,32 @@ result;`,
             </div>
           </div>
 
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             <div className="rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 overflow-hidden shadow-2xl flex flex-col min-h-[460px]">
-              <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-3 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
                 <span className="font-mono text-emerald-400 font-semibold">
                   {`converted_to_${toLang}.code`}
                 </span>
 
                 {convertResult && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleRunInSandbox(convertResult.convertedCode, toLang)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
-                      title={lang === 'ug' ? 'نەق مەيداندا ئىجرا قىلىش' : 'Run in Sandbox'}
+                      title={lang === 'ug' ? 'ساندۇققا ئېچىش' : 'Open in runner'}
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>{lang === 'ug' ? 'ئىجرا قىلىش' : 'Run'}</span>
+                      <span>{lang==='ug'?'ساندۇققا ئېچىش':'Open in runner'}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setGitHubExportData({
-                          code: convertResult.convertedCode,
-                          language: toLang,
-                          filename: `converted-${toLang}`,
-                        })
-                      }
+                      onClick={()=>downloadCode(convertResult.convertedCode,toLang,`converted-${toLang}`)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors border border-slate-700 cursor-pointer"
-                      title={lang === 'ug' ? 'گىتخوپقا (GitHub) يۈكلەش' : 'Push to GitHub'}
+                      title={copy.download}
                     >
-                      <Github className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>GitHub</span>
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{copy.download}</span>
                     </button>
                     <button
                       onClick={() => copyToClipboard(convertResult.convertedCode, 'convert-code')}
@@ -1122,7 +968,7 @@ result;`,
 
               <div className="flex-1 p-5 overflow-auto font-mono text-xs leading-relaxed text-emerald-300/90 bg-slate-950/90">
                 {convertResult ? (
-                  <pre className="whitespace-pre-wrap">{convertResult.convertedCode}</pre>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{convertResult.convertedCode}</pre>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 py-16 space-y-2">
                     <ArrowRightLeft className="w-12 h-12 stroke-[1.5] text-slate-700" />
@@ -1144,6 +990,8 @@ result;`,
                 <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                   {convertResult.explanation}
                 </p>
+                {convertResult.caveatsAndDifferences?.map((tip:string,i:number)=><p key={i}>{tip}</p>)}
+                {convertResult.bestPractices?.map((tip:string,i:number)=><p key={i}>{tip}</p>)}
               </div>
             )}
           </div>
@@ -1153,7 +1001,7 @@ result;`,
       {/* TAB 5: DATABASE & SQL STUDIO */}
       {activeSubTab === 'database' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Database className="w-4 h-4 text-indigo-500" />
               <span>{lang === 'ug' ? 'سانلىق مەلۇمات ئامبىرى تەلىپى' : 'Database & Schema Requirements'}</span>
@@ -1188,7 +1036,7 @@ result;`,
             </div>
 
             <button
-              onClick={handleBuildDatabase}
+              data-coding-request="database" onClick={handleBuildDatabase}
               disabled={isBuildingDb || !dbPrompt.trim()}
               className="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
             >
@@ -1200,35 +1048,29 @@ result;`,
               ) : (
                 <>
                   <Database className="w-4 h-4" />
-                  <span>{lang === 'ug' ? 'SQL قۇرۇلمىسى ۋە سۈرۈشتۈرۈش ھاسىللاش' : 'Generate Full DDL Schema & Queries'}</span>
+                  <span>{lang === 'ug' ? 'SQL قۇرۇلمىسى ۋە سۈرۈشتۈرۈش ھاسىللاش' : (dbType==='mongodb'?'Generate Mongoose Schema & Queries':'Generate SQL Schema & Queries')}</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             <div className="rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 overflow-hidden shadow-2xl flex flex-col min-h-[460px]">
-              <div className="flex items-center justify-between px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-3 sm:px-5 py-3.5 bg-slate-900 border-b border-slate-800 text-xs">
                 <span className="font-mono text-indigo-400 font-semibold">
-                  {dbResult?.title || 'schema.sql'}
+                  {dbResult?.title || (dbType==='mongodb'?'schema.js':'schema.sql')}
                 </span>
 
                 {dbResult && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setGitHubExportData({
-                          code: dbResult.schemaSql,
-                          language: 'sql',
-                          filename: 'schema.sql',
-                        })
-                      }
+                      onClick={()=>downloadCode(dbResult.schemaSql,dbType==='mongodb'?'javascript':'sql','schema')}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors border border-slate-700 cursor-pointer"
-                      title={lang === 'ug' ? 'گىتخوپقا (GitHub) يۈكلەش' : 'Push to GitHub'}
+                      title={copy.download}
                     >
-                      <Github className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>GitHub</span>
+                      <Download className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{copy.download}</span>
                     </button>
                     <button
                       onClick={() => copyToClipboard(dbResult.schemaSql, 'db-schema')}
@@ -1252,24 +1094,25 @@ result;`,
 
               <div className="flex-1 p-5 overflow-auto font-mono text-xs leading-relaxed text-indigo-300/90 bg-slate-950/90">
                 {dbResult ? (
-                  <pre className="whitespace-pre-wrap">{dbResult.schemaSql}</pre>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{dbResult.schemaSql}</pre>
                 ) : (
                   <div className="h-full flex flex-col items-center justify-center text-slate-600 py-16 space-y-2">
                     <Database className="w-12 h-12 stroke-[1.5] text-slate-700" />
                     <p className="text-xs">
                       {lang === 'ug'
                         ? 'تەلەپنى كىرگۈزۈپ كۈچلۈك SQL ئامبار لايىھىسىنى قۇرۇپ چىقىڭ'
-                        : 'Generates DDL, Seed Inserts, Indexes, and Complex Join Queries.'}
+                        : 'Draft schema and example queries; review before using in a database.'}
                     </p>
                   </div>
                 )}
               </div>
             </div>
 
+            {dbResult&&<div className="rounded-2xl border p-4 space-y-2 text-sm bg-white dark:bg-slate-900"><p className="text-xs text-slate-500">{copy.draft}</p><p>{dbResult.erdSummary}</p>{dbResult.performanceTips?.map((tip:string,i:number)=><p key={i} className="text-xs text-slate-500">{tip}</p>)}{typeof dbResult.seedSql==='string'&&dbResult.seedSql.trim()&&<><pre dir="ltr" className="text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{dbResult.seedSql}</pre><button className="px-3 py-2 rounded-xl border" onClick={()=>downloadCode(dbResult.seedSql,dbType==='mongodb'?'javascript':'sql','seed')}>{copy.download}</button></>}</div>}
             {dbResult && dbResult.sampleQueries && (
               <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold uppercase text-slate-800 dark:text-slate-200">
-                  {lang === 'ug' ? '⚡ ئەلالاشتۇرۇلغان SQL سۈرۈشتۈرۈش ئۈلگىلىرى:' : '⚡ Optimized Queries & Aggregations:'}
+                  {lang === 'ug' ? '⚡ ئەلالاشتۇرۇلغان SQL سۈرۈشتۈرۈش ئۈلگىلىرى:' : 'Example Queries & Aggregations (draft):'}
                 </h4>
                 {dbResult.sampleQueries.map((q: any, idx: number) => (
                   <div key={idx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
@@ -1286,7 +1129,7 @@ result;`,
       {/* TAB 6: MULTI-LANGUAGE LIVE SANDBOX RUNNER */}
       {activeSubTab === 'runner' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -1347,16 +1190,16 @@ result;`,
               </div>
 
               <textarea
-                value={runnerCode}
+                dir="ltr" value={runnerCode}
                 onChange={(e) => setRunnerCode(e.target.value)}
                 rows={14}
                 className="w-full p-3.5 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-xs border border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
               />
 
               <button
-                type="button"
+                type="button" data-runner-run
                 onClick={handleRunSandbox}
-                disabled={isExecutingRunner}
+                disabled={isExecutingRunner||runnerLanguage==='python'}
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isExecutingRunner ? (
@@ -1367,24 +1210,27 @@ result;`,
                 ) : (
                   <>
                     <Play className="w-4 h-4 fill-white" />
-                    <span>
-                      {lang === 'ug'
-                        ? `كودنى دەرھال ئىجرا قىلىش (${runnerLanguage.toUpperCase()})`
-                        : `Execute ${runnerLanguage.toUpperCase()} Instantly`}
-                    </span>
+                    <span>{runnerLanguage==='html'?copy.run:runnerLanguage==='python'?copy.python:(lang==='ug'?'JavaScript ئىجرا قىلىش':'Execute JAVASCRIPT Instantly')}</span>
                   </>
                 )}
               </button>
+              <div className="flex flex-wrap gap-2">
+              {isExecutingRunner&&<button className="px-3 py-2 rounded-xl border" onClick={()=>runnerRequest.current?.abort()}>{copy.stop}</button>}
+              <button className="px-3 py-2 rounded-xl border flex gap-2" onClick={()=>downloadCode(runnerCode,runnerLanguage,'example')}><Download size={16}/>{copy.download}</button>
+              {onSaveToNotes&&<button className="px-3 py-2 rounded-xl border" onClick={()=>{onSaveToNotes('Code · '+runnerLanguage,runnerCode);setRunnerNotice(lang==='ug'?'كود خاتىرىگە قوشۇلدى.':'Code added to Notes.');}}>{lang==='ug'?'خاتىرىگە قوشۇش':'Save to Notes'}</button>}
+              </div>
+              {runnerLanguage==='html'&&<p className="text-xs text-slate-500">{copy.html}</p>}
+              {runnerLanguage==='python'&&<p data-python-local-only className="text-xs text-slate-500">{copy.python}</p>}
             </div>
           </div>
 
-          <div className="lg:col-span-6 space-y-4">
+          <div className="min-w-0 lg:col-span-6 space-y-4">
             {runnerLanguage === 'html' ? (
               <div className="p-5 rounded-3xl bg-slate-950 text-slate-100 border border-slate-800 space-y-4 min-h-[460px] flex flex-col shadow-2xl">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2">
                     <Eye className="w-4 h-4 text-purple-400" />
-                    <span className="text-xs font-mono font-bold text-slate-300">Live HTML / CSS Sandbox Preview</span>
+                    <span className="text-xs font-mono font-bold text-slate-300">Static HTML / CSS Preview</span>
                   </div>
                   <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-lg">
                     <button
@@ -1416,14 +1262,14 @@ result;`,
 
                 <div className="flex-1 bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center p-2 min-h-[360px]">
                   <iframe
-                    srcDoc={runnerCode}
+                    srcDoc={htmlPreview}
                     title="Live Web Sandbox"
-                    sandbox="allow-scripts allow-modals"
+                    sandbox=""
                     className={`h-full min-h-[360px] bg-white rounded-xl shadow-lg border border-slate-800 transition-all ${
                       webViewport === 'mobile'
-                        ? 'w-[360px]'
+                        ? 'w-[360px] max-w-full'
                         : webViewport === 'tablet'
-                        ? 'w-[640px]'
+                        ? 'w-[640px] max-w-full'
                         : 'w-full'
                     }`}
                   />
@@ -1435,22 +1281,22 @@ result;`,
                   <div className="flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-emerald-400" />
                     <span className="text-xs font-mono font-bold text-slate-300">
-                      {runnerLanguage.toUpperCase()} Console & Terminal Output
+                      {runnerLanguage.toUpperCase()} {lang==='ug'?'ئىجرا نەتىجىسى':'Console Output'}
                     </span>
                   </div>
                   {runnerExecTime !== null && (
                     <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
-                      <span>{runnerExecTime} ms</span>
+                      <bdi>{runnerExecTime} ms</bdi>
                     </span>
                   )}
                 </div>
 
                 {/* Logs */}
-                <div className="flex-1 space-y-2 overflow-auto font-mono text-xs">
+                <div dir="ltr" className="flex-1 space-y-2 overflow-auto font-mono text-xs text-left">
                   {runnerLogs.length > 0 && (
                     <div className="space-y-1">
-                      <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-bold">Standard Output (Stdout):</span>
+                      <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-bold">{lang==='ug'?'چىقىرىلغان نەتىجە (stdout)':'Standard Output (stdout)'}</span>
                       {runnerLogs.map((log, idx) => (
                         <div key={idx} className="p-2 rounded bg-slate-900/90 text-slate-200 border border-slate-800/80 whitespace-pre-wrap">
                           {log}
@@ -1461,7 +1307,7 @@ result;`,
 
                   {runnerOutput && (
                     <div className="space-y-1 pt-2">
-                      <span className="text-[10px] text-emerald-400 uppercase tracking-wider block font-bold">Returned Value:</span>
+                      <span className="text-[10px] text-emerald-400 uppercase tracking-wider block font-bold">{lang==='ug'?'قايتۇرۇلغان قىممەت':'Returned Value'}</span>
                       <div className="p-3 rounded-xl bg-emerald-950/40 text-emerald-300 border border-emerald-900/60 whitespace-pre-wrap">
                         {runnerOutput}
                       </div>
@@ -1471,7 +1317,7 @@ result;`,
                   {runnerError && (
                     <div className="p-3 rounded-xl bg-red-950/40 text-red-300 border border-red-900/60 flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                      <span className="whitespace-pre-wrap">{runnerError}</span>
+                      <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{runnerError}</span>
                     </div>
                   )}
 
@@ -1491,7 +1337,7 @@ result;`,
       {/* TAB 7: REGEX STUDIO */}
       {activeSubTab === 'regex' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="min-w-0 lg:col-span-5 space-y-4 p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Search className="w-4 h-4 text-amber-500" />
               <span>{lang === 'ug' ? 'دائىملىق ئىپادە تەلىپى (Regex)' : 'Regex Specification'}</span>
@@ -1522,7 +1368,7 @@ result;`,
             </div>
 
             <button
-              onClick={handleBuildRegex}
+              data-coding-request="regex" onClick={handleBuildRegex}
               disabled={isBuildingRegex || !regexPrompt.trim()}
               className="w-full py-3 px-4 rounded-2xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all"
             >
@@ -1540,7 +1386,7 @@ result;`,
             </button>
           </div>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="min-w-0 lg:col-span-7 space-y-4">
             <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 min-h-[460px]">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-500" />
@@ -1553,11 +1399,11 @@ result;`,
                     <div className="space-y-1">
                       <span className="text-[10px] text-slate-500 uppercase font-mono">Regular Expression Pattern</span>
                       <code className="text-sm font-mono text-amber-400 font-bold block">
-                        /{regexResult.pattern}/{regexResult.flags || 'gmi'}
+                        /{regexResult.pattern}/{regexResult.flags}
                       </code>
                     </div>
                     <button
-                      onClick={() => copyToClipboard(`/${regexResult.pattern}/${regexResult.flags || 'gmi'}`, 'regex-pat')}
+                      onClick={() => copyToClipboard(`/${regexResult.pattern}/${regexResult.flags}`, 'regex-pat')}
                       className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-medium"
                     >
                       {copiedKey === 'regex-pat' ? 'Copied' : 'Copy'}
@@ -1567,6 +1413,8 @@ result;`,
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                     {regexResult.explanation}
                   </p>
+                  <p className="text-xs text-slate-500">{copy.draft}</p>
+                  <button className="px-3 py-2 rounded-xl border" onClick={()=>{setRegexPattern(regexResult.pattern);setRegexFlags(regexResult.flags);}}>{copy.useRegex}</button>
 
                   {/* Token breakdown */}
                   {regexResult.tokenBreakdown && (
@@ -1596,6 +1444,14 @@ result;`,
                 </div>
               )}
             </div>
+            <div className="p-4 rounded-2xl border bg-white dark:bg-slate-900 space-y-2">
+              <h3 className="font-semibold">{copy.regex}</h3>
+              <label className="block text-sm">{copy.pattern}<input aria-label={copy.pattern} value={regexPattern} dir="ltr" onChange={e=>setRegexPattern(e.target.value)} className="w-full rounded-xl border p-2 font-mono bg-transparent"/></label>
+              <label className="block text-sm">{copy.flags}<input aria-label={copy.flags} value={regexFlags} dir="ltr" onChange={e=>setRegexFlags(e.target.value)} className="w-full rounded-xl border p-2 font-mono bg-transparent"/></label>
+              <button data-regex-test className="px-3 py-2 rounded-xl bg-emerald-600 text-white disabled:opacity-50" disabled={regexBusy||!regexPattern} onClick={testRegex}>{copy.regex}</button>
+              {regexBusy&&<button className="px-3 py-2 rounded-xl border" onClick={()=>{regexRequest.current?.abort();regexRequest.current=null;setRegexBusy(false);}}>{copy.stop}</button>}
+              {regexOutput&&<pre data-regex-output className="whitespace-pre-wrap [overflow-wrap:anywhere] text-xs font-mono" dir="ltr">{regexOutput.error||regexOutput.output||'[]'}</pre>}
+            </div>
           </div>
         </div>
       )}
@@ -1606,19 +1462,16 @@ result;`,
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
               {
-                title: 'Python 3.12 AI Voice Scribe',
-                desc: 'Whisper integration, streaming audio pipeline, and structured JSON entity extraction.',
+                title: 'Python: Word Count',
+                desc: 'Standalone Python standard-library text exercise; run locally.',
                 lang: 'python',
-                code: `import asyncio
-from typing import AsyncGenerator
-import httpx
+                code: `def count_words(text: str) -> int:
+    return len(text.split())
 
-async def stream_audio_transcription(audio_bytes: bytes) -> AsyncGenerator[str, None]:
-    """Streams transcription chunks using AI Scribe pipeline."""
-    # Async audio chunk processing
-    for chunk in range(0, len(audio_bytes), 1024 * 32):
-        yield f"Processed chunk: {chunk}"`,
-              },
+assert count_words("hello world") == 2
+assert count_words(" ") == 0
+print(count_words("سۈنئىي ئەقىل"))
+`,              },
               {
                 title: 'React 19 Custom Debounce Hook',
                 desc: 'Clean generic React hook with cleanup and customizable delay timer.',
@@ -1646,6 +1499,7 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
                 code: `#include <queue>
 #include <mutex>
 #include <condition_variable>
+#include <utility>
 
 template <typename T>
 class SafeQueue {
@@ -1671,7 +1525,7 @@ private:
               },
               {
                 title: 'PostgreSQL User & Analytics Schema',
-                desc: 'UUID primary keys, partitioned daily event logs, and materialized views.',
+                desc: 'PostgreSQL starter schema; use in a local test database.',
                 lang: 'sql',
                 code: `CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1685,11 +1539,11 @@ CREATE TABLE user_activity_logs (
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
     action VARCHAR(100) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-) PARTITION BY RANGE (created_at);`,
+);`,
               },
               {
                 title: 'Express 5 + Zod Request Validator',
-                desc: 'Type-safe request body and query middleware validator for Node.js backends.',
+                desc: 'Express 5 + Zod 4 body validator snippet; dependencies required.',
                 lang: 'typescript',
                 code: `import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
@@ -1701,7 +1555,7 @@ export const validateRequest = (schema: ZodSchema) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        return res.status(400).json({ errors: error.errors });
+        return res.status(400).json({ errors: error.issues });
       }
       next(error);
     }
@@ -1709,8 +1563,8 @@ export const validateRequest = (schema: ZodSchema) => {
 };`,
               },
               {
-                title: 'Gemini 3.8 Streaming Multi-Turn Chat',
-                desc: 'Official @google/genai TypeScript SDK implementation with streaming support.',
+                title: 'Gemini streaming prompt example',
+                desc: 'Single-prompt SDK example. Requires your own API key and local Node.js; not run here.',
                 lang: 'typescript',
                 code: `import { GoogleGenAI } from '@google/genai';
 
@@ -1745,6 +1599,7 @@ export async function chatStream(prompt: string) {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">{tpl.desc}</p>
                 </div>
 
+                <button className="px-3 py-2 rounded-xl border flex gap-2" onClick={()=>downloadCode(tpl.code,tpl.lang,"example-"+(idx+1))}><Download size={16}/>{copy.download}</button>
                 <div className="p-3 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-[11px] overflow-x-auto max-h-36">
                   <pre>{tpl.code}</pre>
                 </div>
@@ -1754,17 +1609,6 @@ export async function chatStream(prompt: string) {
         </div>
       )}
 
-      {/* GitHub Export Modal */}
-      {gitHubExportData && (
-        <GitHubExportModal
-          isOpen={Boolean(gitHubExportData)}
-          onClose={() => setGitHubExportData(null)}
-          code={gitHubExportData.code}
-          language={gitHubExportData.language}
-          suggestedFilename={gitHubExportData.filename}
-          lang={lang}
-        />
-      )}
     </div>
   );
 };
