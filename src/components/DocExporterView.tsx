@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { localDay } from '../utils/workspaceDates';
 import {
@@ -72,6 +72,14 @@ export const DocExporterView: React.FC<DocExporterViewProps> = ({
   const [format, setFormat] = useState<'markdown' | 'text' | 'json' | 'pdf'>('markdown');
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
+  const copySequence = useRef(0);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invalidateCopy = () => {
+    ++copySequence.current; if(copyTimer.current) clearTimeout(copyTimer.current);
+    setCopied(false); setCopyError(false); setDownloadError(false);
+  };
+  useEffect(()=>()=>{++copySequence.current;if(copyTimer.current)clearTimeout(copyTimer.current);},[]);
   const emptyText = language === 'ug' ? 'تېخى ساقلانغان خاتىرە يوق.' : 'No saved records yet.';
   const noValue = language === 'ug' ? 'يېزىلمىغان' : 'Not recorded';
 
@@ -125,7 +133,7 @@ ${okrGoals
   .map(
     (g, idx) => `## ${idx + 1}. ${g.title}
 **Objective (ئوبيېكتىپ نىشان):** ${g.objective}  
-**ۋاقىت دائىرىسى:** ${g.quarter} | **ھالىتى:** ${g.status.toUpperCase()}
+**ۋاقىت دائىرىسى:** ${g.quarter} | **ھالىتى:** ${String(g.status ?? noValue).toUpperCase()}
 
 ### 📊 Key Results (ئۆلچەملىك نەتىجىلەر):
 ${g.keyResults
@@ -135,7 +143,7 @@ ${g.keyResults
   )
   .join('\n\n')}
 
-> **AI ئىستراتېگىيىلىك يېتەكچىلىكى:** ${g.aiStrategicAdvice || 'قەدەم باسقۇچلارنى كۈندىلىك ۋەزىپىگە ئايلاندۇرۇپ ئىجرا قىلىڭ.'}
+> **AI ئىستراتېگىيىلىك يېتەكچىلىكى:** ${g.aiStrategicAdvice || noValue}
 `
   )
   .join('\n---\n\n')}
@@ -173,7 +181,7 @@ ${voiceMemos
   .map(
     (m, i) => `## ${i + 1}. 🎙️ ${m.title}
 - **سۆزلەنگەن ۋاقىت:** ${new Date(m.createdAt).toLocaleDateString()} (${m.durationSec}s)
-- **كاتېگورىيە:** ${m.category.toUpperCase()} | **خەتكۈشلەر:** ${m.tags.join(', ')}
+- **كاتېگورىيە:** ${String(m.category ?? noValue).toUpperCase()} | **خەتكۈشلەر:** ${m.tags.join(', ')}
 
 ### 🌟 خۇلاسە (Summary):
 ${m.summary}
@@ -196,7 +204,7 @@ ${m.actionItems.map((item) => `- [ ] ${item}`).join('\n')}
 ${knowledgeDocs
   .map(
     (doc, i) => `## ${i + 1}. 📄 ${doc.title}
-- **تىپى:** ${doc.fileType.toUpperCase()} | **تەۋەلىكى:** ${doc.tags.join(', ')}
+- **تىپى:** ${String(doc.fileType ?? noValue).toUpperCase()} | **تەۋەلىكى:** ${doc.tags.join(', ')}
 
 ### مەزمۇن يادروسى (Summary):
 ${doc.summary || noValue}
@@ -247,12 +255,12 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
   // silently include unrelated private tasks, notes or voice transcripts.
   function selectedData() {
     switch (selectedTemplate) {
-      case 'standup': return { standupRecords: standupRecords.slice(0, 1) };
-      case 'blueprint': return { blueprints: blueprints.map(({ files, ...b }) => ({ ...b, files: files.map(({ path, language }) => ({ path, language })) })) };
-      case 'knowledge': return { knowledgeDocs };
-      case 'okr': return { okrGoals };
-      case 'flashcards': return { flashcardDecks };
-      case 'voicememos': return { voiceMemos: voiceMemos.map(({ audioDataUrl, ...memo }) => memo) };
+      case 'standup': return { standupRecords: standupRecords.slice(0, 1).map(({id,date,mood,energyLevel,accomplished,tomorrowGoals,reportMarkdown,motivationalQuote})=>({id,date,mood,energyLevel,accomplished,tomorrowGoals,reportMarkdown,motivationalQuote})) };
+      case 'blueprint': return { blueprints: blueprints.map(({id,title,category,description,techStack,architectureDiagram,status,files})=>({id,title,category,description,techStack,architectureDiagram,status,files:files.map(({path,language})=>({path,language}))})) };
+      case 'knowledge': return { knowledgeDocs: knowledgeDocs.map(({id,title,fileType,content,summary,keyInsights,tags,uploadedAt,sizeKb})=>({id,title,fileType,content,summary,keyInsights,tags,uploadedAt,sizeKb})) };
+      case 'okr': return { okrGoals: okrGoals.map(({id,title,objective,quarter,status,keyResults,aiStrategicAdvice})=>({id,title,objective,quarter,status,aiStrategicAdvice,keyResults:keyResults.map(({id,title,currentValue,targetValue,unit,progressPercentage,milestones})=>({id,title,currentValue,targetValue,unit,progressPercentage,milestones:milestones.map(({id,title,completed})=>({id,title,completed}))}))})) };
+      case 'flashcards': return { flashcardDecks: flashcardDecks.map(({id,title,category,description,cards})=>({id,title,category,description,cards:cards.map(({id,front,back,hint,difficulty})=>({id,front,back,hint,difficulty}))})) };
+      case 'voicememos': return { voiceMemos: voiceMemos.map(({id,title,transcript,durationSec,createdAt,summary,actionItems,tags,category})=>({id,title,transcript,durationSec,createdAt,summary,actionItems,tags,category})) };
       default: return { totals: { tasks: tasks.length, completedTasks: tasks.filter(t => t.completed).length, events: events.length, habits: habits.length, knowledgeDocs: knowledgeDocs.length, blueprints: blueprints.length, flashcardDecks: flashcardDecks.length, voiceMemos: voiceMemos.length }, topGoals: okrGoals.slice(0,2).map(({title,objective,status}) => ({title,objective,status})) };
     }
   }
@@ -261,29 +269,39 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
   const visibleContent = format === 'json' ? jsonContent : docContent;
 
   const handleCopy = async () => {
-    setCopyError(false); setCopied(false);
+    invalidateCopy();
+    const seq = copySequence.current;
     try {
       await navigator.clipboard.writeText(visibleContent);
+      // Copy may complete after changing template or format. Never claim
+      // the newly visible document was copied by an older request.
+      if (seq!==copySequence.current) return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { setCopyError(true); }
+      copyTimer.current=setTimeout(() => {if(seq===copySequence.current)setCopied(false);},2000);
+    } catch { if(seq===copySequence.current)setCopyError(true); }
   };
 
   const handleDownload = () => {
-    if (format === 'pdf') { window.print(); return; }
-    const ext = format === 'json' ? 'json' : format === 'text' ? 'txt' : 'md';
-    const mime = format === 'json' ? 'application/json' : format === 'text' ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
-    const blob = new Blob([visibleContent], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `export-${selectedTemplate}-${Date.now()}.${ext}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setDownloadError(false);
+    if (format === 'pdf') { handlePrintPDF(); return; }
+    let url:string|null=null;
+    try {
+      const ext = format === 'json' ? 'json' : format === 'text' ? 'txt' : 'md';
+      const mime = format === 'json' ? 'application/json' : format === 'text' ? 'text/plain;charset=utf-8' : 'text/markdown;charset=utf-8';
+      const blob = new Blob([visibleContent], { type: mime });
+      url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `export-${selectedTemplate}-${Date.now()}.${ext}`;
+      document.body.append(link);
+      try { link.click(); } finally { link.remove(); }
+    } catch { setDownloadError(true); }
+    finally { if(url){const release=url;setTimeout(()=>URL.revokeObjectURL(release),1000);} }
   };
 
   const handlePrintPDF = () => {
-    window.print();
+    setDownloadError(false);
+    try { window.print(); } catch { setDownloadError(true); }
   };
 
   return (
@@ -312,7 +330,7 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               id="print-pdf-doc-btn"
               onClick={handlePrintPDF}
@@ -333,6 +351,8 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
         </div>
       </div>
 
+      <p className="text-xs text-neutral-600 dark:text-neutral-300">{language==='ug'?'ئېكسپورت ھۆججىتىدە تاللانغان شەخسىي خاتىرىلەر بولۇشى مۇمكىن. ھەمبەھىرلەشتىن بۇرۇن كۆرۈنۈشنى تەكشۈرۈڭ.':'The exported document may contain selected private records. Review the preview before sharing it.'}</p>
+      {downloadError && <p role="alert" className="p-3 text-red-700">{language==='ug'?'چۈشۈرۈش ياكى بېسىش مەغلۇپ بولدى؛ باشقا فورماتنى سىناڭ.':'Could not start download or printing; try another format.'}</p>}
       {/* Control Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Config Panel (4 cols) */}
@@ -358,7 +378,8 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
                 return (
                   <button
                     key={tpl.id}
-                    onClick={() => setSelectedTemplate(tpl.id as ExportTemplateType)}
+                    aria-pressed={isSelected}
+                    onClick={() => { invalidateCopy(); setSelectedTemplate(tpl.id as ExportTemplateType); }}
                     className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-xs font-medium transition-all text-start cursor-pointer ${
                       isSelected
                         ? 'bg-purple-50 dark:bg-purple-950/40 border border-purple-500/50 text-purple-700 dark:text-purple-300 font-bold'
@@ -388,7 +409,8 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
               ].map((fmt) => (
                 <button
                   key={fmt.id}
-                  onClick={() => setFormat(fmt.id as any)}
+                  aria-pressed={format===fmt.id}
+                  onClick={() => { invalidateCopy(); setFormat(fmt.id as typeof format); }}
                   className={`p-2.5 rounded-xl text-center font-medium transition-colors cursor-pointer border ${
                     format === fmt.id
                       ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
@@ -443,12 +465,12 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
               @media print {
                 html, body { margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; background: white !important; color: black !important; }
                 body > :not(#intil-print-root) { display: none !important; }
-                #intil-print-root { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; color: black !important; background: white !important; padding: 0 !important; margin: 0 !important; white-space: pre-wrap !important; word-wrap: break-word; overflow-wrap: break-word; }
+                #intil-print-root { display: block !important; position: static !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; color: black !important; background: white !important; padding: 0 !important; margin: 0 !important; white-space: pre-wrap !important; word-wrap: break-word; overflow-wrap: anywhere; }
               }
             `}</style>
             {createPortal(<div id="intil-print-root" lang={language} dir={isRTL ? 'rtl' : 'ltr'}>{visibleContent}</div>, document.body)}
             {/* Document Content View */}
-            <div id="intil-doc-print" className="p-8 max-h-[620px] overflow-y-auto font-sans leading-relaxed text-sm bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap selection:bg-purple-500/20">
+            <div id="intil-doc-print" className="p-8 max-h-[620px] overflow-y-auto font-sans leading-relaxed text-sm bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 whitespace-pre-wrap break-words [overflow-wrap:anywhere] selection:bg-purple-500/20">
               {visibleContent}
             </div>
           </div>

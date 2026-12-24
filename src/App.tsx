@@ -923,7 +923,7 @@ function WorkspaceApp() {
   ) => {
     const newH: HabitItem = {
       ...habit,
-      id: `habit-${Date.now()}`,
+      id: workspaceItemId('habit'),
       streak: 0,
       bestStreak: 0,
       completedDates: [],
@@ -939,13 +939,20 @@ function WorkspaceApp() {
   const handleAddTransaction = (tx: Omit<FinanceTransaction, 'id'>) => {
     const newTx: FinanceTransaction = {
       ...tx,
-      id: `tx-${Date.now()}`,
+      id: workspaceItemId('tx'),
     };
     setTransactions((prev) => [newTx, ...prev]);
   };
 
   const handleDeleteTransaction = (id: string) => {
     setTransactions((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const handleSaveBudgetGoal = (goal: BudgetGoal) => {
+    setBudgetGoals(prev => prev.some(g=>g.id===goal.id) ? prev.map(g=>g.id===goal.id?goal:g) : [...prev,goal]);
+  };
+  const handleDeleteBudgetGoal = (id:string) => {
+    setBudgetGoals(prev=>prev.filter(g=>g.id!==id));
   };
 
   // Task Handlers
@@ -955,7 +962,7 @@ function WorkspaceApp() {
       id: workspaceItemId('task'),
       createdAt: new Date().toISOString(),
     };
-    setTasks((prev) => [task, ...prev]);
+    setTasks((prev) => task.okrMilestoneSource && prev.some(t=>t.okrMilestoneSource===task.okrMilestoneSource) ? prev : [task, ...prev]);
   };
 
   const handleEditTask = (id:string, edits:TaskEdit) => {
@@ -1059,8 +1066,8 @@ function WorkspaceApp() {
     setMindMaps((prev) => [map, ...prev]);
   };
 
-  const handleUpdateMindMap = (map: MindMapItem) => {
-    setMindMaps((prev) => prev.map((m) => (m.id === map.id ? map : m)));
+  const handleUpdateMindMap = (id: string, update: (latest: MindMapItem) => MindMapItem) => {
+    setMindMaps((prev) => prev.map((m) => (m.id === id ? update(m) : m)));
   };
 
   const handleDeleteMindMap = (mapId: string) => {
@@ -1073,12 +1080,12 @@ function WorkspaceApp() {
   };
 
   const handleDeletePromptTemplate = (id: string) => {
-    setPromptTemplates((prev) => prev.filter((t) => t.id !== id));
+    setPromptTemplates((prev) => prev.filter((t) => t?.id !== id));
   };
 
   // Daily Standup CRUD
   const handleSaveStandupRecord = (rec: DailyStandupRecord) => {
-    setStandupHistory((prev) => [rec, ...prev.filter((r) => r.date !== rec.date)]);
+    setStandupHistory((prev) => [rec, ...prev.filter((r) => r.id !== rec.id)]);
   };
 
   // Voice Memos CRUD
@@ -1087,7 +1094,7 @@ function WorkspaceApp() {
   };
 
   const handleDeleteVoiceMemo = (id: string) => {
-    setVoiceMemos((prev) => prev.filter((m) => m.id !== id));
+    setVoiceMemos((prev) => prev.filter((m) => m?.id !== id));
   };
 
   // OKR Goals CRUD
@@ -1232,6 +1239,7 @@ function WorkspaceApp() {
         {activeTab === 'okrGoals' && (
           <OKRGoalsView
             okrGoals={okrGoals}
+            tasks={tasks}
             onAddGoal={handleAddOkrGoal}
             onUpdateGoal={handleUpdateOkrGoal}
             onDeleteGoal={handleDeleteOkrGoal}
@@ -1414,6 +1422,8 @@ function WorkspaceApp() {
             onDeleteHabit={handleDeleteHabit}
             onAddTransaction={handleAddTransaction}
             onDeleteTransaction={handleDeleteTransaction}
+            onSaveBudgetGoal={handleSaveBudgetGoal}
+            onDeleteBudgetGoal={handleDeleteBudgetGoal}
           />
         )}
 

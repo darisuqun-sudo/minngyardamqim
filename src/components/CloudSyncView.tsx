@@ -1,5 +1,5 @@
 import { accountStorage, vault, backupRestoreMessage, restoreWorkspaceBackup, type BackupRestoreOutcome } from '../accountVault';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Cloud,
   Download,
@@ -29,9 +29,25 @@ function readSnapshotHistory(): { items: CloudSyncSnapshot[]; valid: boolean } {
     if (raw === null) return { items: [], valid: true };
     const data: unknown = JSON.parse(raw);
     if (!Array.isArray(data) || !data.every(s => s && typeof s.id === 'string' && typeof s.timestamp === 'string' && Number.isFinite(s.dataSizeKb) && typeof s.rawJsonString === 'string' && s.itemCounts && ['tasks','sessions','events','notes','docs','habits'].every(k => Number.isFinite(s.itemCounts[k])))) return { items: [], valid: false };
+    if (new Set(data.map(s=>s.id)).size !== data.length) return { items: [], valid: false };
     return { items: data, valid: true };
   } catch { return { items: [], valid: false }; }
 }
+
+const sectionLabels: Record<string,[string,string]> = {
+  app_tasks:['ۋەزىپىلەر','Tasks'], app_notes:['خاتىرىلەر','Notes'], app_chat_sessions:['سۆھبەتلەر','Chat sessions'],
+  app_calendar_events:['كالېندار خاتىرىلىرى','Calendar events'], app_knowledge_docs:['بىلىم ھۆججەتلىرى','Knowledge documents'],
+  app_project_blueprints:['تۈر لايىھەلىرى','Project blueprints'], app_habits:['ئادەتلەر','Habits'],
+  app_transactions:['مالىيە خاتىرىلىرى','Transactions'], app_budget_goals:['مالىيە نىشانلىرى','Budget goals'],
+  app_flashcard_decks:['بىلىم كارتىلىرى','Flashcards'], app_mind_maps:['تەپەككۇر خەرىتىلىرى','Mind maps'],
+  app_prompt_templates:['تەلەپ قېلىپلىرى','Prompt templates'], app_standup_history:['كۈندىلىك دوكلاتلار','Daily reports'],
+  app_voice_memos:['ئاۋازلىق خاتىرىلەر','Voice memos'], app_okr_goals:['OKR نىشانلىرى','OKR goals'],
+  app_web_articles:['تور ماقالىلىرى','Web articles'], app_roadmap_phases:['يول خەرىتىسى','Roadmap'],
+  app_mindfulness_journal:['كەيپىيات خاتىرىلىرى','Mood journal'], app_morning_briefing:['ئەتىگەنلىك دوكلات','Morning briefing'],
+  app_lang:['تىل تەڭشىكى','Language preference (this device)'], app_theme_mode:['كۆرۈنۈش تەڭشىكى','Theme preference (this device)'],
+  gemini_selected_model:['مودېل تەڭشىكى','Model preference'], app_active_session_id:['ئاكتىپ سۆھبەت','Active chat'],
+};
+function sectionName(key:string,lang:AppLanguage) { return sectionLabels[key]?.[lang==='ug'?0:1] ?? key; }
 
 interface CloudSyncViewProps {
   lang: AppLanguage;
@@ -41,7 +57,6 @@ interface CloudSyncViewProps {
 
 export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   lang,
-  onOpenGoogleDriveModal,
   onResetDefaults,
 }) => {
   const isRTL = lang === 'ug' || lang === 'ar';
@@ -49,10 +64,16 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const [history] = useState(readSnapshotHistory);
   const [snapshots, setSnapshots] = useState(history.items);
   const [isExporting, setIsExporting] = useState(false);
+  const operation = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [historyLocked, setHistoryLocked] = useState(false);
+  const [readingFile, setReadingFile] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<BackupEntries | null>(null);
   const uploadSequence = useRef(0);
+  useEffect(()=>()=>{++uploadSequence.current;},[]);
   const [confirmReset, setConfirmReset] = useState(false);
 
   // WebDAV state
@@ -60,14 +81,22 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
   const [webdavUser, setWebdavUser] = useState<string>(() => accountStorage.getItem('app_webdav_user') || '');
   const [webdavStatus, setWebdavStatus] = useState(false);
 
+  const busy = isExporting || restoring || isSaving;
+  // One synchronous lock spans click handlers and awaited saves. React state
+  // alone cannot prevent rapid clicks from applying two stale history edits.
+  const begin = () => { if (operation.current) return false; operation.current = true; return true; };
+  const end = () => { operation.current = false; };
   const handleCreateSnapshot = async () => {
+    if (!begin()) return;
     setIsExporting(true); setImportStatus(null);
     let fullState: ReturnType<typeof collectLocalBackup>;
     try { fullState = collectLocalBackup(accountStorage); } catch {
       setImportStatus(lang === 'ug' ? 'زاپاسلاش مۇۋەپپەقىيەتلىك بولمىدى؛ سانلىق مەلۇمات ئۆزگەرمىدى.' : 'Backup could not be created. Existing data is unchanged.');
-      setIsExporting(false); return;
+      setIsExporting(false); end(); return;
     }
-    const jsonStr = JSON.stringify(fullState, null, 2);
+    // Keep the exact compact JSON validated by collectLocalBackup; pretty-printing
+    // can expand a valid near-limit archive beyond its own import size limit.
+    const jsonStr = JSON.stringify(fullState);
     const sizeKb = Math.round(new Blob([jsonStr]).size / 1024);
 
     const tasksCount = Array.isArray(fullState.data.app_tasks) ? fullState.data.app_tasks.length : 0;
@@ -78,7 +107,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
     const habitsCount = Array.isArray(fullState.data.app_habits) ? fullState.data.app_habits.length : 0;
 
     const newSnapshot: CloudSyncSnapshot = {
-      id: `snapshot-${Date.now()}`,
+      id: `snapshot-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`,
       timestamp: new Date().toISOString(),
       deviceLabel: navigator.userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop Browser',
       version: '3.1',
@@ -94,68 +123,104 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
       rawJsonString: jsonStr,
     };
 
-    const nextSnapshots = [newSnapshot, ...snapshots];
+    let historyWritten = false;
     try {
-      if (!history.valid || snapshots.length >= 10) throw Error('History unavailable or full');
+      const current = readSnapshotHistory();
+      if (historyLocked || !current.valid || current.items.length >= 10) throw Error('History unavailable or full');
+      const nextSnapshots = [newSnapshot, ...current.items];
       accountStorage.setItem('app_sync_snapshots', JSON.stringify(nextSnapshots));
+      historyWritten = true;
       if (!await vault().flush()) throw Error('Snapshot save not confirmed');
       setSnapshots(nextSnapshots);
     } catch {
+      // A successful in-memory write followed by failed disk confirmation is
+      // uncertain. Freeze history mutations rather than overwrite stale rows.
+      if (historyWritten) setHistoryLocked(true);
       setImportStatus(lang === 'ug' ? 'يەرلىك نۇسخا تىزىملىكىگە ساقلاش جەزملەشمىدى؛ بۇرۇنقى نۇسخىلارنى ئۆچۈرمىدۇق. چۈشۈرۈلگەن JSON ھۆججىتىنى ساقلاڭ.' : 'Local snapshot save was not confirmed (history unavailable or full). Keep the downloaded JSON file; older snapshots were not removed.');
     }
 
-    // Trigger file download
-    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `SmartAI_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-    setTimeout(() => setIsExporting(false), 500);
+    // Trigger file download without leaving the tool locked if the browser
+    // does not support downloads or cannot allocate a Blob URL.
+    let url: string | null = null;
+    try {
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SmartAI_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a);
+      try { a.click(); } finally { a.remove(); }
+    } catch {
+      setImportStatus(lang==='ug'?'ھۆججەتنى چۈشۈرۈش مەغلۇپ بولدى؛ زاپاس ھالىتىنى تەكشۈرۈڭ.':'Download could not start; inspect the snapshot history before leaving.');
+    } finally {
+      if (url) { const release = url; setTimeout(() => URL.revokeObjectURL(release), 1000); }
+      setIsExporting(false); end();
+    }
   };
 
   const handleRestoreFromSnapshot = (rawJson: string) => {
-    setPendingRestore(null); setImportStatus(null);
+    setPendingRestore(null); setImportStatus(null); setConfirmReset(false); setConfirmDelete(null);
     try { setPendingRestore(parseLocalBackup(rawJson)); }
     catch { setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت ماس كەلمىدى؛ مەلۇمات ئۆزگەرمىدى.' : 'Invalid backup. No data was changed.'); }
   };
   const confirmRestore = async () => {
-    if (!pendingRestore || restoring) return;
-    setRestoring(true);
+    if (!pendingRestore || readingFile || !begin()) return;
+    ++uploadSequence.current; setRestoring(true);
     try {
       const outcome = await restoreWorkspaceBackup(pendingRestore);
       setImportStatus(backupRestoreMessage(outcome, lang));
-    } finally { setPendingRestore(null); setRestoring(false); }
+    } finally { setPendingRestore(null); setRestoring(false); end(); }
   };
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
-    if (!file || restoring) return;
+    if (!file || operation.current) return;
     const seq = ++uploadSequence.current;
-    setPendingRestore(null); setImportStatus(null);
+    setPendingRestore(null); setImportStatus(null); setConfirmReset(false); setConfirmDelete(null); setReadingFile(false);
     if (file.size > maxLocalBackupBytes) {
       setImportStatus(lang === 'ug' ? 'زاپاس ھۆججەت بەك چوڭ.' : 'Backup file is too large.');
       return;
     }
+    setReadingFile(true);
     try { const raw = await file.text(); if (seq === uploadSequence.current) handleRestoreFromSnapshot(raw); }
     catch { if (seq === uploadSequence.current) setImportStatus(lang === 'ug' ? 'ھۆججەت ئوقۇلمىدى.' : 'Could not read backup file.'); }
+    finally { if (seq === uploadSequence.current) setReadingFile(false); }
   };
 
   const handleDeleteSnapshot = async (id: string) => {
-    if (!history.valid || isExporting || restoring) return;
-    const next = snapshots.filter(s => s.id !== id);
-    try { accountStorage.setItem('app_sync_snapshots', JSON.stringify(next)); if (!await vault().flush()) throw Error('Save not confirmed'); setSnapshots(next); }
-    catch { setImportStatus(lang === 'ug' ? 'ئۆچۈرۈش جەزملەشمىدى.' : 'Snapshot deletion could not be confirmed.'); }
+    if (confirmDelete !== id || historyLocked || !begin()) return;
+    setIsSaving(true); setConfirmDelete(null); setImportStatus(null);
+    let written = false;
+    try {
+      const current = readSnapshotHistory();
+      if (!current.valid || !current.items.some(s=>s.id===id)) throw Error('History changed');
+      const next = current.items.filter(s => s.id !== id);
+      accountStorage.setItem('app_sync_snapshots', JSON.stringify(next)); written = true;
+      if (!await vault().flush()) throw Error('Save not confirmed');
+      setSnapshots(next);
+    } catch {
+      if (written) setHistoryLocked(true);
+      setImportStatus(lang === 'ug' ? 'ئۆچۈرۈش جەزملەشمىدى.' : 'Snapshot deletion could not be confirmed.');
+    } finally { setIsSaving(false); end(); }
   };
   const saveWebdavSettings = async () => {
-    setWebdavStatus(false);
+    if (!begin()) return;
+    setIsSaving(true); setWebdavStatus(false); setImportStatus(null);
+    let firstWritten=false;
     try {
       const url = webdavUrl.trim();
-      if (url && !['https:', 'http:'].includes(new URL(url).protocol)) throw Error('Invalid URL');
-      accountStorage.setItem('app_webdav_url', url); accountStorage.setItem('app_webdav_user', webdavUser.trim());
+      if (url) {
+        const endpoint = new URL(url);
+        if (!['https:', 'http:'].includes(endpoint.protocol) || endpoint.username || endpoint.password) throw Error('Invalid URL');
+      }
+      accountStorage.setItem('app_webdav_url', url); firstWritten=true;
+      accountStorage.setItem('app_webdav_user', webdavUser.trim());
       if (!await vault().flush()) throw Error('Save not confirmed'); setWebdavStatus(true);
-    } catch { setImportStatus(lang === 'ug' ? 'تەڭشەكنى ساقلىغىلى بولمىدى.' : 'Settings could not be saved. Check the URL and storage.'); }
+    } catch {
+      setImportStatus(firstWritten
+        ? (lang==='ug'?'تەڭشەك ساقلاش جەزملەشمىدى؛ بەزى قىممەتلەر ئۆزگەرگەن بولۇشى مۇمكىن. قايتا سىناشتىن بۇرۇن تەكشۈرۈڭ.':'Settings save was not confirmed. Some settings may have changed; inspect them before retrying.')
+        : (lang === 'ug' ? 'تەڭشەكنى ساقلىغىلى بولمىدى.' : 'Settings could not be saved. Check the URL (no embedded credentials) and storage.'));
+    }
+    finally { setIsSaving(false); end(); }
   };
 
   return (
@@ -181,38 +246,41 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={handleCreateSnapshot}
-              disabled={isExporting}
+              disabled={busy || readingFile || Boolean(pendingRestore) || Boolean(confirmDelete) || confirmReset}
               className="px-5 py-3 rounded-2xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-xs sm:text-sm shadow-lg shadow-black/10 flex items-center gap-2 transition-all cursor-pointer"
             >
               <Download className="w-4 h-4 text-indigo-600" />
               <span>{lang === 'ug' ? 'تولۇق زاپاسلاش (Full Backup .json)' : 'Create Backup'}</span>
             </button>
 
-            {onOpenGoogleDriveModal && (
-              <button
-                onClick={onOpenGoogleDriveModal}
-                className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm border border-white/20 flex items-center gap-2 transition-all cursor-pointer"
-              >
-                <Cloud className="w-4 h-4 text-sky-300" />
-                <span>Google Drive</span>
-              </button>
-            )}
+            <a
+              href="https://drive.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm border border-white/20 flex items-center gap-2 transition-all"
+            >
+              <Cloud className="w-4 h-4 text-sky-300" />
+              <span>{lang==='ug'?'Google Drive (قولدا يۈكلەش)':'Open Drive (manual upload)'}</span>
+            </a>
           </div>
         </div>
+        <p className="mt-4 text-xs leading-relaxed text-sky-100">{lang==='ug'?'چۈشۈرۈلگەن JSON ھۆججىتى شىفىرلانمىغان؛ شەخسىي مەزمۇن بار. پەقەت بىخەتەر ئورۇندا ساقلاڭ ۋە باشقىلارغا يوللىماڭ. Drive ئۇلىنىشى پەقەت بېكەتنى ئاچىدۇ؛ ھۆججەت ئاپتوماتىك يوللانمايدۇ.':'The downloaded JSON file is not encrypted and may contain private records. Store it securely; do not share it. The Drive link opens the site only; no file is uploaded automatically.'}</p>
       </div>
 
+      {historyLocked && <p role="alert" className="p-4 rounded-xl bg-amber-50 text-amber-900">{lang==='ug'?'نۇسخا تىزىملىكىنى ساقلاش جەزملەشمىدى. ھۆججەتنى ساقلاڭ، بەتنى يېڭىلاپ خاتىرىلەرنى تەكشۈرۈڭ.':'Snapshot history save was not confirmed. Keep the file and refresh to inspect saved records before changing the history again.'}</p>}
       {!history.valid && <p role="alert" className="p-4 rounded-xl bg-amber-50 text-amber-900">{lang === 'ug' ? 'كونا نۇسخا تىزىملىكىنى ئوقۇغىلى بولمىدى؛ ئەسلى نۇسخا ساق، يېڭى ھۆججەتنى چۈشۈرەلەيسىز.' : 'Old snapshot history could not be read. It has not been replaced; you can still download a new backup.'}</p>}
       {importStatus && (
-        <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm font-semibold text-indigo-900 dark:text-indigo-200 flex items-center justify-between">
+        <div role="status" className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm font-semibold text-indigo-900 dark:text-indigo-200 flex items-center justify-between">
           <span>{importStatus}</span>
-          <button onClick={() => setImportStatus(null)} className="text-slate-400 hover:text-slate-600">×</button>
+          <button aria-label={lang==='ug'?'ئۇقتۇرۇشنى تاقاش':'Dismiss notice'} onClick={() => setImportStatus(null)} className="text-slate-400 hover:text-slate-600">×</button>
         </div>
       )}
 
       {pendingRestore && <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 text-slate-900 p-4 space-y-3">
         <p>{lang === 'ug' ? pendingRestore.length + ' بۆلەك تەكشۈرۈلدى. تەستىقلىسىڭىز بۇ بۆلەكلەرنىڭ مەۋجۇت خاتىرىلىرى ئالماشتۇرۇلىدۇ؛ باشقا بۆلەكلەر ساقلىنىدۇ.' : pendingRestore.length + ' sections validated. Confirm to replace only these sections; omitted sections are preserved.'}</p>
-        <div className="flex gap-3"><button className="rounded-lg bg-indigo-700 text-white px-4 py-2" onClick={confirmRestore} disabled={restoring}>{lang === 'ug' ? 'ئەسلىگە كەلتۈرۈشنى تەستىقلاش' : 'Confirm restore'}</button>
-        <button className="rounded-lg border border-slate-400 px-4 py-2" onClick={() => { ++uploadSequence.current; setPendingRestore(null); }} disabled={restoring}>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button></div>
+        <ul className="list-disc list-inside text-sm break-words">{pendingRestore.map(([key])=><li key={key}>{sectionName(key,lang)}</li>)}</ul>
+        <div className="flex flex-wrap gap-3"><button className="rounded-lg bg-indigo-700 text-white px-4 py-2" onClick={confirmRestore} disabled={busy || readingFile}>{lang === 'ug' ? 'ئەسلىگە كەلتۈرۈشنى تەستىقلاش' : 'Confirm restore'}</button>
+        <button className="rounded-lg border border-slate-400 px-4 py-2" onClick={() => { ++uploadSequence.current; setPendingRestore(null); setReadingFile(false); }} disabled={busy}>{lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button></div>
       </section>}
       {/* Main Grid: Backup Actions & WebDAV Bridge */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -233,14 +301,16 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
             <label className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors bg-slate-50 dark:bg-slate-800/40">
               <FileJson className="w-8 h-8 text-indigo-500 stroke-1" />
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                {lang === 'ug' ? '.json ھۆججىتىنى سۆرەپ كىرىڭ ياكى چېكىپ تاللاڭ' : 'Click to select or drag .json backup'}
+                {lang === 'ug' ? '.json ھۆججىتىنى چېكىپ تاللاڭ' : 'Select .json backup'}
               </span>
               <span className="text-[10px] text-slate-400">JSON Full State Format</span>
               <input
                 type="file"
-                accept=".json"
+                accept=".json,application/json"
+                aria-label={lang==='ug'?'زاپاس JSON ھۆججىتى':'Backup JSON file'}
+                disabled={busy || Boolean(confirmDelete) || confirmReset}
                 onChange={handleFileUpload}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>
@@ -263,6 +333,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                 <input
                   type="text"
                   value={webdavUrl}
+                  disabled={isSaving}
                   onChange={(e) => {
                     setWebdavUrl(e.target.value);
                     setWebdavStatus(false);
@@ -277,6 +348,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                 <input
                   type="text"
                   value={webdavUser}
+                  disabled={isSaving}
                   onChange={(e) => {
                     setWebdavUser(e.target.value);
                     setWebdavStatus(false);
@@ -288,6 +360,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
               <button
                 onClick={saveWebdavSettings}
+                disabled={busy || readingFile || Boolean(pendingRestore) || Boolean(confirmDelete) || confirmReset}
                 className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 {webdavStatus ? (lang === 'ug' ? 'تەڭشەك ساقلاندى؛ ئۇلىنىش سىنالمىدى' : 'Settings saved; connection not tested') : (lang === 'ug' ? 'تەڭشەكنى ساقلاش' : 'Save settings only')}
@@ -337,19 +410,26 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
 
                   <div className="flex items-center gap-2 self-end sm:self-auto">
                     <button
-                      onClick={() => { ++uploadSequence.current; handleRestoreFromSnapshot(snap.rawJsonString); }} disabled={restoring}
+                      onClick={() => { ++uploadSequence.current; setReadingFile(false); handleRestoreFromSnapshot(snap.rawJsonString); }} disabled={busy || Boolean(confirmDelete) || confirmReset}
                       className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
                     >
                       {lang === 'ug' ? 'ئەسلىگە كەلتۈرۈش' : 'Restore'}
                     </button>
                     <button
-                      onClick={() => handleDeleteSnapshot(snap.id)}
+                      onClick={() => { setConfirmDelete(snap.id); setPendingRestore(null); setConfirmReset(false); }}
                       className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                      title="Delete" disabled={restoring || isExporting}
+                      title="Delete" aria-label={lang==='ug'?'نۇسخىنى ئۆچۈرۈش':'Delete snapshot'} disabled={busy || readingFile || historyLocked || Boolean(pendingRestore) || Boolean(confirmDelete) || confirmReset}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
+                  {confirmDelete === snap.id && <div role="alert" className="space-y-2 text-red-700 dark:text-red-300">
+                    <p>{lang==='ug'?'بۇ يەرلىك نۇسخىنى ئۆچۈرەمسىز؟ ئەسلى خاتىرىلەر ۋە چۈشۈرۈلگەن ھۆججەتلەر ئۆچمەيدۇ.':'Delete this local snapshot? Workspace records and downloaded files are not removed.'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button className="px-3 py-2 rounded-lg bg-red-700 text-white" disabled={busy} onClick={()=>void handleDeleteSnapshot(snap.id)}>{lang==='ug'?'ئۆچۈرۈشنى تەستىقلاش':'Confirm delete snapshot'}</button>
+                      <button className="px-3 py-2 rounded-lg border" disabled={busy} onClick={()=>setConfirmDelete(null)}>{lang==='ug'?'بىكار قىلىش':'Cancel'}</button>
+                    </div>
+                  </div>}
                 </div>
               ))}
             </div>
@@ -367,12 +447,12 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
       </div>
       <section id="private-workspace-reset" className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
         <h3 className="font-semibold text-sm">{{ug:'شەخسىي خاتىرىلەرنى تازىلاش', en:'Clear local workspace', tr:'Kişisel çalışma alanını temizle', ar:'مسح مساحة العمل الشخصية'}[lang]}</h3>
-        {!confirmReset ? <button disabled={restoring || isExporting || Boolean(pendingRestore)} onClick={()=>setConfirmReset(true)} className="rounded-lg px-3 py-2 text-xs text-red-700 dark:text-red-300 border border-red-200">{{ug:'يەرلىك خىزمەت خاتىرىلىرىنى تازىلاش',en:'Clear local workspace',tr:'Kayıtları temizle',ar:'مسح السجلات'}[lang]}</button> :
+        {!confirmReset ? <button disabled={busy || readingFile || Boolean(pendingRestore) || Boolean(confirmDelete)} onClick={()=>setConfirmReset(true)} className="rounded-lg px-3 py-2 text-xs text-red-700 dark:text-red-300 border border-red-200">{{ug:'يەرلىك خىزمەت خاتىرىلىرىنى تازىلاش',en:'Clear local workspace',tr:'Kayıtları temizle',ar:'مسح السجلات'}[lang]}</button> :
           <div role="alert" className="space-y-2 text-sm text-red-700 dark:text-red-300">
             <p>{{ug:'ئاۋۋال زاپاس نۇسخا ئېلىڭ. پەقەت ئۆزىڭىزنىڭ خىزمەت خاتىرىلىرى تازىلىنىدۇ؛ دەرس نومۇرى، ھېسابات ۋە زاپاس نۇسخىلار ساقلىنىدۇ.',en:'Download a backup first. This clears your workspace records only; course progress, account and backups are preserved.',tr:'Önce yedek indirin. Yalnızca kendi çalışma kayıtlarınız silinir; ders ilerlemesi, hesap ve yedekler korunur.',ar:'نزّل نسخة احتياطية أولاً. تُمسح سجلات عملك فقط وتبقى الحسابات والتقدم الدراسي والنسخ الاحتياطية.'}[lang]}</p>
             <div className="flex flex-wrap gap-2">
-              <button disabled={restoring || isExporting || Boolean(pendingRestore)} className="px-3 py-2 rounded-lg bg-red-700 text-white"
-                onClick={async()=>{setRestoring(true);setConfirmReset(false);try{setImportStatus(backupRestoreMessage(await onResetDefaults(),lang));}catch{setImportStatus(backupRestoreMessage('rejected',lang));}finally{setRestoring(false);}}}>
+              <button disabled={busy || readingFile || Boolean(pendingRestore) || Boolean(confirmDelete)} className="px-3 py-2 rounded-lg bg-red-700 text-white"
+                onClick={async()=>{if(!begin())return; ++uploadSequence.current;setRestoring(true);setConfirmReset(false);try{setImportStatus(backupRestoreMessage(await onResetDefaults(),lang));}catch{setImportStatus(backupRestoreMessage('rejected',lang));}finally{setRestoring(false);end();}}}>
                 {{ug:'تازىلاشنى تەستىقلاش',en:'Confirm clear workspace',tr:'Temizlemeyi onayla',ar:'تأكيد المسح'}[lang]}</button>
               <button onClick={()=>setConfirmReset(false)} className="px-3 py-2 rounded-lg border">{{ug:'بىكار قىلىش',en:'Cancel',tr:'İptal',ar:'إلغاء'}[lang]}</button>
             </div>

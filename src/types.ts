@@ -167,6 +167,7 @@ export interface TaskItem {
   repeatEnabled?: boolean; // Legacy repeat labels are not activated silently.
   repeatSeriesId?: string;
   repeatFromTaskId?: string;
+  okrMilestoneSource?: string; // Prevent duplicate tasks transferred from a given OKR milestone.
   repeatAnchorDay?: number;
   estimatedMinutes?: number;
   subtasks?: { id: string; title: string; done: boolean }[];
@@ -371,6 +372,7 @@ export interface VoiceMemo {
   title: string;
   transcript: string;
   audioDataUrl?: string;
+  analysisStatus?: 'ai' | 'local' | 'failed';
   durationSec: number;
   createdAt: string;
   summary: string;

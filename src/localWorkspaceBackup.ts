@@ -16,7 +16,7 @@ const modelIds = new Set([...GEMINI_MODELS.map(m => m.id), 'gemini-flash-latest'
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === 'string';
 const strings = (v: unknown) => Array.isArray(v) && v.every(str);
-const goodJournal = (v: unknown) => Array.isArray(v) && v.every(x => obj(x) && str(x.id) && str(x.timestamp) && str(x.dateStr) && [1,2,3,4,5].includes(x.moodLevel as number) && ['calm','energized','tired','stressed','focused','grateful'].includes(x.moodTag as string) && strings(x.gratitudeNotes) && str(x.reflectionText) && (x.aiEmpathyMessage === undefined || str(x.aiEmpathyMessage)));
+const goodJournal = (v: unknown) => Array.isArray(v) && v.every(x => obj(x) && str(x.id) && str(x.timestamp) && str(x.dateStr) && [1,2,3,4,5].includes(x.moodLevel as number) && ['calm','energized','tired','stressed','focused','grateful'].includes(x.moodTag as string) && strings(x.gratitudeNotes) && str(x.reflectionText) && (x.aiEmpathyMessage === undefined || str(x.aiEmpathyMessage))) && new Set(v.map(x=>x.id)).size===v.length;
 const goodBriefing = (v: unknown) => obj(v) && ['date','greeting','weatherOrVibe','dailyWisdomQuote','calendarSummary','aiEnergyRecommendation','generatedAt'].every(k=>str(v[k])) && Array.isArray(v.top3Priorities) && v.top3Priorities.every(x=>obj(x)&&str(x.id)&&str(x.title)&&typeof x.done==='boolean');
 const valid = (key: string, v: unknown) => {
   if (Object.prototype.hasOwnProperty.call(fields,key)) return isWorkspaceBackup({[fields[key as keyof typeof fields]]:v});
@@ -33,6 +33,8 @@ const valid = (key: string, v: unknown) => {
 
 export type BackupEntries = ReadonlyArray<readonly [string, string]>;
 export const maxLocalBackupBytes = 16 * 1024 * 1024;
+// Match account-vault-v3.js per-record limit, before offering confirmation.
+const maxRecordBytes = 8 * 1024 * 1024;
 export function parseLocalBackup(raw: string): BackupEntries {
   if (new TextEncoder().encode(raw).byteLength > maxLocalBackupBytes) throw new Error('Backup too large');
   const parsed: unknown = JSON.parse(raw);
@@ -58,7 +60,9 @@ export function parseLocalBackup(raw: string): BackupEntries {
     const key = parsed.version === '3.0' ? legacy.get(original) ?? original : original;
     if(!allowed.has(key)||seen.has(key)||!valid(key,v)) throw new Error('Invalid backup section');
     seen.add(key);
-    entries.push([key, key === 'gemini_selected_model' ? normalizeSavedChatModel(v) : (preferences as readonly string[]).includes(key) ? v as string : JSON.stringify(v)]);
+    const value = key === 'gemini_selected_model' ? normalizeSavedChatModel(v) : (preferences as readonly string[]).includes(key) ? v as string : JSON.stringify(v);
+    if (new TextEncoder().encode(value).byteLength > maxRecordBytes) throw new Error('Backup section too large');
+    entries.push([key,value]);
   }
   if(!entries.length) throw new Error('Empty backup');
   return entries;

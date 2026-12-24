@@ -1,5 +1,6 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CONTRACT_TITLE_LIMIT, CONTRACT_PARTY_LIMIT, CONTRACT_TERMS_LIMIT, validContractInput } from '../utils/creationToolInputs';
 import {
   FileText,
   Briefcase,
@@ -28,7 +29,14 @@ interface ContractBuilderViewProps {
 }
 
 export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }) => {
-  const isRTL = lang === 'ug' || lang === 'ar';
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { activeRequest.current?.abort(); activeRequest.current = null; }, []);
+  const c = {
+    ug: {privacy:'AI تەلىپىدىكى ماۋزۇ، تەرەپلەر ۋە شەرتلەر Gemini غا يوللىنىدۇ. ھەقىقىي ئىسىم ياكى مەخپىي ئۇچۇر يوللىماڭ.',warning:'بۇ پەقەت AI تەييارلىغان لايىھە؛ ئىمزا قويۇشتىن بۇرۇن يەرلىك قانۇن ۋە مۇتەخەسسىس بىلەن تەكشۈرۈڭ. ئاپتوماتىك ساقلانمايدۇ، لازىم بولسا چۈشۈرۈۋېلىڭ.',old:'بۇ ئالدىنقى تەلەپنىڭ لايىھىسى؛ ھازىرقى پارامېتىرلار تېخى ئىجرا قىلىنمىدى.',invalid:'ماۋزۇ ۋە شەرتلەرنى كىرگۈزۈڭ.',cancel:'كۈتۈشنى توختىتىش',edited:'تەھرىرلەنگەن لايىھە؛ AI خۇلاسىسى ئەسلى نەتىجىگە تەۋە.'},
+    en: {privacy:'AI generation sends the title, parties and terms to Gemini. Use placeholders instead of real names or confidential information.',warning:'AI draft only. Verify applicable law with a qualified professional before signing. Drafts are not automatically saved; download a copy to keep.',old:'This draft is from the previous request; the current parameters have not been generated.',invalid:'Enter a document title and terms.',cancel:'Cancel waiting',edited:'Edited draft; the AI summary refers to the original response.'},
+    tr: {privacy:'AI üretimi başlığı, tarafları ve koşulları Gemini’ye gönderir. Gerçek isim veya gizli bilgi yerine yer tutucu kullanın.',warning:'Yalnızca AI taslağıdır. İmzadan önce yerel hukuku bir uzmanla doğrulayın. Otomatik kaydedilmez; saklamak için indirin.',old:'Bu önceki isteğin taslağıdır; güncel parametreler henüz işlenmedi.',invalid:'Belge başlığı ve koşulları girin.',cancel:'Beklemeyi iptal et',edited:'Düzenlenen taslak; AI özeti ilk yanıta aittir.'},
+    ar: {privacy:'يرسل التوليد العنوان والأطراف والشروط إلى Gemini. استخدم أسماء بديلة ولا ترسل معلومات سرية.',warning:'مسودة AI فقط. راجع القانون المحلي مع مختص قبل التوقيع. لا تحفظ المسودة آلياً؛ نزّل نسخة للاحتفاظ بها.',old:'هذه مسودة الطلب السابق؛ لم تعالج المعطيات الحالية بعد.',invalid:'أدخل عنوان المستند وشروطه.',cancel:'إلغاء الانتظار',edited:'مسودة معدلة؛ يشير ملخص AI إلى الرد الأصلي.'},
+  }[lang];
 
   const [toolError, setToolError] = useState(false);
   const [selectedType, setSelectedType] = useState<ContractType>('job');
@@ -45,6 +53,18 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
   const [copied, setCopied] = useState<boolean>(false);
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const [editableMarkdown, setEditableMarkdown] = useState<string>('');
+  const [generatedInput, setGeneratedInput] = useState('');
+  const categoryTerms = useRef<Partial<Record<ContractType, {title: string; terms: string}>>>({});
+  const input = {type: selectedType, title: docTitle, parties: {partyA, partyB}, keyTerms, language: targetDocLang};
+  const inputFingerprint = JSON.stringify(input);
+  const cancelGeneration = () => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setIsGenerating(false);
+    setToolError(false);
+  };
+  const updateInput = (update: () => void) => { cancelGeneration(); update(); };
+  const draftIsEdited = !!generatedDoc && generatedDoc.documentMarkdown !== editableMarkdown;
 
   const contractCategories: {
     type: ContractType;
@@ -105,36 +125,44 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
   ];
 
   const handleSelectCategory = (cat: typeof contractCategories[0]) => {
+    if (cat.type === selectedType) return;
+    cancelGeneration();
+    categoryTerms.current[selectedType] = {title: docTitle, terms: keyTerms};
+    const previous = categoryTerms.current[cat.type];
     setSelectedType(cat.type);
-    setDocTitle(cat.defaultTitleUg);
-    setKeyTerms(cat.defaultTermsUg);
+    setDocTitle(previous?.title ?? cat.defaultTitleUg);
+    setKeyTerms(previous?.terms ?? cat.defaultTermsUg);
   };
 
   const handleGenerateContract = async () => {
+    if (activeRequest.current || !validContractInput(input)) return;
+    const request = new AbortController();
+    activeRequest.current = request;
     setToolError(false);
     setIsGenerating(true);
     try {
       const res = await fetch('/api/contract/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: selectedType,
-          title: docTitle,
-          parties: { partyA, partyB },
-          keyTerms,
-          language: targetDocLang,
-        }),
+        body: inputFingerprint,
+        signal: request.signal,
       });
-
       const data = await readToolResult(res, 'contract/generate');
+      if (activeRequest.current !== request) return;
       setGeneratedDoc(data);
       setGeneratedLanguage(targetDocLang);
-      setEditableMarkdown(data.documentMarkdown || '');
+      setGeneratedInput(inputFingerprint);
+      setEditableMarkdown(data.documentMarkdown);
       setIsEditing(false);
-    } catch (err) {
-      setToolError(true);
+      setCopied(false);
+      setCopyFailed(false);
+    } catch {
+      if (activeRequest.current === request && !request.signal.aborted) setToolError(true);
     } finally {
-      setIsGenerating(false);
+      if (activeRequest.current === request) {
+        activeRequest.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -209,16 +237,17 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
             <p className="mt-2 text-sm text-blue-100 max-w-2xl leading-relaxed">
               {lang === 'ug'
                 ? 'خىزمەت توختىمى، مەخپىيەتلىك كېلىشىمى (NDA)، رەسمىي ئىلتىماس، سودا تەكلىپنامىسى ۋە كەسپىي تەرجىمىھاللارنى بىر نەچچە سېكۇنتتا قېلىپلاشقان كەسپىي تىل بىلەن ھازىرلاڭ.'
-                : 'Draft legally structured employment contracts, NDAs, formal petitions, business proposals, and CVs instantly with AI legal precision.'}
+                : 'Prepare reviewable drafts of common contracts, formal petitions, proposals and CVs.'}
             </p>
           </div>
 
           {/* Target Language Toggle for Document */}
-          <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-1.5 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 self-start md:self-auto">
             {(['ug', 'tr', 'en', 'ar'] as const).map((lKey) => (
               <button
                 key={lKey}
-                onClick={() => setTargetDocLang(lKey)}
+                aria-pressed={targetDocLang === lKey}
+                onClick={() => { if (lKey !== targetDocLang) updateInput(() => setTargetDocLang(lKey)); }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   targetDocLang === lKey ? 'bg-white text-slate-900 shadow-md font-bold' : 'text-white/80 hover:bg-white/20'
                 }`}
@@ -237,6 +266,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
             return (
               <button
                 key={cat.type}
+                aria-pressed={isSelected}
                 onClick={() => handleSelectCategory(cat)}
                 className={`p-3 rounded-2xl text-xs font-bold transition-all flex flex-col items-center gap-2 cursor-pointer ${
                   isSelected
@@ -252,10 +282,13 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
         </div>
       </div>
 
+      <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs space-y-1 [overflow-wrap:anywhere]">
+        <p>{c.warning}</p><p>{c.privacy} <a href="/privacy.html" className="underline" target="_blank" rel="noopener noreferrer">{lang === 'ug' ? 'مەخپىيەتلىك' : 'Privacy'}</a></p>
+      </div>
       {/* Main Drafting Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Form Controls */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
           <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Edit3 className="w-4 h-4 text-indigo-600" />
@@ -268,13 +301,15 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
           {/* Title */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label htmlFor="contract-title" className="text-xs font-bold text-slate-700 dark:text-slate-300">
               {lang === 'ug' ? 'ھۆججەت ماۋزۇسى:' : 'Document Title:'}
             </label>
             <input
               type="text"
+              id="contract-title"
+              maxLength={CONTRACT_TITLE_LIMIT}
               value={docTitle}
-              onChange={(e) => setDocTitle(e.target.value)}
+              onChange={(e) => updateInput(() => setDocTitle(e.target.value))}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
@@ -282,27 +317,31 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
           {/* Parties */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+              <label htmlFor="contract-party-a" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                 <Building className="w-3.5 h-3.5 text-indigo-500" />
                 <span>{lang === 'ug' ? '1-تەرەپ (تەكلىپچى):' : 'Party A (Issuer):'}</span>
               </label>
               <input
                 type="text"
-                value={partyA}
-                onChange={(e) => setPartyA(e.target.value)}
+                id="contract-party-a"
+              maxLength={CONTRACT_PARTY_LIMIT}
+              value={partyA}
+                onChange={(e) => updateInput(() => setPartyA(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+              <label htmlFor="contract-party-b" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                 <User className="w-3.5 h-3.5 text-violet-500" />
                 <span>{lang === 'ug' ? '2-تەرەپ (قوبۇللىغۇچى):' : 'Party B (Recipient):'}</span>
               </label>
               <input
                 type="text"
-                value={partyB}
-                onChange={(e) => setPartyB(e.target.value)}
+                id="contract-party-b"
+              maxLength={CONTRACT_PARTY_LIMIT}
+              value={partyB}
+                onChange={(e) => updateInput(() => setPartyB(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -310,13 +349,15 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
           {/* Terms & Details */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label htmlFor="contract-terms" className="text-xs font-bold text-slate-700 dark:text-slate-300">
               {lang === 'ug' ? 'يادرولۇق شەرتلەر ۋە ئالاھىدە مەزمۇنلار:' : 'Core Clauses & Special Terms:'}
             </label>
             <textarea
               rows={5}
+              id="contract-terms"
+              maxLength={CONTRACT_TERMS_LIMIT}
               value={keyTerms}
-              onChange={(e) => setKeyTerms(e.target.value)}
+              onChange={(e) => updateInput(() => setKeyTerms(e.target.value))}
               placeholder={lang === 'ug' ? 'مائاش، مۇددەت، تۆلەم، قوشۇمچە تەلەپلەرنى يېزىڭ...' : 'Specify compensation, duration, obligations...'}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
             />
@@ -325,7 +366,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
           {/* Generate Button */}
           <button
             onClick={handleGenerateContract}
-            disabled={isGenerating}
+            disabled={isGenerating || !validContractInput(input)}
             className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-md shadow-indigo-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {isGenerating ? (
@@ -340,21 +381,23 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
               </>
             )}
           </button>
+          {!validContractInput(input) && <p className="text-xs text-amber-700">{c.invalid}</p>}
+          {isGenerating && <button type="button" onClick={cancelGeneration} className="w-full text-xs underline">{c.cancel}</button>}
         </div>
 
         {/* Right Column: Live Document Preview */}
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[500px]">
+        <div className="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs flex flex-col justify-between space-y-4 min-h-[500px]">
           <div>
             {/* Action Bar */}
             <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-indigo-600" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white [overflow-wrap:anywhere]">
                   {generatedDoc?.title || (lang === 'ug' ? 'ھۆججەت كۆرۈنۈشى' : 'Document Preview')}
                 </h3>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   disabled={!generatedDoc}
                   onClick={() => setIsEditing(!isEditing)}
@@ -401,7 +444,9 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
 
             {/* Document Body */}
             {generatedDoc ? (
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 space-y-4 min-w-0 [overflow-wrap:anywhere]">
+                {generatedInput !== inputFingerprint && <p role="status" className="text-xs text-amber-700" data-contract-previous>{c.old}</p>}
+                {draftIsEdited && <p className="text-xs text-slate-500">{c.edited}</p>}
                 {generatedDoc.summary && (
                   <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
                     <span className="font-bold text-indigo-600 dark:text-indigo-400">💡 {lang === 'ug' ? 'خۇلاسە:' : 'Summary:'} </span>
@@ -413,7 +458,8 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
                   <textarea
                     rows={18}
                     value={editableMarkdown}
-                    onChange={(e) => setEditableMarkdown(e.target.value)}
+                    onChange={(e) => { cancelGeneration(); setEditableMarkdown(e.target.value); setCopied(false); }}
+                    dir={generatedLanguage === 'ug' || generatedLanguage === 'ar' ? 'rtl' : 'ltr'}
                     className="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 ) : (

@@ -19,6 +19,7 @@ SCRIPTS = [
     "coding-deep-browser.py",
     "image-studio-deep-browser.py",
     "creation-tools-browser-fixture.py",
+    "creation-tools-populated-mobile.py",
     "planning-tools-browser.py",
     "personal-tools-browser.py",
     "export-backup-browser.py",
@@ -30,6 +31,10 @@ SCRIPTS = [
     "privacy-browser.py",
     "offline-route-browser.py",
     "chat-redesign-browser.py",
+    "tool11-13-deep-browser.py",
+    "okr-standup-mindmap-deep-browser.py",
+    "flashcard-finance-focus-deep-browser.py",
+    "private-tools-deep-browser.py",
 ]
 
 def main():

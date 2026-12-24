@@ -1,4 +1,6 @@
 import { localDay, storedLocalDay } from '../utils/workspaceDates';
+import { workspaceItemId } from '../utils/taskManagement';
+import { readToolResult, validStandupRequest } from '../utils/toolResults';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   ClipboardList,
@@ -35,6 +37,11 @@ interface DailyStandupViewProps {
   onOpenMorningBriefing?:()=>void;
 }
 
+const moodLabels: Record<DailyStandupRecord['mood'], [string,string]> = {
+  great:['ناھايىتى ياخشى','Great'], good:['ياخشى','Good'], neutral:['ئادەتتىكىدەك','Neutral'],
+  tired:['ھېرىغىن','Tired'], stressed:['بېسىم بار','Stressed'],
+};
+
 export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   lang,
   tasks,
@@ -48,8 +55,10 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   const [energyLevel, setEnergyLevel] = useState<number>(5);
   const [userNotes, setUserNotes] = useState<string>('');
   const [reportError, setReportError] = useState(false);
+  const [requestTooLarge, setRequestTooLarge] = useState(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [reportDate, setReportDate] = useState(standupHistory[0]?.date || localDay());
+  const [reportId, setReportId] = useState(standupHistory[0]?.id || '');
   const [copyError, setCopyError] = useState(false);
   const [currentReport, setCurrentReport] = useState<string | null>(
     standupHistory[0]?.reportMarkdown || null
@@ -59,16 +68,21 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   );
   const [copied, setCopied] = useState<boolean>(false);
   const requestRef = useRef<AbortController | null>(null);
+  const copySequence = useRef(0);
+  const clearCopy = () => { copySequence.current++; setCopied(false); setCopyError(false); };
   // A report request belongs to the current tool/language. History selection,
   // language changes and leaving the tool cancel it before it can save or
   // replace the user's selected report.
   useLayoutEffect(() => {
     setIsGenerating(false);
     setReportError(false);
+    setRequestTooLarge(false);
+    clearCopy();
     return () => {
       const active = requestRef.current;
       requestRef.current = null;
       active?.abort();
+      copySequence.current++;
     };
   }, [lang]);
 
@@ -78,6 +92,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
     active?.abort();
     setIsGenerating(false);
     setReportError(false);
+    setRequestTooLarge(false);
   };
 
   const todayStr = localDay();
@@ -86,10 +101,68 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
   const habitsDone = habits.filter((h) => h.completedDates.includes(todayStr));
   const eventsDone = events.filter((e) => e.date === todayStr && e.completed);
 
+  const snapshot = () => {
+    const date = localDay();
+    return {
+      date, mood, energyLevel, userNotes: userNotes.trim(),
+      completed: tasks.filter(t => t.completed && storedLocalDay(t.completedAt) === date).map(t => t.title),
+      pending: tasks.filter(t => !t.completed).map(t => t.title),
+      habits: habits.filter(h => h.completedDates.includes(date)).map(h => h.title),
+      events: events.filter(e => e.date === date && e.completed).map(e => e.title),
+    };
+  };
+  const saveReport = (s: ReturnType<typeof snapshot>, reportMarkdown: string, quote: string) => {
+    const record: DailyStandupRecord = {
+      id: workspaceItemId('standup'),
+      date: s.date,
+      mood: s.mood,
+      energyLevel: s.energyLevel,
+      accomplished: s.completed,
+      blockers: [],
+      tomorrowGoals: s.pending.slice(0,3),
+      reportMarkdown,
+      motivationalQuote: quote,
+      userNotes: s.userNotes,
+      createdAt: new Date().toISOString(),
+    };
+    clearCopy();
+    setReportDate(record.date);
+    setReportId(record.id);
+    setCurrentReport(reportMarkdown);
+    setCurrentQuote(quote);
+    onSaveStandup(record);
+  };
+  const saveLocalStandup = () => {
+    // No AI, no external request. Only the user's recorded facts, not guesses.
+    cancelGeneration();
+    const s = snapshot();
+    const none = lang === 'ug' ? 'خاتىرە يوق' : 'Nothing recorded';
+    const list = (items: string[]) => items.length ? items.map(v=>'- '+v).join('\n') : none;
+    const labels = lang === 'ug'
+      ? ['يەرلىك كۈندىلىك خۇلاسە (AI ئىشلىتىلمىدى)', 'تاماملانغان ۋەزىپىلەر', 'ئورۇنلانغان ئادەتلەر', 'تاماملانغان پىلانلار', 'قالغان ۋەزىپىلەر', 'روھىي كەيپىيات', 'ئېنېرگىيە', 'خاتىرە']
+      : ['Local daily report (no AI)', 'Completed tasks', 'Completed habits', 'Completed calendar events', 'Pending tasks', 'Mood', 'Energy', 'Notes'];
+    const moodLabel = moodLabels[s.mood][lang === 'ug' ? 0 : 1];
+    const reportMarkdown = [
+      '# '+labels[0], '## '+labels[1]+'\n'+list(s.completed),
+      '## '+labels[2]+'\n'+list(s.habits), '## '+labels[3]+'\n'+list(s.events),
+      '## '+labels[4]+'\n'+list(s.pending), labels[5]+': '+moodLabel,
+      labels[6]+': '+s.energyLevel+' / 5', '## '+labels[7]+'\n'+(s.userNotes || none),
+    ].join('\n\n');
+    saveReport(s, reportMarkdown, '');
+  };
+
   const handleGenerateStandup = async () => {
     if (requestRef.current) return;
+    const s = snapshot();
+    const body = {completedTasks:s.completed,pendingTasks:s.pending,habitsDone:s.habits,eventsDone:s.events,mood:s.mood,energyLevel:s.energyLevel,language:lang,userNotes:s.userNotes};
+    if(!validStandupRequest(body)){
+      setReportError(false);
+      setRequestTooLarge(true);
+      return;
+    }
     const controller = new AbortController();
     requestRef.current = controller;
+    setRequestTooLarge(false);
     setIsGenerating(true);
     setReportError(false);
     try {
@@ -97,50 +170,14 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          completedTasks: completedTasks.map((t) => t.title),
-          pendingTasks: pendingTasks.map((t) => t.title),
-          habitsDone: habitsDone.map((h) => h.title),
-          eventsDone: eventsDone.map((e) => e.title),
-          mood,
-          energyLevel,
-          language: lang,
-          userNotes,
-        }),
+        body: JSON.stringify(body),
       });
 
-      if (!res.ok) throw new Error("AI report unavailable");
-      const data = await res.json();
+      const data = await readToolResult(res, 'generate-standup');
       if (requestRef.current !== controller || controller.signal.aborted) return;
-      if (typeof data.reportMarkdown !== "string" || !data.reportMarkdown.trim() || typeof data.motivationalQuote !== "string") throw new Error("Invalid AI report");
-      const reportMarkdown = data.reportMarkdown || '';
-      const quote = data.motivationalQuote || '';
-
-      setCopied(false);
-      setCopyError(false);
-      setReportDate(todayStr);
-      setCurrentReport(reportMarkdown);
-      setCurrentQuote(quote);
-
-      const newRecord: DailyStandupRecord = {
-        id: `standup-${Date.now()}`,
-        date: todayStr,
-        mood,
-        energyLevel,
-        accomplished: completedTasks.map((t) => t.title),
-        blockers: [],
-        tomorrowGoals: pendingTasks.map((t) => t.title).slice(0, 3),
-        reportMarkdown,
-        motivationalQuote: quote,
-        userNotes,
-        createdAt: new Date().toISOString(),
-      };
-
-      onSaveStandup(newRecord);
+      saveReport(s, data.reportMarkdown, data.motivationalQuote);
     } catch {
-      if (requestRef.current === controller && !controller.signal.aborted) {
-        setReportError(true);
-      }
+      if (requestRef.current === controller && !controller.signal.aborted) setReportError(true);
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -151,12 +188,14 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
 
   const handleCopy = async () => {
     if (!currentReport) return;
+    const sequence = ++copySequence.current;
     setCopyError(false);
     try {
       await navigator.clipboard.writeText(currentReport);
+      if (sequence !== copySequence.current) return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { setCopyError(true); }
+      setTimeout(() => {if(sequence === copySequence.current) setCopied(false);}, 2000);
+    } catch { if(sequence === copySequence.current) setCopyError(true); }
   };
 
   return (
@@ -187,6 +226,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2">{onOpenMorningBriefing && <button onClick={onOpenMorningBriefing} className="px-4 py-2.5 rounded-xl border border-white/50 bg-white/20 text-white text-xs font-bold">{lang==='ug'?'ئەتىگەنلىك پىلان':'Morning briefing'}</button>}
+          <button type="button" onClick={saveLocalStandup} className="px-4 py-2.5 rounded-xl border border-white/50 bg-white/20 text-white text-xs font-bold">{lang === 'ug' ? 'AI سىز خۇلاسە ساقلاش' : 'Save local report'}</button>
           <button
             onClick={handleGenerateStandup}
             disabled={isGenerating}
@@ -206,10 +246,14 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                 ? 'AI دوكلاتى ھاسىللاش'
                 : 'Generate AI Standup'}
             </span>
-          </button></div>
+          </button>
+          {isGenerating && <button type="button" onClick={cancelGeneration} className="px-4 py-2.5 rounded-xl border border-white/50 bg-white/20 text-white text-xs font-bold">{lang==='ug'?'بىكار قىلىش':'Cancel generation'}</button>}
+          </div>
         </div>
+        <p className="text-xs text-white/95">{lang === 'ug' ? 'AI تاللىسىڭىز ۋەزىپە، ئادەت، پىلان ناملىرى، كەيپىيات ۋە خاتىرىڭىز AI غا ئەۋەتىلىدۇ. مەخپىي ئۇچۇر ئۈچۈن يەرلىك خۇلاسىنى ئىشلىتىڭ؛ ئۇ AI غا ئەۋەتىلمەيدۇ.' : 'AI receives task, habit and event titles, mood, energy and notes. For private information, use the local report instead (no AI request).'}</p>
       </div>
 
+      {requestTooLarge && <p role="alert" className="text-sm text-red-600">{lang === "ug" ? "AI ئۈچۈن ئۇچۇر بەك كۆپ ياكى ماس ئەمەس؛ يەرلىك خۇلاسىنى ئىشلىتىڭ." : "The report input is too large or invalid for AI. Use the local report instead."}</p>}
       {reportError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{lang === 'ug' ? 'AI دوكلاتى ئېلىنمىدى. بۇرۇنقى خاتىرىلەر ئۆزگەرمىدى. كېيىن قايتا سىناڭ.' : 'AI report unavailable. Previous records are unchanged. Try again later.'}</p>}
       {copyError && <p role="alert" className="text-sm text-red-600">{lang === 'ug' ? 'نۇسخىلاش مۇمكىن بولمىدى.' : 'Could not copy to clipboard.'}</p>}
       {/* Two Column Layout: Daily Stats & Reflection Controls + Generated Standup Preview */}
@@ -258,7 +302,8 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setMood(item.key as any)}
+                    onClick={() => {cancelGeneration();setMood(item.key as DailyStandupRecord['mood']);}}
+                    aria-label={moodLabels[item.key as DailyStandupRecord['mood']][lang === 'ug' ? 0 : 1]} aria-pressed={mood === item.key}
                     className={`py-2 rounded-2xl border text-center transition-all ${
                       mood === item.key
                         ? 'bg-orange-50 dark:bg-orange-950/60 border-orange-500 text-orange-600 shadow-xs'
@@ -284,7 +329,8 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
                 min="1"
                 max="5"
                 value={energyLevel}
-                onChange={(e) => setEnergyLevel(Number(e.target.value))}
+                onChange={(e) => {cancelGeneration();setEnergyLevel(Number(e.target.value));}}
+                aria-label={lang === 'ug' ? 'ئېنېرگىيە دەرىجىسى' : 'Energy Level'}
                 className="w-full accent-orange-500 cursor-pointer"
               />
             </div>
@@ -296,7 +342,9 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
               </label>
               <textarea
                 value={userNotes}
-                onChange={(e) => setUserNotes(e.target.value)}
+                onChange={(e) => {cancelGeneration();setUserNotes(e.target.value);}}
+                maxLength={4000}
+                aria-label={lang === 'ug' ? 'قوشۇمچە خاتىرە' : 'Personal Notes'}
                 placeholder={
                   lang === 'ug'
                     ? 'مەسىلەن: بۈگۈن ئاساسىي كودنى تۈگەتتىم، ئەتە سىناقنى باشلايمەن...'
@@ -354,7 +402,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
 
             {/* Markdown Report Render */}
             {currentReport ? (
-              <div className="prose dark:prose-invert max-w-none text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+              <div className="prose dark:prose-invert max-w-none text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed break-words [overflow-wrap:anywhere]">
                 {currentReport}
               </div>
             ) : (
@@ -375,30 +423,33 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
               <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {lang === 'ug' ? 'ئىلگىرىكى خۇلاسىلەر خاتىرىسى' : 'Past Standup History'}
               </h4>
+              <p className="text-[11px] text-slate-500">{lang === 'ug' ? 'ھەر قېتىم ساقلانغان خۇلاسە ئايرىم خاتىرە بولۇپ قالىدۇ.' : 'Each saved report is retained, including same-day versions.'}</p>
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {standupHistory.map((hist) => (
                   <button
                     key={hist.id}
                     onClick={() => {
                       cancelGeneration();
-                      setCopied(false);
-                      setCopyError(false);
+                      clearCopy();
                       setReportDate(hist.date);
+                      setReportId(hist.id);
                       setCurrentReport(hist.reportMarkdown);
                       setCurrentQuote(hist.motivationalQuote || null);
                     }}
-                    className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-start flex items-center justify-between hover:border-orange-400 transition-all"
+                    aria-pressed={hist.id===reportId} className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-start flex flex-wrap items-center justify-between gap-1 hover:border-orange-400 transition-all"
                   >
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
                         {hist.date}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                        {hist.mood}
+                        {moodLabels[hist.mood]?.[lang === 'ug' ? 0 : 1] || hist.mood}
                       </span>
+                      {hist.createdAt && hist.createdAt.includes('T') && Number.isFinite(new Date(hist.createdAt).getTime()) &&
+                        <time dateTime={hist.createdAt} className="text-[10px] text-slate-500">{new Date(hist.createdAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time>}
                     </div>
                     <span className="text-[10px] text-slate-400">
-                      {hist.accomplished.length} tasks done
+                      {hist.accomplished.length} {lang==='ug'?'ۋەزىپە تاماملاندى':'tasks done'}
                     </span>
                   </button>
                 ))}

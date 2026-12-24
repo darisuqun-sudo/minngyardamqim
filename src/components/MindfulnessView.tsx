@@ -1,4 +1,4 @@
-import { accountStorage } from '../accountVault';
+import { accountStorage, vault } from '../accountVault';
 import { localDay } from '../utils/workspaceDates';
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import React, { useState, useEffect, useRef } from 'react';
@@ -30,6 +30,22 @@ import {
 } from 'lucide-react';
 import { AppLanguage, MoodJournalEntry, BreathingPreset } from '../types';
 
+const moodTags = ['calm','energized','tired','stressed','focused','grateful'] as const;
+function readJournal(): { entries: MoodJournalEntry[]; valid: boolean } {
+  try {
+    const raw = accountStorage.getItem('app_mindfulness_journal');
+    if (raw === null) return { entries: [], valid: true };
+    const rows: unknown = JSON.parse(raw);
+    if (!Array.isArray(rows) || !rows.every(row => row && typeof row.id==='string' &&
+      typeof row.timestamp==='string' && typeof row.dateStr==='string' &&
+      [1,2,3,4,5].includes(row.moodLevel) && moodTags.includes(row.moodTag) &&
+      Array.isArray(row.gratitudeNotes) && row.gratitudeNotes.every((note:unknown)=>typeof note==='string') &&
+      typeof row.reflectionText==='string' && (row.aiEmpathyMessage===undefined || typeof row.aiEmpathyMessage==='string')) ||
+      new Set(rows.map(row=>row.id)).size!==rows.length) return { entries: [], valid: false };
+    return { entries: rows, valid: true };
+  } catch { return { entries: [], valid: false }; }
+}
+
 interface MindfulnessViewProps {
   lang: AppLanguage;
 }
@@ -39,6 +55,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
   const [toolError, setToolError] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [saveUncertain, setSaveUncertain] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [activeTab, setActiveTab] = useState<'breathing' | 'ambient' | 'journal'>('breathing');
 
@@ -47,7 +64,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     {
       id: '4-7-8',
       name: lang === 'ug' ? '4-7-8 چوڭقۇر خاتىرجەملىك' : '4-7-8 Relaxing Breath',
-      desc: lang === 'ug' ? 'بېسىمنى يوقىتىش ۋە تىنچ ئۇخلاشقا ياردەم بېرىدۇ' : 'Reduces anxiety and calms the nervous system',
+      desc: lang === 'ug' ? 'خاتىرجەم نەپەس مەشىقىگە ياردەم بېرىشى مۇمكىن' : 'Relaxed breathing practice; may help you unwind',
       inhaleSec: 4,
       holdSec: 7,
       exhaleSec: 8,
@@ -55,7 +72,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     {
       id: 'box',
       name: lang === 'ug' ? 'قۇتا شەكىللىك نەپەس (Box Breathing)' : 'Box Breathing (4-4-4-4)',
-      desc: lang === 'ug' ? 'زېھىننى كۈچەيتىش ۋە جىددىيلىكنى پەسەيتىش' : 'Improves focus and resets cognitive clarity',
+      desc: lang === 'ug' ? 'دىققەتنى نەپەسكە مەركەزلەشتۈرۈش مەشىقى' : 'Practice focusing attention on your breath',
       inhaleSec: 4,
       holdSec: 4,
       exhaleSec: 4,
@@ -64,7 +81,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     {
       id: 'balance',
       name: lang === 'ug' ? '5-5 تەڭپۇڭلۇق نەپىسى' : '5-5 Coherence Breathing',
-      desc: lang === 'ug' ? 'يۈرەك سوقۇشى ۋە روھىي ھالەتنى تەڭپۇڭلاشتۇرۇش' : 'Heart rate coherence and stress balancing',
+      desc: lang === 'ug' ? 'مۇنتىزىم، تەڭ نەپەس ئېلىپ چىقىرىش' : 'Even, steady inhale and exhale',
       inhaleSec: 5,
       holdSec: 0,
       exhaleSec: 5,
@@ -81,6 +98,12 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const noiseSourceRef = useRef<AudioNode | null>(null);
   const ambientGainRef = useRef<GainNode | null>(null);
+  const reflectionRequest = useRef<AbortController | null>(null);
+  const chimes = useRef(new Set<OscillatorNode>());
+  const stopChimes = () => {
+    for(const oscillator of chimes.current){try{oscillator.stop();oscillator.disconnect();}catch{}}
+    chimes.current.clear();
+  };
 
   const getAudioContext = () => {
     if (!audioCtxRef.current) {
@@ -88,7 +111,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
       audioCtxRef.current = new AudioCtx();
     }
     if (audioCtxRef.current.state === 'suspended') {
-      audioCtxRef.current.resume();
+      void audioCtxRef.current.resume().catch(()=>{ if (mounted.current) setAudioError(true); });
     }
     return audioCtxRef.current;
   };
@@ -104,9 +127,11 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      chimes.current.add(osc);
+      osc.onended=()=>{chimes.current.delete(osc);try{osc.disconnect();gain.disconnect();}catch{}};
       osc.start();
       osc.stop(ctx.currentTime + 1.2);
-    } catch {}
+    } catch { if (mounted.current) setAudioError(true); }
   };
 
   // Keep state updaters pure. React StrictMode can invoke an updater twice.
@@ -141,6 +166,8 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      reflectionRequest.current?.abort();
+      stopChimes();
       try {
         (noiseSourceRef.current as any)?.stop?.();
         noiseSourceRef.current?.disconnect();
@@ -161,6 +188,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   };
 
   const stopBreathing = () => {
+    stopChimes();
     setIsBreathingActive(false);
     setBreathPhase('inhale');
     setPhaseSecondsLeft(selectedPreset.inhaleSec);
@@ -246,74 +274,97 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   };
 
   // --- Mood & Gratitude Journal State ---
-  const [journalEntries, setJournalEntries] = useState<MoodJournalEntry[]>(() => {
-    const saved = accountStorage.getItem('app_mindfulness_journal');
-    if (saved) {
-      try {
-        const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed;
-      } catch {}
-    }
-    return [];
-  });
+  const [initialJournal] = useState(readJournal);
+  const [journalEntries, setJournalEntries] = useState<MoodJournalEntry[]>(initialJournal.entries);
+  const [journalLocked, setJournalLocked] = useState(!initialJournal.valid);
+  const journalBusy = useRef(false);
 
   const [currentMoodLevel, setCurrentMoodLevel] = useState<1 | 2 | 3 | 4 | 5>(4);
   const [currentMoodTag, setCurrentMoodTag] = useState<MoodJournalEntry['moodTag']>('calm');
   const [gratitudeInputs, setGratitudeInputs] = useState<string[]>(['', '']);
   const [reflectionInput, setReflectionInput] = useState<string>('');
   const [isSubmittingJournal, setIsSubmittingJournal] = useState<boolean>(false);
-  const saveJournalEntries = (entries: MoodJournalEntry[]) => {
+  const saveJournalEntries = async (entries: MoodJournalEntry[], signal?: AbortSignal) => {
+    let written = false;
     try {
       accountStorage.setItem('app_mindfulness_journal', JSON.stringify(entries));
-      setJournalEntries(entries);
+      written = true;
+      if (!await vault().flush()) throw Error('Journal save not confirmed');
+      if (mounted.current && !signal?.aborted) setJournalEntries(entries);
       return true;
     } catch {
-      setSaveError(true);
+      if (mounted.current && !signal?.aborted) {
+        setSaveError(true);
+        // If a write was queued but its disk result is uncertain, do not
+        // generate duplicate entries or send an unsaved entry to AI.
+        if (written) { setSaveUncertain(true); setJournalLocked(true); }
+      }
       return false;
     }
   };
 
   const handleAddJournalEntry = async (withReflection: boolean) => {
-    if (isSubmittingJournal) return;
-    const cleanGratitudes = gratitudeInputs.map(g=>g.trim()).filter(Boolean);
+    if (journalBusy.current || journalLocked) return;
+    journalBusy.current = true;
     setToolError(false); setSaveError(false);
-    const newEntry: MoodJournalEntry = {
-      id: `mood-${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      dateStr: localDay(),
-      moodLevel: currentMoodLevel,
-      moodTag: currentMoodTag,
-      gratitudeNotes: cleanGratitudes,
-      reflectionText: reflectionInput.trim(),
-      aiEmpathyMessage: '',
-    };
-    // Record the user's own words first, without any network dependency.
-    const entries = [newEntry, ...journalEntries];
-    if (!saveJournalEntries(entries)) return;
-    setReflectionInput(''); setGratitudeInputs(['', '']);
-    if (!withReflection) return;
-
     setIsSubmittingJournal(true);
+    const controller = new AbortController();
+    reflectionRequest.current = controller;
+    const newEntry: MoodJournalEntry = {
+      id: `mood-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`,
+      timestamp: new Date().toISOString(), dateStr: localDay(),
+      moodLevel: currentMoodLevel, moodTag: currentMoodTag,
+      gratitudeNotes: gratitudeInputs.map(g=>g.trim()).filter(Boolean),
+      reflectionText: reflectionInput.trim(), aiEmpathyMessage: '',
+    };
     try {
+      const current = readJournal();
+      if (!current.valid) { setJournalLocked(true); return; }
+      // Persist the user's original words before any optional network request.
+      if (!await saveJournalEntries([newEntry,...current.entries],controller.signal) || controller.signal.aborted) return;
+      setReflectionInput(''); setGratitudeInputs(['', '']);
+      if (!withReflection) return;
       const res = await fetch('/api/mindfulness/reflect-mood', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          mood: newEntry.moodTag,
-          moodLevel: newEntry.moodLevel,
-          reflectionText: newEntry.reflectionText,
-          gratitudeNotes: newEntry.gratitudeNotes,
-          language: lang,
+          mood: newEntry.moodTag, moodLevel: newEntry.moodLevel, reflectionText: newEntry.reflectionText,
+          gratitudeNotes: newEntry.gratitudeNotes, language: lang,
         }),
       });
       const data = await readToolResult(res, 'mindfulness/reflect-mood');
-      if (mounted.current) saveJournalEntries(entries.map(entry =>
-        entry.id === newEntry.id ? {...entry, aiEmpathyMessage:data.empathyMessage} : entry));
+      if (controller.signal.aborted || !mounted.current) return;
+      // Merge only this entry into current storage, never restore a stale
+      // journal snapshot over another save or an externally removed entry.
+      const latest = readJournal();
+      if (!latest.valid) { setJournalLocked(true); return; }
+      if (latest.entries.some(entry=>entry.id===newEntry.id && entry.reflectionText===newEntry.reflectionText)) {
+        await saveJournalEntries(latest.entries.map(entry =>
+          entry.id === newEntry.id ? {...entry, aiEmpathyMessage:data.empathyMessage} : entry),controller.signal);
+      }
     } catch {
-      if (mounted.current) setToolError(true);
+      if (mounted.current && !controller.signal.aborted) setToolError(true);
     } finally {
-      if (mounted.current) setIsSubmittingJournal(false);
+      if (reflectionRequest.current===controller) reflectionRequest.current=null;
+      journalBusy.current=false;
+      if (mounted.current && !controller.signal.aborted) setIsSubmittingJournal(false);
     }
   };
+
+  // Suspend sessions if the browser/app is backgrounded: do not resume
+  // outdated breathing prompts or keep ambient playback going unseen.
+  useEffect(() => {
+    const onHidden=()=>{
+      if(document.visibilityState!=='hidden')return;
+      if(isBreathingActive) stopBreathing();
+      if(activeSound!=='none') stopAmbientSound();
+      // Short chimes already scheduled by the existing audio context also stop.
+      void audioCtxRef.current?.suspend().catch(()=>{});
+    };
+    document.addEventListener('visibilitychange',onHidden);
+    return ()=>document.removeEventListener('visibilitychange',onHidden);
+  },[isBreathingActive,activeSound,selectedPreset]);
 
   const changeTab = (tab: 'breathing'|'ambient'|'journal') => {
     if(tab!==activeTab){
@@ -326,7 +377,8 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
   return (
     <div className="space-y-6 animate-in fade-in-50 duration-200">
       {toolError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{toolFailure[lang]} {lang==="ug"?"ئەسلى خاتىرە ساقلاندى.":"Original journal entry saved."}</p>}
-      {saveError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'خاتىرىنى ساقلاش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.':'Could not save the journal update. Check storage and try again.'}</p>}
+      {saveError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{saveUncertain ? (lang==='ug'?'خاتىرە ساقلاش جەزملەشمىدى؛ بەتنى يېڭىلاشتىن بۇرۇن تېكىستنى كۆچۈرۈڭ.':'Journal save was not confirmed. Copy your text before refreshing and checking saved records.') : (lang==='ug'?'خاتىرىنى ساقلاش مەغلۇپ بولدى. ساقلاش بوشلۇقىنى تەكشۈرۈڭ.':'Could not save the journal update. Check storage and try again.')}</p>}
+      {journalLocked && !saveUncertain && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'كونا كەيپىيات خاتىرىلىرىنى ئوقۇغىلى بولمىدى؛ ئۈستىگە يېزىلمىدى.':'Existing journal records could not be read; they have not been overwritten.'}</p>}
       {audioError && <p role="alert" className="text-red-700 bg-red-50 rounded-lg p-3">{lang==='ug'?'ئاۋاز قويغىلى بولمىدى.':'Audio playback unavailable.'}</p>}
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-emerald-600 via-teal-700 to-cyan-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-teal-500/10">
@@ -346,7 +398,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 self-start md:self-auto">
             <button
               onClick={() => changeTab('breathing')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -466,6 +518,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
             </div>
 
             {/* Controls */}
+            <p className="mt-3 text-xs text-center text-slate-500">{lang==='ug'?'ئۆزىڭىزگە راھەت سۈرئەتنى تاللاڭ. بېشىڭىز قايلىسا ياكى بىئارام بولسىڭىز توختىتىڭ.':'Use a comfortable pace. Stop if you feel dizzy or uncomfortable.'}</p>
             <div className="mt-8 flex items-center gap-3">
               {!isBreathingActive ? (
                 <button
@@ -597,6 +650,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
             <Volume2 className="w-4 h-4 text-slate-400" />
             <input
               type="range"
+              aria-label={lang==='ug'?'ئاۋاز كۈچلۈكلۈكى':'Ambient volume'}
               min="0"
               max="1"
               step="0.05"
@@ -640,6 +694,9 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
                     <button
                       key={lvl}
                       type="button"
+                      disabled={isSubmittingJournal}
+                      aria-pressed={isPicked}
+                      aria-label={lang==='ug'?`كەيپىيات ${lvl}/5`:`Mood ${lvl}/5`}
                       onClick={() => setCurrentMoodLevel(lvl)}
                       className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
                         isPicked
@@ -661,7 +718,7 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               </label>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 {lang==='ug'?'كەيپىيات تۈرى':'Mood tag'}
-                <select aria-label={lang==='ug'?'كەيپىيات تۈرى':'Mood tag'} value={currentMoodTag} onChange={event=>setCurrentMoodTag(event.target.value as MoodJournalEntry['moodTag'])} className="w-full p-2 rounded-xl border bg-slate-50 dark:bg-slate-800">
+                <select disabled={isSubmittingJournal} aria-label={lang==='ug'?'كەيپىيات تۈرى':'Mood tag'} value={currentMoodTag} onChange={event=>setCurrentMoodTag(event.target.value as MoodJournalEntry['moodTag'])} className="w-full p-2 rounded-xl border bg-slate-50 dark:bg-slate-800">
                 {(['calm','energized','tired','stressed','focused','grateful'] as const).map(tag=><option key={tag} value={tag}>{lang==='ug'?({calm:'خاتىرجەم',energized:'جۇشقۇن',tired:'ھارغىن',stressed:'جىددىي',focused:'زېھنىنى مەركەزلەشتۈرگەن',grateful:'مىننەتدار'}[tag]):tag}</option>)}
                 </select>
               </label>
@@ -669,6 +726,8 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
                 <input
                   key={idx}
                   type="text"
+                  disabled={isSubmittingJournal}
+                  aria-label={lang==='ug'?`شۈكۈر ${idx+1}`:`Gratitude ${idx+1}`}
                   value={val}
                   onChange={(e) => {
                     const next = [...gratitudeInputs];
@@ -688,6 +747,8 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
               </label>
               <textarea
                 rows={3}
+                disabled={isSubmittingJournal}
+                aria-label={lang==='ug'?'شەخسىي ئويلار':'Personal reflection'}
                 value={reflectionInput}
                 onChange={(e) => setReflectionInput(e.target.value)}
                 placeholder={lang === 'ug' ? 'كۆڭلىڭىزدىكىنى ئەركىن يېزىڭ...' : 'Write freely...'}
@@ -697,13 +758,13 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
 
             <button
               onClick={()=>void handleAddJournalEntry(false)}
-              disabled={isSubmittingJournal}
+              disabled={isSubmittingJournal || journalLocked}
               className="w-full py-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold disabled:opacity-50"
             >{lang==='ug'?'AI غا يوللىماي ساقلاش':'Save journal without AI'}</button>
-            <p className="text-xs text-slate-500">{lang==='ug'?'AI ئىنكاسى تەلەپ قىلىنسا، خاتىرە مەزمۇنى AI مۇلازىمىتىگە يوللىنىدۇ.':'AI reflection sends the journal text and mood to the AI service.'}</p>
+            <p className="text-xs text-slate-500">{lang==='ug'?'AI ئىنكاسى تەلەپ قىلىنسا، خاتىرە مەزمۇنى AI مۇلازىمىتىگە يوللىنىدۇ. مەخپىي مەزمۇننى يوللىماڭ. AI ئىنكاسى تېببىي مەسلىھەت ئەمەس.':'AI reflection sends the journal text and mood to the AI service. Do not send sensitive information. AI reflection is not medical advice.'}</p>
             <button
               onClick={()=>void handleAddJournalEntry(true)}
-              disabled={isSubmittingJournal}
+              disabled={isSubmittingJournal || journalLocked}
               className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-md shadow-teal-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {isSubmittingJournal ? (

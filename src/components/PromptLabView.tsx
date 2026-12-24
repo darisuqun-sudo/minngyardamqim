@@ -18,6 +18,8 @@ import {
   BookmarkPlus,
 } from 'lucide-react';
 import { AppLanguage, PromptTemplate, PromptVariable } from '../types';
+import { fillPrompt, promptPlaceholderNames, PROMPT_SYSTEM_LIMIT, PROMPT_TEXT_LIMIT, validPromptInput, readablePromptTemplate } from '../utils/creationToolInputs';
+import { workspaceItemId } from '../utils/taskManagement';
 
 interface PromptLabViewProps {
   lang: AppLanguage;
@@ -34,6 +36,12 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   onDeleteTemplate,
   onSaveResultAsNote,
 }) => {
+  const c = {
+    ug:{run:'ئىجرا قىلىش (Run)',running:'ئىجرا قىلىنىۋاتىدۇ...',copy:'كۆچۈرۈش',copied:'كۆچۈرۈلدى',save:'خاتىرىگە ساقلاش',saved:'خاتىرىلەندى',privacy:'سىستېما بۇيرۇقى ۋە تولدۇرۇلغان تەلەپ Gemini غا يوللىنىدۇ. مەخپىي ئۇچۇر كىرگۈزمەڭ.',preview:'AI غا يوللىنىدىغان تېكىست',missing:'تولدۇرۇلمىغان ئۆزگەرگۈچى',tooLong:'تەلەپ بەك ئۇزۇن.',empty:'بۇ تۈردە قېلىپ يوق.',variable:'ئۆزگەرگۈچى',label:'بەلگە',add:'قوشۇش',remove:'ئۆچۈرۈش',cancel:'بىكار قىلىش',saveTemplate:'ساقلاش',title:'ئەندىزە ئىسمى',description:'چۈشەندۈرۈش',system:'سىستېما بۇيرۇقى',prompt:'بۇيرۇق تېكىستى ({{var}})',invalidVar:'ئۆزگەرگۈچى نامىنى تەكرارلىماڭ؛ نام ۋە بەلگە كىرگۈزۈڭ.',undeclared:'قېلىپتىكى بارلىق ئۆزگەرگۈچىلەرگە ئېنىقلىما بېرىڭ.',cancelWait:'كۈتۈشنى توختىتىش'},
+    en:{run:'Run',running:'Running…',copy:'Copy',copied:'Copied',save:'Save to Notes',saved:'Saved',privacy:'The system instruction and filled prompt are sent to Gemini. Avoid confidential information.',preview:'Text to send to AI',missing:'Missing variables',tooLong:'The prompt is empty or too long.',empty:'No templates in this category.',variable:'Variable',label:'Label',add:'Add',remove:'Remove',cancel:'Cancel',saveTemplate:'Save',title:'Template title',description:'Description',system:'System instruction',prompt:'Prompt text ({{var}})',invalidVar:'Use a unique variable name and label.',undeclared:'Declare every variable used in the template.',cancelWait:'Cancel waiting'},
+    tr:{run:'Çalıştır',running:'Çalıştırılıyor…',copy:'Kopyala',copied:'Kopyalandı',save:'Notlara kaydet',saved:'Kaydedildi',privacy:'Sistem talimatı ve doldurulmuş istem Gemini’ye gönderilir. Gizli bilgi eklemeyin.',preview:'AI’ye gönderilecek metin',missing:'Eksik değişkenler',tooLong:'İstem boş veya çok uzun.',empty:'Bu kategoride şablon yok.',variable:'Değişken',label:'Etiket',add:'Ekle',remove:'Kaldır',cancel:'İptal',saveTemplate:'Kaydet',title:'Şablon başlığı',description:'Açıklama',system:'Sistem talimatı',prompt:'İstem metni ({{var}})',invalidVar:'Benzersiz değişken adı ve etiket kullanın.',undeclared:'Şablondaki her değişkeni tanımlayın.',cancelWait:'Beklemeyi iptal et'},
+    ar:{run:'تشغيل',running:'جار التشغيل…',copy:'نسخ',copied:'تم النسخ',save:'حفظ في الملاحظات',saved:'تم الحفظ',privacy:'يرسل أمر النظام والنص المكتمل إلى Gemini. تجنب المعلومات السرية.',preview:'النص الذي سيرسل إلى AI',missing:'متغيرات ناقصة',tooLong:'النص فارغ أو طويل جداً.',empty:'لا توجد قوالب في هذه الفئة.',variable:'متغير',label:'تسمية',add:'إضافة',remove:'إزالة',cancel:'إلغاء',saveTemplate:'حفظ',title:'عنوان القالب',description:'الوصف',system:'أمر النظام',prompt:'نص الأمر ({{var}})',invalidVar:'استخدم اسم متغير فريداً وتسمية.',undeclared:'عرّف كل متغير مستخدم في القالب.',cancelWait:'إلغاء الانتظار'},
+  }[lang];
   const activeRun = useRef<AbortController | null>(null);
   useEffect(() => () => activeRun.current?.abort(), []);
   const [toolError, setToolError] = useState(false);
@@ -56,51 +64,53 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   const [newVarName, setNewVarName] = useState('');
   const [newVarLabel, setNewVarLabel] = useState('');
   const [newVarList, setNewVarList] = useState<PromptVariable[]>([]);
+  const [templateError, setTemplateError] = useState(false);
 
-  const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0];
-
-  const filteredTemplates =
-    categoryFilter === 'all'
-      ? templates
-      : templates.filter((t) => t.category === categoryFilter);
-
-  const resetRun = () => {
+  const readableTemplates = templates.filter(readablePromptTemplate);
+  const getFilteredTemplates = (category: string) =>
+    category === 'all' ? readableTemplates : readableTemplates.filter(t => category === 'custom' ? (t.isCustom || t.category === 'custom') : t.category === category);
+  const filteredTemplates = getFilteredTemplates(categoryFilter);
+  const selectedTemplate = filteredTemplates.find(t => t.id === selectedTemplateId) || filteredTemplates[0];
+  const invalidateRun = () => {
     activeRun.current?.abort();
     activeRun.current = null;
     setIsRunning(false);
-    setVariableValues({});
     setOutputResult('');
     setToolError(false);
     setSavedNote(false);
     setCopied(false);
     setCopyFailed(false);
   };
-  const getVariableValue = (varName: string, defaultValue = '') => {
-    return variableValues[varName] !== undefined ? variableValues[varName] : defaultValue;
-  };
+  const resetRun = () => { invalidateRun(); setVariableValues({}); };
+  // Also guard against externally replaced/deleted templates and changed UI language.
+  const templateFingerprint = selectedTemplate ? JSON.stringify(selectedTemplate) : '';
+  useEffect(() => { resetRun(); }, [templateFingerprint]);
+  useEffect(() => { invalidateRun(); }, [lang]);
 
-  const handleVariableChange = (varName: string, val: string) => {
-    setVariableValues((prev) => ({ ...prev, [varName]: val }));
+  const getVariableValue = (varName: string, defaultValue = '') => {
+    return Object.hasOwn(variableValues, varName) ? variableValues[varName] : defaultValue;
   };
+  const handleVariableChange = (varName: string, val: string) => {
+    invalidateRun();
+    setVariableValues(prev => ({ ...prev, [varName]: val }));
+  };
+  const resolved = selectedTemplate
+    ? fillPrompt(selectedTemplate.userPromptTemplate, selectedTemplate.variables, variableValues)
+    : {filled:'', missing:[]};
+  const promptInput = {systemPrompt:selectedTemplate?.systemPrompt || '', filledPrompt:resolved.filled, language:lang};
+  const canRun = !!selectedTemplate && resolved.missing.length === 0 && validPromptInput(promptInput);
 
   const handleRunPrompt = async () => {
-    if (!selectedTemplate || activeRun.current) return;
+    if (!canRun || activeRun.current) return;
+    invalidateRun();
     const request = new AbortController();
     activeRun.current = request;
-    setToolError(false);
     setIsRunning(true);
-    setOutputResult('');
-    setSavedNote(false);
-    setCopied(false);
-    setCopyFailed(false);
-    // Substitute each original placeholder once; values are always literal.
-    const values = new Map(selectedTemplate.variables.map(v => [v.name, getVariableValue(v.name, v.defaultValue)]));
-    const filledPrompt = selectedTemplate.userPromptTemplate.replace(/\{\{([^{}]+)\}\}/g, (match, name) => values.get(name) ?? match);
     try {
       const res = await fetch('/api/run-prompt-template', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemPrompt: selectedTemplate.systemPrompt, filledPrompt, language: lang }),
+        body: JSON.stringify(promptInput),
         signal: request.signal,
       });
       const data = await readToolResult(res, 'run-prompt-template');
@@ -136,7 +146,9 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
   };
 
   const handleAddVarToNew = () => {
-    if (!newVarName.trim() || !newVarLabel.trim() || /[{}]/.test(newVarName) || newVarList.some(v => v.name === newVarName.trim())) return;
+    if (!newVarName.trim() || !newVarLabel.trim() || /[{}]/.test(newVarName) || newVarList.some(v => v.name === newVarName.trim())) { setTemplateError(true); return; }
+    if (newVarList.length >= 30) { setTemplateError(true); return; }
+    setTemplateError(false);
     setNewVarList((prev) => [
       ...prev,
       {
@@ -150,11 +162,12 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
     setNewVarLabel('');
   };
 
+  const undefinedVariables = promptPlaceholderNames(newUserPrompt).filter(name => !newVarList.some(v => v.name === name));
   const handleCreateTemplate = () => {
-    if (!newTitle.trim() || !newUserPrompt.trim()) return;
+    if (!newTitle.trim() || !newUserPrompt.trim() || undefinedVariables.length > 0) return;
 
     const newTpl: PromptTemplate = {
-      id: `pt-${Date.now()}`,
+      id: workspaceItemId('pt'),
       title: newTitle.trim(),
       category: newCategory,
       description: newDesc.trim() || 'ئىختىيارى لايىھەلەنگەن بۇيرۇق ئەندىزىسى',
@@ -175,6 +188,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
     setNewSystemPrompt('');
     setNewUserPrompt('');
     setNewVarList([]);
+    setNewVarName(''); setNewVarLabel(''); setTemplateError(false);
   };
 
   const getCategoryIcon = (cat: string) => {
@@ -194,6 +208,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
   return (
     <div id="prompt-lab-container" className="space-y-6 pb-16">
+      {readableTemplates.length !== templates.length && <p data-stored-prompt-warning className="rounded-xl p-3 text-xs text-amber-700 border border-amber-300">{lang === 'ug' ? 'بەزى ساقلانغان قېلىپلارنى كۆرسەتكىلى بولمىدى؛ ئۇلار ئۆچۈرۈلمىدى.' : 'Some saved templates could not be displayed; they have not been deleted.'}</p>}
       {copyFailed && <p role="alert" className="text-sm text-red-700">{lang === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى.' : 'Copy failed.'}</p>}
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Top Banner */}
@@ -243,7 +258,13 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
         ].map((cat) => (
           <button
             key={cat.key}
-            onClick={() => setCategoryFilter(cat.key)}
+            aria-pressed={categoryFilter === cat.key}
+            onClick={() => {
+              if (categoryFilter === cat.key) return;
+              const next = getFilteredTemplates(cat.key);
+              if (!next.some(t => t.id === selectedTemplate?.id)) { resetRun(); setSelectedTemplateId(next[0]?.id || ''); }
+              setCategoryFilter(cat.key);
+            }}
             className={`px-3.5 py-1.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
               categoryFilter === cat.key
                 ? 'bg-indigo-600 text-white shadow-xs'
@@ -258,7 +279,8 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
       {/* 2-Column Interface: Left Templates List, Right Prompt Runner & Console */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left List of Templates (4 cols) */}
-        <div className="lg:col-span-4 space-y-2.5 max-h-[600px] overflow-y-auto pr-1">
+        <div className="lg:col-span-4 min-w-0 space-y-2.5 max-h-[600px] overflow-y-auto pr-1">
+          {!filteredTemplates.length && <p className="text-sm text-slate-500 p-4">{c.empty}</p>}
           {filteredTemplates.map((tpl) => {
             const Icon = getCategoryIcon(tpl.category);
             const isSelected = tpl.id === selectedTemplate?.id;
@@ -266,6 +288,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
               <div key={tpl.id} className="relative group">
               <button
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => {
                   if (!isSelected) { resetRun(); setSelectedTemplateId(tpl.id); }
                 }}
@@ -286,7 +309,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-bold leading-tight">{tpl.title}</h4>
+                    <h4 className="text-xs font-bold leading-tight [overflow-wrap:anywhere]">{tpl.title}</h4>
                     <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
                       {tpl.description}
                     </p>
@@ -301,8 +324,8 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                       if (isSelected) { resetRun(); setSelectedTemplateId(''); }
                       onDeleteTemplate(tpl.id);
                     }}
-                    className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-red-500 opacity-100 transition-opacity"
-                    title="Delete template"
+                    className="absolute top-3 end-3 p-1 rounded-lg text-slate-400 hover:text-red-500 opacity-100 transition-opacity"
+                    title={lang === 'ug' ? 'قېلىپنى ئۆچۈرۈش' : 'Delete template'}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -313,12 +336,12 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
         </div>
 
         {/* Right Execution & Variables Area (8 cols) */}
-        <div className="lg:col-span-8 space-y-4">
+        <div className="lg:col-span-8 min-w-0 space-y-4">
           {selectedTemplate ? (
             <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="flex flex-wrap gap-2 items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white [overflow-wrap:anywhere]">
                     {selectedTemplate.title}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -328,7 +351,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
                 <button
                   onClick={handleRunPrompt}
-                  disabled={isRunning}
+                  disabled={isRunning || !canRun}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md disabled:opacity-50 transition-all cursor-pointer"
                 >
                   {isRunning ? (
@@ -336,7 +359,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                   ) : (
                     <Play className="w-4 h-4 fill-white" />
                   )}
-                  <span>{isRunning ? 'ئىجرا قىلىنىۋاتىدۇ...' : 'ئىجرا قىلىش (Run)'}</span>
+                  <span>{isRunning ? c.running : c.run}</span>
                 </button>
               </div>
 
@@ -351,12 +374,14 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                   <div className="space-y-3">
                     {selectedTemplate.variables.map((v) => (
                       <div key={v.name} className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        <label htmlFor={`prompt-var-${v.name}`} className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
                           {v.label} <code className="text-indigo-500 text-[10px]">({`{{${v.name}}}`})</code>
                         </label>
                         {v.type === 'textarea' ? (
                           <textarea
                             rows={3}
+                            id={`prompt-var-${v.name}`}
+                            maxLength={PROMPT_TEXT_LIMIT}
                             value={getVariableValue(v.name, v.defaultValue)}
                             onChange={(e) => handleVariableChange(v.name, e.target.value)}
                             placeholder={v.placeholder}
@@ -365,6 +390,8 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                         ) : (
                           <input
                             type="text"
+                            id={`prompt-var-${v.name}`}
+                            maxLength={PROMPT_TEXT_LIMIT}
                             value={getVariableValue(v.name, v.defaultValue)}
                             onChange={(e) => handleVariableChange(v.name, e.target.value)}
                             placeholder={v.placeholder}
@@ -377,9 +404,21 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                 </div>
               )}
 
+              <div className="space-y-2">
+                <p className="text-xs text-slate-500">{c.privacy} <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="underline">Privacy</a></p>
+                {resolved.missing.length > 0 ? <p data-prompt-missing className="text-xs text-amber-700">{c.missing}: {resolved.missing.join(', ')}</p> : !canRun && <p className="text-xs text-amber-700">{c.tooLong}</p>}
+                <details className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-xs">
+                  <summary className="cursor-pointer font-semibold">{c.preview}</summary>
+                  <p className="font-bold pt-2">{c.system}</p>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">{promptInput.systemPrompt}</pre>
+                  <p className="font-bold pt-2">{c.prompt}</p>
+                  <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]" dir="auto">{promptInput.filledPrompt}</pre>
+                </details>
+                {isRunning && <button type="button" className="text-xs underline" onClick={invalidateRun}>{c.cancelWait}</button>}
+              </div>
               {/* Output Result Console */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap gap-2 items-center justify-between">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     {lang === 'ug' ? '⚡ AI چىقىرىش نەتىجىسى (Output):' : 'AI Output Console:'}
                   </span>
@@ -395,7 +434,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}
-                        <span>{copied ? 'كۆچۈرۈلدى' : 'كۆچۈرۈش'}</span>
+                        <span>{copied ? c.copied : c.copy}</span>
                       </button>
 
                       <button
@@ -407,13 +446,13 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
                         ) : (
                           <BookmarkPlus className="w-3 h-3" />
                         )}
-                        <span>{savedNote ? 'خاتىرىلەندى' : 'خاتىرىگە ساقلاش'}</span>
+                        <span>{savedNote ? c.saved : c.save}</span>
                       </button>
                     </div>
                   )}
                 </div>
 
-                <div className="min-h-[160px] p-4 rounded-2xl bg-slate-950 text-slate-100 font-mono text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap border border-slate-800">
+                <div className="min-h-[160px] p-4 rounded-2xl bg-slate-950 text-slate-100 font-mono text-xs leading-relaxed overflow-x-auto whitespace-pre-wrap [overflow-wrap:anywhere] border border-slate-800">
                   {outputResult || (
                     <span className="text-slate-500 italic">
                       {lang === 'ug'
@@ -435,21 +474,21 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
       {/* Create Custom Template Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in-50">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+          <div role="dialog" aria-modal="true" aria-label={c.title} className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
                 <Plus className="w-4 h-4 text-indigo-600" />
                 {lang === 'ug' ? 'يېڭى خاس ئەندىزە قۇرۇش' : 'Create Custom Prompt Template'}
               </h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-slate-400">✕</button>
+              <button aria-label={c.cancel} onClick={() => setShowCreateModal(false)} className="text-slate-400">✕</button>
             </div>
 
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">ئەندىزە ئىسمى (Title):</label>
+                <label htmlFor="newTitle" className="text-xs font-bold text-slate-700 dark:text-slate-300">{c.title}</label>
                 <input
                   type="text"
-                  value={newTitle}
+                  id="newTitle" maxLength={200} value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Code Refactor Guru..."
                   className="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
@@ -457,10 +496,10 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">چۈشەندۈرۈش:</label>
+                <label htmlFor="newDesc" className="text-xs font-bold text-slate-700 dark:text-slate-300">{c.description}</label>
                 <input
                   type="text"
-                  value={newDesc}
+                  id="newDesc" maxLength={1000} value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Short description..."
                   className="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
@@ -468,10 +507,10 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">سىستېما بۇيرۇقى (System Instruction):</label>
+                <label htmlFor="newSystemPrompt" className="text-xs font-bold text-slate-700 dark:text-slate-300">{c.system}</label>
                 <input
                   type="text"
-                  value={newSystemPrompt}
+                  id="newSystemPrompt" maxLength={PROMPT_SYSTEM_LIMIT} value={newSystemPrompt}
                   onChange={(e) => setNewSystemPrompt(e.target.value)}
                   placeholder="You are an expert software engineer..."
                   className="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
@@ -479,10 +518,10 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">بۇيرۇق تېكىستى (Use {'{{var}}'} for variables):</label>
+                <label htmlFor="newUserPrompt" className="text-xs font-bold text-slate-700 dark:text-slate-300">{c.prompt}</label>
                 <textarea
                   rows={4}
-                  value={newUserPrompt}
+                  id="newUserPrompt" maxLength={PROMPT_TEXT_LIMIT} value={newUserPrompt}
                   onChange={(e) => setNewUserPrompt(e.target.value)}
                   placeholder="Please review {{code}} for bugs..."
                   className="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono"
@@ -491,36 +530,38 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
 
               {/* Add Variable Section */}
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-                <span className="text-xs font-bold block text-slate-700 dark:text-slate-300">ئۆزگەرگۈچى قوشۇش:</span>
-                <div className="flex gap-2">
+                <span className="text-xs font-bold block text-slate-700 dark:text-slate-300">{c.variable}:</span>
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
                   <input
                     type="text"
                     value={newVarName}
                     onChange={(e) => setNewVarName(e.target.value)}
-                    placeholder="Var Name (e.g. code)"
-                    className="w-1/2 p-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
+                    placeholder={c.variable+" (code)"} aria-label={c.variable} maxLength={80}
+                    className="min-w-0 w-full p-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                   />
                   <input
                     type="text"
                     value={newVarLabel}
                     onChange={(e) => setNewVarLabel(e.target.value)}
-                    placeholder="Label (e.g. كود پارچىسى)"
-                    className="w-1/2 p-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
+                    placeholder={c.label} aria-label={c.label} maxLength={200}
+                    className="min-w-0 w-full p-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                   />
                   <button
                     type="button"
                     onClick={handleAddVarToNew}
                     className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
                   >
-                    قوشۇش
+                    {c.add}
                   </button>
                 </div>
 
+                {templateError && <p role="alert" className="text-xs text-amber-700">{c.invalidVar}</p>}
                 {newVarList.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {newVarList.map((v, i) => (
                       <span key={i} className="text-[10px] px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
                         {`{{${v.name}}}`}: {v.label}
+                        <button type="button" aria-label={`${c.remove}: ${v.name}`} className="ms-1 underline" onClick={() => setNewVarList(prev => prev.filter(x => x.name !== v.name))}>×</button>
                       </span>
                     ))}
                   </div>
@@ -528,19 +569,20 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
               </div>
             </div>
 
+            {undefinedVariables.length > 0 && <p data-template-missing className="text-xs text-amber-700">{c.undeclared} {undefinedVariables.join(', ')}</p>}
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setShowCreateModal(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500"
               >
-                بىكار قىلىش
+                {c.cancel}
               </button>
               <button
                 onClick={handleCreateTemplate}
-                disabled={!newTitle.trim() || !newUserPrompt.trim()}
+                disabled={!newTitle.trim() || !newUserPrompt.trim() || undefinedVariables.length > 0}
                 className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50 shadow-md"
               >
-                ساقلاش
+                {c.saveTemplate}
               </button>
             </div>
           </div>
