@@ -4,6 +4,7 @@ import { BookOpen, Bot, Code2, Globe, Sparkles, type LucideIcon } from 'lucide-r
 import type { AppLanguage, NavTab } from '../types';
 import { courseLessonCount, courseLink, courseProgressKey, courseTopics, readCourseProgress, spacedReviewDays } from '../ustazProgress';
 import { AiResources } from './AiResources';
+import { GettingStartedGuide } from './GettingStartedGuide';
 import { TRANSLATIONS } from '../data/translations';
 import { isSiteTabEnabled, type PublicSiteConfig } from '../siteConfig';
 
@@ -191,6 +192,8 @@ export function OverviewDashboard({
         </div>
         <WorkspaceIllustration />
       </section>
+
+      <GettingStartedGuide lang={lang} returning={Boolean(progress)} action={action} navigate={setActiveTab} />
 
       <CourseContinue lang={lang} progress={progress} />
 
