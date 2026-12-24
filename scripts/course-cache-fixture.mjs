@@ -26,7 +26,7 @@ function fixture(path = '/ustaz/') {
     async unregister() { unregistered = true; },
   };
   vm.runInNewContext(worker, {
-    URL, Response,
+    URL, Response, AbortController,setTimeout:(fn)=>setTimeout(fn,20),clearTimeout,
     self: { registration, skipWaiting: async () => {}, clients: { claim: async () => {} }, addEventListener: (event, cb) => events.set(event, cb) },
     caches: {
       keys: async () => ['ustaz-learning-v11', 'ustaz-learning-v12', 'ustaz-learning-v13','other'],
@@ -37,7 +37,8 @@ function fixture(path = '/ustaz/') {
         addAll: async urls => urls.forEach(url => stored.set(url, new Response('asset'))),
       }),
     },
-    fetch: async request => {
+    fetch: async (request,options={}) => {
+      if(mode==='slow'&&options.signal)return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error('timeout')),{once:true}));
       if (mode === 'offline') throw new Error('offline');
       if (mode === 'private') return response(valid + 'Private', 'no-store');
       if (mode === 'wrong') return response(wrong);
@@ -72,6 +73,8 @@ f.setMode('wrong');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
 f.setMode('private');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
+f.setMode('slow');
+assert.equal(await (await f.dispatch('fetch')).text(),valid);
 f.setMode('offline');
 assert.equal(await (await f.dispatch('fetch')).text(), valid);
 assert.equal(await (await f.dispatch('fetch', '/ustaz/projects')).text(), notebookHtml);

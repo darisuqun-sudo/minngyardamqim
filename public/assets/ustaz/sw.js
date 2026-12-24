@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'ustaz-learning-v26';
+const CACHE = 'ustaz-learning-v27';
 const scope = new URL(self.registration.scope);
 const isCourseScope = scope.pathname === '/ustaz/';
 const pages = new Map([['learn','course'],['projects','projects']].map(([path, marker]) => [new URL(path, scope).href, marker]));
@@ -46,14 +46,17 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       let response;
+      const fallback=await cache.match(url.href);
+      const controller=typeof AbortController==='function'?new AbortController():undefined;
+      const timeout=fallback&&controller?setTimeout(()=>controller.abort(),6000):undefined;
       try {
-        response = await fetch(request, { cache: 'no-cache' });
+        response = await fetch(request, { cache: 'no-cache', signal:controller?.signal });
         if (await isPageResponse(response, marker)) {
           try { await cache.put(url.href, response.clone()); } catch {}
           return response;
         }
-      } catch {}
-      return (await cache.match(url.href)) ?? response ?? Response.error();
+      } catch {} finally {if(timeout!==undefined)clearTimeout(timeout)}
+      return fallback ?? response ?? Response.error();
     })());
   } else if (request.mode !== 'navigate' && assets.includes(url.href)) {
     event.respondWith((async () => {

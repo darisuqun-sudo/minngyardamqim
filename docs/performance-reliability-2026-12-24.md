@@ -1,0 +1,14 @@
+# Phase 4: performance, offline access, and clear AI errors
+
+Base: published learner roadmap #90 (no lesson, task, account data, API key, model list or pricing change).
+
+## Measured entry and cache tradeoff
+The cold production-style Vite entry before changes was 673,249 bytes / 218,609 bytes gzipped. The candidate is approximately 487 kB / 155 kB gzipped, a 27.7% raw / 28.9% gzip reduction; this is bundle size, not a measured percentage improvement in page-load time. The 1,210-string translation catalogue is no longer loaded for the account dialog; its 48 referenced exact translations are checked against the original catalogue in every locale. Voice, briefing and Drive dialogs load on demand (including visible loading and cancellation).
+
+Previously 13 routes were precached; all 23 tool routes plus chat, command search, public dialogs, font and brand assets now warm in the background. Full offline bundle metadata grows from about 1.59 MB to 2.22 MB raw, not counting the small additional static files; this additional one-time transfer is the tradeoff for cold offline navigation. Offline course and notebook remain a separate scope, available after the course has loaded and cached once. A previously complete shell survives a slow/stalled navigation or transient server gateway error; a first visit still needs connectivity. No private API results, admin page, credentials, or public manifest responses are newly cached. Encrypted account verification remains fail-closed if the server is unreachable: signed-in users must reconnect before opening a locked vault; guest-local tools can continue after caching.
+
+## AI and safety
+The visible chat uses one selected-model attempt. Offline submission retains the message and sends zero provider requests; there is no queued retry. Client requests time out at 35 seconds; server-side observed provider deadline/HTTP 504 is explicit. Quota, site gateway, network and unusable response are separate safe localized outcomes. Error bubbles are not model answers and cannot be read aloud as such. Health checks are bounded and only while chat is open and visible (60-second cadence, also on reconnect); they attest to the website/configuration, not model capacity. No paid fallback or real AI traffic was used in testing.
+
+## Verification
+Local lint/build, full release fixtures, npm audit (zero known advisories at check time), all 24 cold offline public routes, offline search, lesson practice/task persistence and notebook, mocked network/quota/deadline/recovery, and responsive voice regression. Existing security/backup/auth/AI request limits were re-run; no permissions or enforced CSP were relaxed. The tests use synthetic records and providers, not real account data, phone hardware, live model capacity, or real-world load-time measurements.

@@ -5,12 +5,15 @@ import {defineConfig, type Plugin} from 'vite';
 
 // These routes used to be part of the offline app shell. Keep their chunks in
 // the service worker's atomic shell cache, without module-preloading them on
-// the main thread. Other already-lazy routes continue to cache on first use.
+// the main thread. Include every public tool and on-demand modal, never admin.
 function offlineShellRoutes(): Plugin {
   const routeNames = new Set([
     'BlueprintView', 'AssistantChatView', 'CalendarView', 'KnowledgeBaseView',
     'ProjectsHubView', 'HabitsAndFinanceView', 'ProductivityView', 'FocusToolsView',
     'DailyStandupView', 'PromptLabView', 'VoiceMemosView', 'OKRGoalsView', 'MindfulnessView',
+    'AnalyticsView', 'CodingStudioView', 'ImageStudioView', 'LanguageTutorView', 'ContractBuilderView',
+    'WebReaderView', 'DocExporterView', 'FlashcardsView', 'MindMapView', 'CloudSyncView', 'SettingsSyncView',
+    'CommandPaletteModal', 'VoiceAssistantModal', 'MorningBriefingModal', 'GoogleDriveModal',
   ]);
   return {
     name: 'offline-shell-routes',

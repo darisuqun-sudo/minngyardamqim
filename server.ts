@@ -10,7 +10,7 @@ import { validContractInput, validPromptInput, validCreationLanguage, boundedCre
 import { fluxConfig, generateFluxImage, validFluxInput } from "./server/fluxImage";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { providerErrorDetails, sendProviderError } from "./server/providerSafety";
+import { providerErrorDetails, sendProviderError, chatProviderFailure } from "./server/providerSafety";
 import { DEFAULT_GEMINI_MODEL_ID, GEMINI_MODELS, isSelectableChatModel } from "./src/data/geminiModels";
 import { createSiteAdmin } from "./server/admin";
 import { createUstazTutor } from "./server/ustazTutor";
@@ -453,6 +453,7 @@ Use the available attachment content as evidence, and identify when text is part
     if (!ai) return res.status(503).json({ error: "Chat AI is unavailable", code: "CHAT_NOT_CONFIGURED" });
 
     // An explicit chat choice is exact: no model fallback, and only one provider attempt.
+    const chatDeadline=AbortSignal.timeout(25000);
     try {
       const response = await ai.models.generateContent({
         model: requestedModel,
@@ -460,7 +461,7 @@ Use the available attachment content as evidence, and identify when text is part
         config: {
           systemInstruction: personaPrompt,
           maxOutputTokens: 8192,
-          abortSignal: AbortSignal.timeout(25000),
+          abortSignal: chatDeadline,
           httpOptions: { retryOptions: { attempts: 1 } },
         },
       });
@@ -472,13 +473,13 @@ Use the available attachment content as evidence, and identify when text is part
         ? reported : requestedModel;
       return res.json({ reply: response.text, modelUsed, modelRequested: requestedModel });
     } catch (error: unknown) {
-      const { status } = providerErrorDetails(error);
+      const {status,code,providerStatus}=chatProviderFailure(error,chatDeadline.aborted);
       console.error("Selected Gemini chat model unavailable", providerErrorDetails(error));
-      return res.status(status === 429 ? 429 : 503).json({
+      return res.status(status).json({
         error: "Selected chat model is unavailable; no other model was tried",
-        code: status === 429 ? "CHAT_MODEL_QUOTA" : "CHAT_MODEL_UNAVAILABLE",
+        code,
         modelRequested: requestedModel,
-        ...(status ? { providerStatus: status } : {}),
+        ...(providerStatus ? { providerStatus } : {}),
       });
     }
 

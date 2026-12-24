@@ -1,7 +1,7 @@
 import { vault } from '../accountVault';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CircleUserRound, Eye, EyeOff, LogOut, X, Download } from 'lucide-react';
-import { uiText } from '../data/interfaceCopy';
+import { visitorAccountText } from '../data/visitorAccountCopy';
 import type { AppLanguage } from '../types';
 import { normalizeVisitorEmail, validateVisitorCredentials, validateVisitorEmailCredentials, type VisitorSession } from '../visitorAccount';
 
@@ -36,7 +36,7 @@ const logoutFailureMessage: Record<AppLanguage,string>={
 };
 
 export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sidebar?:boolean}){
-  const label=(key:string)=>uiText(lang,key);
+  const label=(key:string)=>visitorAccountText(lang,key);
   const dialog=useRef<HTMLDialogElement>(null),usernameField=useRef<HTMLInputElement>(null),passwordField=useRef<HTMLInputElement>(null),codeField=useRef<HTMLInputElement>(null);
   const [session,setSession]=useState<VisitorSession|null>(null);
   const [checking,setChecking]=useState(true),[checkAttempt,setCheckAttempt]=useState(0);
@@ -55,12 +55,14 @@ export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sid
 
   useEffect(()=>{
     const controller=new AbortController();
+    const timer=window.setTimeout(()=>controller.abort(),8000);
+    let active=true;
     void fetch('/api/account/session',{cache:'no-store',signal:controller.signal})
       .then(async r=>r.ok?await r.json():null)
-      .then(data=>{if(!controller.signal.aborted)setSession(data)})
-      .catch(()=>{if(!controller.signal.aborted)setSession(null)})
-      .finally(()=>{if(!controller.signal.aborted)setChecking(false)});
-    return ()=>controller.abort();
+      .then(data=>{if(active)setSession(data)})
+      .catch(()=>{if(active)setSession(null)})
+      .finally(()=>{window.clearTimeout(timer);if(active)setChecking(false)});
+    return ()=>{active=false;window.clearTimeout(timer);controller.abort()};
   },[checkAttempt]);
   function checkSession(){setChecking(true);setCheckAttempt(n=>n+1)}
   function open(){if(!pending)checkSession();dialog.current?.showModal()}

@@ -161,27 +161,30 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const activeModelId = selectedModelId || DEFAULT_GEMINI_MODEL_ID;
   const currentModelInfo = getGeminiModelById(activeModelId);
 
-  // Live Server Status Heartbeat
-  const [serverOnline, setServerOnline] = useState<boolean | null>(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    const checkServer = () => {
-      fetch('/api/health')
-        .then((res) => {
-          if (isMounted) setServerOnline(res.ok);
-        })
-        .catch(() => {
-          if (isMounted) setServerOnline(false);
-        });
+  // Check only website reachability/configuration, never probe a paid AI model.
+  const [connection,setConnection]=useState<'checking'|'ready'|'offline'|'unreachable'|'unconfigured'>('checking');
+  useEffect(()=>{
+    let active=true;let request:AbortController|undefined;let timer:number|undefined;
+    const isOffline=()=>navigator.onLine===false;
+    const check=async()=>{
+      if(document.visibilityState==='hidden'||request)return;
+      if(isOffline()){setConnection('offline');return;}
+      const controller=new AbortController();request=controller;
+      const deadline=window.setTimeout(()=>controller.abort(),5000);
+      try{
+        const response=await fetch('/api/health',{cache:'no-store',signal:controller.signal});
+        const data=response.ok?await response.json():null;
+        if(active&&request===controller&&!controller.signal.aborted)setConnection(data?.status==='ok'?(data.hasApiKey===false?'unconfigured':'ready'):'unreachable');
+      }catch{if(active&&request===controller)setConnection(isOffline()?'offline':'unreachable');}
+      finally{window.clearTimeout(deadline);if(request===controller)request=undefined;}
     };
-    checkServer();
-    const timer = setInterval(checkServer, 10000);
-    return () => {
-      isMounted = false;
-      clearInterval(timer);
-    };
-  }, []);
+    const disconnect=()=>{request?.abort();request=undefined;setConnection('offline');};
+    const reconnect=()=>void check();
+    const visibility=()=>{if(document.visibilityState==='visible')void check();};
+    void check();timer=window.setInterval(check,60000);
+    window.addEventListener('online',reconnect);window.addEventListener('offline',disconnect);document.addEventListener('visibilitychange',visibility);
+    return()=>{active=false;request?.abort();window.clearInterval(timer);window.removeEventListener('online',reconnect);window.removeEventListener('offline',disconnect);document.removeEventListener('visibilitychange',visibility);};
+  },[]);
 
   // Attachment Menu (+) & Google Drive State
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
@@ -1605,7 +1608,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             </details>
           </div>
         </header>
-        {serverOnline === false && <p className="chat-connection" role="status">{chatCopy.offline}</p>}
+        {(connection==='offline'||connection==='unreachable'||connection==='unconfigured') && <p className="chat-connection" role="status" data-chat-connection={connection}>{connection==='offline'?({ug:'تورسىز ھالەت · AI جاۋابى ئۈچۈن تور كېرەك.',en:'Offline · AI replies require an internet connection.',tr:'Çevrimdışı · AI yanıtları internet gerektirir.',ar:'غير متصل · تتطلب إجابات الذكاء الاصطناعي اتصالًا بالإنترنت.'}[lang]):connection==='unconfigured'?({ug:'تور بېكىتىنىڭ AI مۇلازىمىتى تەڭشەلمىگەن.',en:'The website’s AI service is not configured.',tr:'Sitenin yapay zekâ hizmeti yapılandırılmamış.',ar:'خدمة الذكاء الاصطناعي بالموقع غير مهيأة.'}[lang]):chatCopy.offline}</p>}
 
         {/* Drag & Drop Visual Overlay */}
         {isDraggingOver && (
@@ -1647,10 +1650,12 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           ) : (
             messages.map((msg, idx) => {
               const isUser = msg.role === 'user';
+              const isError = !isUser&&msg.id.startsWith('msg-err-');
               return (
                 <div
                   key={msg.id || idx}
-                  className={`chat-turn ${isUser ? 'chat-turn-user' : 'chat-turn-assistant'}`}
+                  className={`chat-turn ${isUser ? 'chat-turn-user' : 'chat-turn-assistant'}${isError?' chat-turn-error':''}`}
+                  data-chat-error={isError||undefined}
                   aria-label={isUser ? ({ug:'سىز',en:'You',tr:'Siz',ar:'أنت'}[lang]) : ({ug:'ياردەمچى',en:'Assistant',tr:'Asistan',ar:'المساعد'}[lang])}
                 >
                   {!isUser && <div className="chat-assistant-mark" aria-hidden="true"><img src="/assets/assistant-brand-book-03.webp" alt="" width={36} height={36} /></div>}
@@ -1759,7 +1764,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       </div>
                     )}
 
-                    {!isUser ? (
+                    {isError ? <p className="chat-error-text" role="alert" dir="auto">{msg.content}</p> : !isUser ? (
                       <div className="chat-answer prose dark:prose-invert max-w-none break-words overflow-x-auto">
                         <ReactMarkdown
                           components={{
@@ -1867,7 +1872,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                       className="chat-turn-meta">
                       <div className="chat-turn-meta-info">
                         <bdi>{msg.timestamp}</bdi>
-                        {!isUser && (
+                        {isError && <span className="chat-error-label">{({ug:'جاۋاب كەلمىدى',en:'No AI answer',tr:'AI yanıtı yok',ar:'لا يوجد جواب AI'}[lang])}</span>}
+                        {!isUser && !isError && (
                           <button
                             type="button"
                             onClick={() => setIsModelSelectorOpen(true)}
@@ -1879,7 +1885,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                           </button>
                         )}
                       </div>
-                      {!isUser && (
+                      {!isUser && !isError && (
                         <div className="flex items-center gap-1">
                           {/* Read Aloud Button (Icon-Only) */}
                           <button
