@@ -386,10 +386,10 @@ export const MindfulnessView: React.FC<MindfulnessViewProps> = ({ lang }) => {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold mb-3">
               <Heart className="w-3.5 h-3.5 text-rose-300" />
-              <span>{lang === 'ug' ? 'روھىي خاتىرجەملىك & زېھىن مەشىقى' : 'Mindfulness & Somatic Health'}</span>
+              <span>{lang === 'ug' ? 'روھىي خاتىرجەملىك ۋە زېھىن مەشىقى' : 'Mindfulness & Somatic Health'}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {lang === 'ug' ? '🧘 پىسخىكىلىق خاتىرجەملىك & نەپەس مەشىقى' : 'Mindfulness, Breathwork & Inner Calm'}
+              {lang === 'ug' ? '🧘 پىسخىكىلىق خاتىرجەملىك ۋە نەپەس مەشىقى' : 'Mindfulness, Breathwork & Inner Calm'}
             </h2>
             <p className="mt-2 text-sm text-teal-100 max-w-2xl leading-relaxed">
               {lang === 'ug'

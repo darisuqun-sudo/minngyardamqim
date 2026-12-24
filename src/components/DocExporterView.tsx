@@ -226,7 +226,7 @@ ${(doc.keyInsights || []).map((k) => `- 💡 ${k}`).join('\n') || noValue}
         // Full System Master Executive Dossier
         return `# 🌐 پۈتۈن سىستېما خىزمەت ۋە لايىھە دوكلاتى (Executive Workspace Dossier)
 **تارقىتىلغان ۋاقىت:** ${todayStr}  
-**سۇپا:** ئەقلىي ياردەمچى & لايىھە مەركىزى (Smart Assistant & Blueprint Hub)
+**سۇپا:** مىنىڭ ياردەمچىم (My Assistant)
 
 ---
 
@@ -312,11 +312,11 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 text-xs font-semibold uppercase tracking-wider mb-2 border border-purple-500/20">
               <FileDown className="w-3.5 h-3.5" />
-              {language === 'ug' ? 'ھۆججەت ستۇدىيىسى & ئېكسپورت' : 'Document Studio'}
+              {language === 'ug' ? 'ھۆججەت ستۇدىيىسى ۋە ئېكسپورت' : 'Document Studio'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               {language === 'ug'
-                ? '📑 ئەقلىي ھۆججەت چىقىرىش & مەتبەئە مەركىزى'
+                ? '📑 ئەقلىي ھۆججەت چىقىرىش ۋە مەتبەئە مەركىزى'
                 : language === 'tr'
                 ? '📑 Akıllı Belge ve PDF Dışa Aktarma Merkezi'
                 : language === 'ar'
@@ -369,8 +369,8 @@ ${okrGoals.slice(0, 2).map((g) => `- **${g.title}**: ${g.objective} (${g.status}
                 { id: 'standup', icon: CheckSquare, labelUg: '📋 كۈندىلىك Standup خۇلاسىسى', labelEn: '📋 Daily Standup Summary' },
                 { id: 'blueprint', icon: FileText, labelUg: '🏛️ سىستېما لايىھە قۇرۇلمىسى', labelEn: '🏛️ Architecture Blueprint' },
                 { id: 'okr', icon: Target, labelUg: '🎯 OKR نىشان ۋە قەدەم باسقۇچلار', labelEn: '🎯 Strategic OKRs' },
-                { id: 'voicememos', icon: Mic, labelUg: '🎙️ ئاۋازلىق خاتىرىلەر & يىغىن', labelEn: '🎙️ Voice Memos Dossier' },
-                { id: 'flashcards', icon: BookOpen, labelUg: '🗂️ بىلىم كارتىلىرى & تەتقىقات', labelEn: '🗂️ Flashcards Study Guide' },
+                { id: 'voicememos', icon: Mic, labelUg: '🎙️ ئاۋازلىق خاتىرىلەر ۋە يىغىن', labelEn: '🎙️ Voice Memos Dossier' },
+                { id: 'flashcards', icon: BookOpen, labelUg: '🗂️ بىلىم كارتىلىرى ۋە تەتقىقات', labelEn: '🗂️ Flashcards Study Guide' },
                 { id: 'knowledge', icon: Sparkles, labelUg: '🧠 بىلىم ئامبىرى ئارخىپى', labelEn: '🧠 Knowledge Vault Archive' },
               ].map((tpl) => {
                 const IconComponent = tpl.icon;

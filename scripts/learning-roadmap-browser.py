@@ -3,8 +3,9 @@ import functools,http.server,os,json,time,threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
+from browser_release_headers import ReleaseHeaderHandler
 ROOT=Path(__file__).resolve().parents[1]
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(ReleaseHeaderHandler):
  def do_GET(self):
   path=self.path.split('?')[0]
   if path=='/ustaz/learn':self.path='/assets/ustaz/index.html'

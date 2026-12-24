@@ -190,11 +190,11 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-2 border border-cyan-500/20">
               <Globe className="w-3.5 h-3.5" />
-              {language === 'ug' ? 'ئەقلىي ئوقۇش & تەھلىل' : 'Web Speed Reader'}
+              {language === 'ug' ? 'ئەقلىي ئوقۇش ۋە تەھلىل' : 'Web Speed Reader'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               {language === 'ug'
-                ? '🌐 تور ماقالىسى & ئەقلىي ئوقۇغۇچ (Reader Mode)'
+                ? '🌐 تور ماقالىسى ۋە ئەقلىي ئوقۇغۇچ (Reader Mode)'
                 : language === 'tr'
                 ? '🌐 Web Makale Okuyucu & AI Analiz'
                 : language === 'ar'
@@ -240,7 +240,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer transition-all disabled:opacity-50 flex items-center justify-center gap-2 shrink-0"
             >
               <Sparkles className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>{isLoading ? (language === 'ug' ? 'تەھلىل قىلىنىۋاتىدۇ...' : 'Analyzing...') : (language === 'ug' ? 'تېز ئوقۇش & خۇلاسە' : 'Speed Read & Extract')}</span>
+              <span>{isLoading ? (language === 'ug' ? 'تەھلىل قىلىنىۋاتىدۇ...' : 'Analyzing...') : (language === 'ug' ? 'تېز ئوقۇش ۋە خۇلاسە' : 'Speed Read & Extract')}</span>
             </button>
           </div>
         </div>

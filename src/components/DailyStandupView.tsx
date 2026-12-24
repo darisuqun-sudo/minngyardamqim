@@ -210,7 +210,7 @@ export const DailyStandupView: React.FC<DailyStandupViewProps> = ({
             <div>
               <h2 className="text-xl font-bold">
                 {lang === 'ug'
-                  ? '📋 كۈندىلىك خىزمەت خۇلاسىسى & كەچلىك تەپەككۇر'
+                  ? '📋 كۈندىلىك خىزمەت خۇلاسىسى ۋە كەچلىك تەپەككۇر'
                   : lang === 'tr'
                   ? '📋 Günlük Standup & Akşam Değerlendirmesi'
                   : lang === 'ar'

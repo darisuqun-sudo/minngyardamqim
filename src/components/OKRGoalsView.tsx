@@ -237,7 +237,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               {language === 'ug'
-                ? '🎯 ئەقلىي نىشان & قەدەم باسقۇچلار (Smart OKRs)'
+                ? '🎯 ئەقلىي نىشان ۋە قەدەم باسقۇچلار (Smart OKRs)'
                 : language === 'tr'
                 ? '🎯 Akıllı Hedefler & Yol Haritası (OKRs)'
                 : language === 'ar'

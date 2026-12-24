@@ -75,7 +75,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     { id: 'docExporter', label: lang === 'ug' ? 'ھۆججەت چىقىرىش' : 'Exporter', icon: FileDown },
     { id: 'webReader', label: lang === 'ug' ? 'تور ئوقۇغۇچ' : 'Web Reader', icon: Globe },
     { id: 'promptlab', label: lang === 'ug' ? 'ئەقلىي بۇيرۇق تەجرىبىخانىسى' : t.promptlab, icon: Terminal },
-    { id: 'financeAndHabits', label: lang === 'ug' ? 'ئادەت & خامچوت' : t.financeAndHabits, icon: Flame },
+    { id: 'financeAndHabits', label: lang === 'ug' ? 'ئادەت ۋە خامچوت' : t.financeAndHabits, icon: Flame },
     { id: 'focus', label: lang === 'ug' ? 'زېھىن مەركەزلەشتۈرۈش' : t.focusAndTools, icon: Timer },
     { id: 'blueprint', label: lang === 'ug' ? 'قۇرۇلما پىلانى' : t.blueprint, icon: Sparkles },
     { id: 'settings', label: lang === 'ug' ? 'تەڭشەكلەر' : t.settings, icon: Settings },
@@ -103,7 +103,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800 dark:text-white text-sm">
-                    {lang === 'ug' ? 'مىنىڭ ياردەمچىم - بارلىق قوراللار' : 'All Features & Tools'}
+                    {lang === 'ug' ? t.appName + ' - بارلىق قوراللار' : 'All Features & Tools'}
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     {lang === 'ug' ? 'ئېھتىياجلىق قورالنى تاللاڭ' : 'Select a tool'}

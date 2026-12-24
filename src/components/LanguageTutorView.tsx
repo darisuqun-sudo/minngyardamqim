@@ -64,11 +64,11 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ lang }) =>
   const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
 
   const predefinedTopics = [
-    { id: 'tech', labelUg: '💻 كود & پەن-تېخنىكا', labelEn: 'Tech & IT', prompt: 'Software Engineering & IT Vocabulary' },
+    { id: 'tech', labelUg: '💻 كود ۋە پەن-تېخنىكا', labelEn: 'Tech & IT', prompt: 'Software Engineering & IT Vocabulary' },
     { id: 'daily', labelUg: '☕ كۈندىلىك تۇرمۇش', labelEn: 'Daily Life', prompt: 'Daily Habits & Casual Conversations' },
     { id: 'business', labelUg: '💼 سودا ۋە خىزمەت', labelEn: 'Business', prompt: 'Business Meetings & Professional Negotiation' },
     { id: 'travel', labelUg: '✈️ ساياھەت ۋە ئايرودروم', labelEn: 'Travel', prompt: 'Travel, Airports, Hotel & Dining' },
-    { id: 'academic', labelUg: '🎓 ئۇنىۋېرسىتېت & ئىمتىھان', labelEn: 'Academic', prompt: 'University Studies & Academic Research' },
+    { id: 'academic', labelUg: '🎓 ئۇنىۋېرسىتېت ۋە ئىمتىھان', labelEn: 'Academic', prompt: 'University Studies & Academic Research' },
   ];
 
   const resetLesson = () => {

@@ -1,3 +1,4 @@
+import { TRANSLATIONS } from './data/translations';
 import { upgradeProjectTemplates } from './data/projectTemplates';
 import { chatRequestBody } from './utils/chatRequest';
 import { chatFailureText } from './utils/chatFailure';
@@ -515,6 +516,8 @@ function WorkspaceApp() {
     appStorage.setItem('app_lang', lang);
     document.documentElement.dir = (lang === 'ug' || lang === 'ar') ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
+    const titleSuffix = {ug:'ئۇيغۇرچە AI ئۆگىنىش ۋە قوراللار',en:'AI learning in Uyghur and tools',tr:'Uygurca yapay zekâ eğitimi ve araçlar',ar:'تعلّم الذكاء الاصطناعي بالأويغورية والأدوات'}[lang];
+    document.title = TRANSLATIONS[lang].appName + ' | ' + titleSuffix;
   }, [lang]);
 
   useEffect(() => {

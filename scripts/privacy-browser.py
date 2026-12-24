@@ -6,6 +6,7 @@ from pathlib import Path
 import threading
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
+from browser_release_headers import ReleaseHeaderHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = Path(os.getenv('INTIL_AUDIT_DIST', ROOT / 'dist'))
@@ -19,7 +20,7 @@ sitemap = (DIST / 'sitemap.xml').read_text()
 assert all(path in sitemap for path in ['https://intil.umutwar.com/','https://intil.umutwar.com/ustaz/learn','https://intil.umutwar.com/privacy.html'])
 assert '/yusuf' not in sitemap and '/admin' not in sitemap and '/ustaz/projects' not in sitemap
 print('PASS public metadata and sitemap; private/admin routes excluded')
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(DIST)))
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(ReleaseHeaderHandler, directory=str(DIST)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = f'http://127.0.0.1:{server.server_port}'
 try:

@@ -106,10 +106,10 @@ function CourseContinue({ lang, progress }: { lang: AppLanguage; progress: Cours
 const learningAnchors = ['beginner','intermediate','advanced'] as const;
 
 const copy = {
-  ug:{brand:'مىنىڭ ياردەمچىم',hero:'سۈنئىي ئەقىلنى ئۇيغۇرچە ئۆگىنىڭ',desc:'قەدەممۇ قەدەم دەرس، ئەمەلىي كود مەشىقى ۋە ئىشەنچلىك ئۆگىنىش مەنبەلىرى.',prompt:'سۈنئىي ئەقىل ھەققىدە نېمە بىلگۈڭىز بار؟',ask:'سوراش',tools:'ئۆگىنىشكە ياردەمچى قوراللار',assistant:'AI ياردەمچىسى'},
-  en:{brand:'My Assistant',hero:'Learn AI in Uyghur',desc:'Step-by-step lessons, practical coding exercises, and reliable study resources.',prompt:'What would you like to know about AI?',ask:'Ask AI',tools:'Study tools',assistant:'AI assistant'},
-  tr:{brand:'Asistanım',hero:'Yapay zekâyı Uygurca öğrenin',desc:'Adım adım dersler, uygulamalı kod alıştırmaları ve güvenilir kaynaklar.',prompt:'Yapay zekâ hakkında ne öğrenmek istersiniz?',ask:'Sor',tools:'Öğrenme araçları',assistant:'Yapay zekâ asistanı'},
-  ar:{brand:'مساعدي',hero:'تعلّم الذكاء الاصطناعي بالأويغورية',desc:'دروس تدريجية وتمارين برمجة عملية ومصادر تعلّم موثوقة.',prompt:'ماذا تريد أن تعرف عن الذكاء الاصطناعي؟',ask:'اسأل',tools:'أدوات التعلّم',assistant:'مساعد الذكاء الاصطناعي'},
+  ug:{hero:'سۈنئىي ئەقىلنى ئۇيغۇرچە ئۆگىنىڭ',desc:'قەدەممۇ قەدەم دەرس، ئەمەلىي كود مەشىقى ۋە ئىشەنچلىك ئۆگىنىش مەنبەلىرى.',prompt:'سۈنئىي ئەقىل ھەققىدە نېمە بىلگۈڭىز بار؟',ask:'سوراش',tools:'ئۆگىنىشكە ياردەمچى قوراللار',assistant:'AI ياردەمچىسى'},
+  en:{hero:'Learn AI in Uyghur',desc:'Step-by-step lessons, practical coding exercises, and reliable study resources.',prompt:'What would you like to know about AI?',ask:'Ask AI',tools:'Study tools',assistant:'AI assistant'},
+  tr:{hero:'Yapay zekâyı Uygurca öğrenin',desc:'Adım adım dersler, uygulamalı kod alıştırmaları ve güvenilir kaynaklar.',prompt:'Yapay zekâ hakkında ne öğrenmek istersiniz?',ask:'Sor',tools:'Öğrenme araçları',assistant:'Yapay zekâ asistanı'},
+  ar:{hero:'تعلّم الذكاء الاصطناعي بالأويغورية',desc:'دروس تدريجية وتمارين برمجة عملية ومصادر تعلّم موثوقة.',prompt:'ماذا تريد أن تعرف عن الذكاء الاصطناعي؟',ask:'اسأل',tools:'أدوات التعلّم',assistant:'مساعد الذكاء الاصطناعي'},
 } satisfies Record<AppLanguage, Record<string, string>>;
 
 type Shortcut = { id: NavTab; title: string; icon: LucideIcon };
@@ -174,7 +174,7 @@ export function OverviewDashboard({
     <div id="overview-dashboard-container" className="studio-dashboard">
       <section id="dashboard-hero-banner" className="studio-hero" aria-labelledby="studio-hero-title">
         <div className="studio-hero-copy">
-          <p className="studio-eyebrow"><Sparkles size={16} aria-hidden="true" />{c.brand}</p>
+          <p className="studio-eyebrow"><Sparkles size={16} aria-hidden="true" />{t.appName}</p>
           <h1 id="studio-hero-title">{c.hero}</h1>
           <p className="studio-hero-description">{c.desc}</p>
           <div className="studio-hero-actions">

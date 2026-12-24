@@ -319,10 +319,10 @@ export const ImageStudioView: React.FC<ImageStudioViewProps> = ({ lang, onSaveTo
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-indigo-200">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>{lang === 'ug' ? 'كۆپ ۋاسىتىلىك كۆرۈنمە يۈز & رەسىم سېخى' : 'Multimodal AI Vision & Image Studio'}</span>
+              <span>{lang === 'ug' ? 'كۆپ ۋاسىتىلىك كۆرۈنمە يۈز ۋە رەسىم سېخى' : 'Multimodal AI Vision & Image Studio'}</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              {lang === 'ug' ? '🎨 سۈنئىي ئىدراك رەسىم & لوگو ستۇدىيىسى' : '🎨 AI Image, Logo & UI Design Studio'}
+              {lang === 'ug' ? '🎨 سۈنئىي ئىدراك رەسىم ۋە لوگو ستۇدىيىسى' : '🎨 AI Image, Logo & UI Design Studio'}
             </h1>
             <p className="text-sm text-indigo-200/90 max-w-2xl">
               {lang === 'ug'

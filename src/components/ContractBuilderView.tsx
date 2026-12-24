@@ -108,7 +108,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
     },
     {
       type: 'cv',
-      labelUg: '🎓 تەرجىمىھال & باياننامە (CV)',
+      labelUg: '🎓 تەرجىمىھال ۋە باياننامە (CV)',
       labelEn: 'Professional CV / Bio',
       icon: User,
       defaultTitleUg: 'ئالىي يۇمشاق دېتال قۇرۇلمىچىسى تەرجىمىھالى',
@@ -116,7 +116,7 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
     },
     {
       type: 'lease',
-      labelUg: '🏠 ئىجارە & كېلىشىمنامە',
+      labelUg: '🏠 ئىجارە ۋە كېلىشىمنامە',
       labelEn: 'Lease & Commercial Contract',
       icon: Building,
       defaultTitleUg: 'ئىشخانا / ئۆي-مۈلۈك ئىجارە كېلىشىمى',
@@ -229,10 +229,10 @@ export const ContractBuilderView: React.FC<ContractBuilderViewProps> = ({ lang }
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold mb-3">
               <Scale className="w-3.5 h-3.5" />
-              <span>{lang === 'ug' ? 'قانۇنىي & رەسمىي پۈتۈك مەركىزى' : 'Official Legal & Contract Studio'}</span>
+              <span>{lang === 'ug' ? 'قانۇنىي ۋە رەسمىي پۈتۈك مەركىزى' : 'Official Legal & Contract Studio'}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              {lang === 'ug' ? '📝 رەسمىي پۈتۈك & ھۆججەت تەييارلاش مەركىزى' : 'Smart Contract & Document Builder'}
+              {lang === 'ug' ? '📝 رەسمىي پۈتۈك ۋە ھۆججەت تەييارلاش مەركىزى' : 'Smart Contract & Document Builder'}
             </h2>
             <p className="mt-2 text-sm text-blue-100 max-w-2xl leading-relaxed">
               {lang === 'ug'

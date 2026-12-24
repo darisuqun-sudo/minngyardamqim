@@ -3,8 +3,9 @@ import functools,http.server,json,os,threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
+from browser_release_headers import ReleaseHeaderHandler
 ROOT=Path(__file__).resolve().parents[1]
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(ReleaseHeaderHandler):
  def log_message(self,*args):pass
  def do_GET(self):
   path=self.path.split('?')[0]
