@@ -1117,3 +1117,8 @@ html[lang="ug"] .chat-turn-body, html[lang="ug"] .chat-answer { font-size:1.075r
 .discovery-dialog button:focus-visible,.discovery-input:focus-within { outline:2px solid var(--workspace-accent); outline-offset:1px; }
 .workspace-mobile-search { display:flex; align-items:center; gap:.5rem; padding:.45rem; margin-bottom:.35rem; width:100%; border-radius:.5rem; background:var(--workspace-soft); min-height:44px; }
 @media(width < 48rem){.discovery-backdrop{padding:.4rem;}.discovery-dialog{max-height:92dvh;}.discovery-result{gap:.35rem;padding:.5rem;}.discovery-result>svg:last-child{display:none;}.discovery-heading{padding:.35rem .65rem;}}
+.studio-roadmap-links,.studio-roadmap-stats{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .9rem}
+.studio-roadmap-links a{display:inline-flex;align-items:center;min-block-size:44px;color:var(--workspace-accent)}
+.studio-roadmap-stats span{font-size:.82rem;color:var(--workspace-muted);overflow-wrap:anywhere}
+.studio-level-progress{display:flex;align-items:center;gap:.5rem;flex:1 1 100%;min-width:0}
+.studio-level-progress progress{width:100%;height:.65rem;accent-color:var(--workspace-accent)}

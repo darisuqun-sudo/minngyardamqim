@@ -39,6 +39,7 @@ SCRIPTS = [
     "tool-catalog-browser.py",
     "midnight-theme-browser.py",
     "unified-discovery-browser.py",
+    "learning-roadmap-browser.py",
 ]
 
 def main():

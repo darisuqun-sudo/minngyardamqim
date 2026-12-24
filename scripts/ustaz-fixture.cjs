@@ -14,7 +14,7 @@ function boot(storage={},denied=false,location={protocol:'file:'},nativeProgress
   focus(){this.focused=true;}
   select(){}
  }
- const nodes=Object.fromEntries(['progress','status','nav','lesson-select','lesson-select-open','sync-note','lesson','resume','home-link','course-guide'].map(id=>[id,new El(id)]));
+ const nodes=Object.fromEntries(['progress','status','nav','lesson-select','lesson-select-open','sync-note','lesson','resume','home-link','course-guide','learning-roadmap','learner-roadmap-title','learner-stats','learner-actions','learner-map','learner-tracks','learner-track-status','learner-filter','learner-count','learner-lessons','learner-reviews','learner-reviews-title','learner-review-list','learner-projects'].map(id=>[id,new El(id)]));
  nodes['home-link'].hidden=true;
  const findId=(node,id)=>node.id===id?node:node.children.map(c=>findId(c,id)).find(Boolean);
  const ctx=vm.createContext({location,window:{UstazOfflineProgress:nativeProgress},navigator:{},document:{createElement:t=>new El(t),getElementById:id=>nodes[id]??findId(nodes.lesson,id)},localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>{if(denied)throw Error('disabled');storage[k]=v}}});
@@ -260,3 +260,17 @@ const practiceOpen=boot(bookmarkStorage,false,{protocol:'https:',hostname:'fixtu
 assert.equal(JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']).active,10);
 assert.equal(practiceOpen.nodes.nav.children[10].attributes['aria-current'],'step');
 console.log('PASS: quiz and spaced reviews preserve the study bookmark, resume matches active track, no loss of previous scores or notes.');
+
+const roadmap=boot({'ai-ustaz-pilot-v1':JSON.stringify({active:17,done:[0,1,16,16,99],best:{0:75,1:100,16:0,17:-1},drafts:{0:'yes',17:'draft',1:' '},project:[true,false,true],review:[0,17]})},false,{protocol:'https:',hostname:'fixture.invalid',pathname:'/ustaz/learn',hash:'#learning-roadmap'});
+const snapshot=vm.runInContext('learnerRoadmap(state,studyBookmark,Date.now())',roadmap.ctx);
+assert.equal(snapshot.completed.size,3);assert.equal(snapshot.tested.length,3);assert.equal(snapshot.practiced.length,2);assert.equal(snapshot.next,17);
+assert.deepEqual(Array.from(snapshot.tracks,t=>t.complete),[2,0,1,0,0]);
+assert.deepEqual(Array.from(snapshot.tracks,t=>[t.start,t.end]),[[0,8],[8,16],[16,24],[24,28],[28,32]]);
+assert.equal(roadmap.nodes['learner-lessons'].children.length,8);
+const beforeRoadmap=roadmap.storage['ai-ustaz-pilot-v1'];
+vm.runInContext("previewLesson(31,'lab')",roadmap.ctx);
+assert.equal(roadmap.storage['ai-ustaz-pilot-v1'],beforeRoadmap);
+assert.equal(roadmap.nodes.nav.children[31].attributes['aria-current'],'step');
+roadmap.nodes.resume.onclick();
+assert.equal(JSON.parse(roadmap.storage['ai-ustaz-pilot-v1']).active,17);
+console.log('PASS: learner roadmap derives separate completion, practice and quiz evidence, preserves the study bookmark and opens independent project previews.');
