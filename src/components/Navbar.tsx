@@ -238,6 +238,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Settings size={19} aria-hidden="true" />
               </button>
               <div id="workspace-mobile-preferences" className="workspace-mobile-preferences" hidden={!mobileSettingsOpen}>
+                {onOpenCommandPalette&&<button type="button" className="workspace-mobile-search" onClick={()=>{setMobileSettingsOpen(false);onOpenCommandPalette();}}><Search size={18} aria-hidden="true"/>{searchLabel}</button>}
                 <label>
                   <span>{t.switchLang}</span>
                   <select value={lang} onChange={event => setLang(event.target.value as AppLanguage)}>

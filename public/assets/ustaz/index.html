@@ -2995,6 +2995,7 @@ function render(focus){
  const quizTitle=make('h3','چۈشەنچىڭىزنى سىناڭ');quizTitle.id='quiz-title';quizTitle.tabIndex=-1;
  const jump=(text,id)=>{const button=make('button',text);button.type='button';button.onclick=()=>by(id)?.focus();return button};
  jumps.append(jump('مەشىققە ئۆتۈش','practice-area'),jump('سىناققا ئۆتۈش','quiz-title'));
+ if(state.active!==studyBookmark){const start=make('button','بۇ دەرستىن باشلاش');start.type='button';start.onclick=()=>selectLesson(i);jumps.append(start);}
  const duration=i<2?make('p','تەخمىنەن '+(i===0?'10–15':'15–20')+' مىنۇت · ئوقۇش، مەشىق ۋە سىناق','muted'):null;
  const prereq=make('p','نىشان: '+l.goal,'muted');
  const box=make('section',null,'soft');
@@ -3128,14 +3129,14 @@ by('resume').onclick=()=>{
  selectLesson(validLesson(n)?n:current);
 };
 function openLessonHash(){
- const match=/^#(lesson|practice|review|spaced)-(\d{1,2})$/.exec(location.hash||'');
+ const match=/^#(lesson|practice|review|spaced|browse)-(\d{1,2})$/.exec(location.hash||'');
  if(!match)return false;
  const index=Number(match[2])-1;
  if(!validLesson(index))return false;
  const mode=match[1];
  state.active=index;
  if(mode==='lesson'||mode==='practice'){studyBookmark=index;save();}
- render(mode==='lesson');
+ render(mode==='lesson'||mode==='browse');
  if(match[1]==='practice')by('practice')?.focus();
  if(match[1]==='spaced'){
    const scheduled=by('spaced-review');

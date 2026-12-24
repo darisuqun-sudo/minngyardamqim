@@ -63,7 +63,6 @@ import { parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
-import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { MorningBriefingModal } from './components/MorningBriefingModal';
 import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
@@ -72,6 +71,7 @@ import { VisitorAccountControl } from "./components/VisitorAccountControl";
 
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
+const CommandPaletteModal = lazy(() => import('./components/CommandPaletteModal').then(module => ({default:module.CommandPaletteModal})));
 const BlueprintView = lazy(() => import('./components/BlueprintView').then((module) => ({ default: module.BlueprintView })));
 const AssistantChatView = lazy(() => import('./components/AssistantChatView').then((module) => ({ default: module.AssistantChatView })));
 const CalendarView = lazy(() => import('./components/CalendarView').then((module) => ({ default: module.CalendarView })));
@@ -1467,6 +1467,7 @@ function WorkspaceApp() {
       </div>
 
       {/* Global Command Palette & Quick Search Modal */}
+      {isCommandPaletteOpen && <ModuleErrorBoundary uyghur={lang==='ug'}><Suspense fallback={<div className="discovery-backdrop" onClick={()=>setIsCommandPaletteOpen(false)}><div className="discovery-dialog" role="status"><p className="discovery-status">{lang==='ug'?'يۈكلىنىۋاتىدۇ…':'Loading…'}</p></div></div>}>
       <CommandPaletteModal
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
@@ -1475,6 +1476,7 @@ function WorkspaceApp() {
         themeMode={themeMode}
         setThemeMode={setThemeMode}
         activeTab={activeTab}
+        modules={siteConfig?.modules}
         setActiveTab={setActiveTab}
         onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
         tasks={tasks}
@@ -1483,6 +1485,7 @@ function WorkspaceApp() {
         docs={docs}
         blueprints={blueprints}
       />
+      </Suspense></ModuleErrorBoundary>}
 
       {/* Realtime Voice Assistant Modal */}
       <VoiceAssistantModal

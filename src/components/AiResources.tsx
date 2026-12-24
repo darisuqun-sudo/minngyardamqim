@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Archive, BookOpen, ExternalLink, LibraryBig, Newspaper, PlayCircle, Search, X } from 'lucide-react';
 import type { AppLanguage } from '../types';
-import { resourceArchiveCategory, resourceArchiveHash, type ResourceCategory } from '../workspaceRoutes';
+import { resourceArchiveCategory, resourceArchiveHash, resourceArchiveItem, type ResourceCategory } from '../workspaceRoutes';
 import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
+import { books, videos, newsLessons } from '../data/publicResourceCatalog';
 import { NewsStory, newsSourceName } from './NewsStory';
 import { AI_NEWS_MANIFEST, readPublishedNews, type Article } from '../aiNews';
 
@@ -91,23 +92,6 @@ const sources = [
  { name:'MIT News', href:'https://news.mit.edu/' },
 ];
 
-const videos = [
- { id:'LPZh9BOjkQs', title:'Large Language Models explained briefly', author:'3Blue1Brown', guide:["كۆرگەندە بىر جۈملىنىڭ كېيىنكى پارچىسىنى پەرەز قىلىدىغان مىسالغا دىققەت قىلىڭ.", "«ئەتە سائەت سەككىزدە» دېگەن يېرىم جۈملە ئۈچۈن ئىككى داۋام يېزىڭ. «دەرس» دېگەن مەزمۇننى قوشۇپ قايتا بېقىڭ.", "جاۋاب: قۇرۇلغان جۈملە راۋان بولسىمۇ، ھەقىقىي دەرس ۋاقتىنى ئىسپاتلىمايدۇ. مەنبەنى ئايرىم تەكشۈرۈڭ."], lesson:2 },
- { id:'JP7ITIXGpHk', title:'CS50P: Functions and Variables', author:'Harvard CS50', guide:["ئالدى بىلەن ئۆزگەرگۈچى، print ۋە فۇنكسىيەنىڭ رولىنى ئايرىڭ.", "Python دا title ناملىق ئۆزگەرگۈچى قۇرۇپ، ئۇنىڭغا خەۋەر ماۋزۇسىنى قويۇڭ. ماۋزۇنى چىقىرىپ، ئاندىن ئۆزگەرتىپ قايتا ئىجرا قىلىڭ.", "جاۋاب: title = \"AI خەۋىرى\" دىن كېيىن print(title) يېڭى قىممەتنى كۆرسىتىدۇ. print نەتىجىنى كۆرسىتىدۇ، ئۆزگەرگۈچى قىممەتنى ساقلايدۇ."], lesson:9 },
- { id:'aircAruvnKk', title:'But what is a neural network?', author:'3Blue1Brown', guide:["رىقەم تونۇش مىسالىدىكى كىرىش، يوشۇرۇن ۋە چىقىش قەۋىتىنى كۆزىتىڭ.", "رەسىم بىر قەۋەتتىن يەنە بىرىگە ئۆتكەندە نېمە كىرىدۇ، نېمە چىقىدۇ؟ ئۈچ قەۋەت سىزىپ بەلگە قويۇڭ.", "سىناق: مودېلغا مەشىقتە كۆرمىگەن رەسىمنى بېرىش نېمىشقا مۇھىم؟ ئەندىزىنى يېڭى مىسالدا ئىشلىتەلىگەنلىكىنى شۇنداق بىلىمىز."], lesson:6 },
-];
-
-const books = [
- { title:'An Introduction to Statistical Learning', author:'James, Witten, Hastie, Tibshirani & Taylor (Python edition)', href:'https://www.statlearning.com/', lesson:17, guide:["Python نى سەل بىلىدىغان، مودېل سىنىقىنى باشلايدىغان ئۆگەنگۈچىگە ماس.", "2-بابتىن باشلاڭ: Statistical Learning. كېيىن Resampling Methods قا ئۆتۈڭ.", "ئوخشاش سانلىق مەلۇماتنى ئۆگىتىش ۋە سىناققا ئىشلەتسەك، نەتىجە نېمىشقا ئىشەنچسىز؟ ئايرىم سىناق توپى بار ۋە يوق ئىككى جەرياننى سىزىڭ."] },
- { title:'Dive into Deep Learning', author:'Aston Zhang et al.', href:'https://d2l.ai/', lesson:18, guide:["Python، تىزىملىك ۋە فۇنكسىيەگە راھەت بولغاندا باشلاڭ.", "Preliminaries، ئاندىن Linear Neural Networks for Regression نى ئوقۇڭ.", "بىر مەشىقتە ئۆگىنىش سۈرئىتىنىلا ئۆزگەرتىڭ. باشقا تەڭشەكلەرنى ئوخشاش قويۇپ، ھەر ئىككى نەتىجىنى خاتىرىلەڭ."] },
- { title:'Deep Learning', author:'Ian Goodfellow, Yoshua Bengio & Aaron Courville', href:'https://www.deeplearningbook.org/', lesson:18, guide:["نېرۋا تورى ۋە مودېل ئۆلچەش ئاساسى بار ئوقۇرمەنگە ماس.", "Machine Learning Basics نى ئوقۇپ، ئاندىن Regularization for Deep Learning نى كۆرۈڭ.", "ئۆگىتىشتىكى خاتالىق تۆۋەنلەپ، سىناقتىكى خاتالىق ئۆرلىسە نېمە كېلىپ چىقىشى مۇمكىن؟ پەرەز، دەلىل ۋە قايتا سىناقنى ئايرىم يېزىڭ."] },
-];
-
-// Link reviewed articles to course concepts, without changing the public archive.
-const newsLessons = new Map<string, number>([
-  ['news-20261218-huggingface', 26],
-  ['news-20261217-google', 23],
-]);
 function LessonLink({ lesson, lang }: { lesson: number; lang: AppLanguage }) {
  return <a className="ai-source-link ai-lesson-link" href={'/ustaz/learn#lesson-'+lesson} lang={lang} dir={lang==='ar'||lang==='ug'?'rtl':'ltr'}
    aria-label={copy[lang].lessonLink.replace('{n}',String(lesson))}>
@@ -181,13 +165,17 @@ export function AiResources({lang,archive=false}: {lang:AppLanguage;archive?:boo
  const [activeSection,setActiveSection]=useState<Section>(()=>archive&&typeof window!=='undefined'?sectionId[resourceArchiveCategory(window.location.hash)??'news']:'ai-news');
  const [opened,setOpened]=useState<Record<string,boolean>>({});
  const [query,setQuery]=useState('');
+ const searchRef=useRef<HTMLInputElement>(null);
+ const [target,setTarget]=useState(()=>archive&&typeof window!=='undefined'?resourceArchiveItem(window.location.hash):null);
  const [limit,setLimit]=useState(archive?archivePageSize:homeLimit);
  const setDisclosure=(key:string,open:boolean)=>setOpened(previous=>previous[key]===open?previous:{...previous,[key]:open});
  const anyOpen=(keys:string[])=>keys.some(key=>opened[key]);
  const resetDetails=()=>{setPlayer(null);setOpened({});};
- const changeQuery=(next:string)=>{setQuery(next);setLimit(archivePageSize);resetDetails();};
+ const clearTarget=()=>{if(target){setTarget(null);if(archive)window.history.replaceState(null,'',resourceArchiveHash(sectionCategory[activeSection]));}};
+ const changeQuery=(next:string)=>{clearTarget();setQuery(next);setLimit(archivePageSize);resetDetails();};
  const selectSection=(id:Section)=>{
-   if(id===activeSection)return;
+   if(id===activeSection&&!target)return;
+   setTarget(null);
    setActiveSection(id);setLimit(archive?archivePageSize:homeLimit);resetDetails();
    if(archive)window.history.replaceState(null,'',resourceArchiveHash(sectionCategory[id]));
  };
@@ -196,7 +184,7 @@ export function AiResources({lang,archive=false}: {lang:AppLanguage;archive?:boo
    window.scrollTo({top:0,behavior:'instant'});
    const onRoute=()=>{
      const category=resourceArchiveCategory(window.location.hash);
-     if(category){setActiveSection(sectionId[category]);setLimit(archivePageSize);setPlayer(null);setOpened({});}
+     if(category){setQuery('');setTarget(resourceArchiveItem(window.location.hash));setActiveSection(sectionId[category]);setLimit(archivePageSize);setPlayer(null);setOpened({});}
    };
    window.addEventListener('hashchange',onRoute);window.addEventListener('popstate',onRoute);
    return()=>{window.removeEventListener('hashchange',onRoute);window.removeEventListener('popstate',onRoute)};
@@ -215,9 +203,9 @@ export function AiResources({lang,archive=false}: {lang:AppLanguage;archive?:boo
    return()=>{active=false;window.clearTimeout(timer);req.abort()};
  },[]);
  const articleLesson=(article:Article)=>(article as Article & {lesson?:number}).lesson??newsLessons.get(article.id);
- const filteredNews=news.articles.filter(article=>matchesResourceQuery(query,[article.title,article.summary,article.why,newsSourceName[article.source],article.sourceDate,article.publishedAt,article.href,...lessonFields(articleLesson(article))]));
- const filteredVideos=catalog.filter(v=>matchesResourceQuery(query,[v.title,v.author,v.source,v.sourceDate,...v.guide,...lessonFields(v.lesson)]));
- const filteredBooks=library.filter(item=>bookMatches(item,query));
+ const filteredNews=news.articles.filter(article=>(!target||target===article.id)&&matchesResourceQuery(query,[article.title,article.summary,article.why,newsSourceName[article.source],article.sourceDate,article.publishedAt,article.href,...lessonFields(articleLesson(article))]));
+ const filteredVideos=catalog.filter(v=>(!target||target===v.id)&&matchesResourceQuery(query,[v.title,v.author,v.source,v.sourceDate,...v.guide,...lessonFields(v.lesson)]));
+ const filteredBooks=library.filter(item=>(!target||target===item.key)&&bookMatches(item,query));
  const shownNews=filteredNews.slice(0,limit),shownVideos=filteredVideos.slice(0,limit),shownBooks=filteredBooks.slice(0,limit);
  const latestNewsId=news.articles[0]?.id;
  const countText=(n:number,total:number)=>a.count.replace('{n}',String(n)).replace('{total}',String(total));
@@ -234,9 +222,9 @@ export function AiResources({lang,archive=false}: {lang:AppLanguage;archive?:boo
      <div><Heading id="ai-resource-title">{archive?a.title:c.title}</Heading><p>{archive?a.intro:a.homeIntro}</p></div>
    </div>
    {archive?<div className="ai-archive-search">
-      <label className="split-search"><Search size={19} aria-hidden="true"/><input type="search" placeholder={a.placeholder} aria-label={a.search} value={query}
+      <label className="split-search"><Search size={19} aria-hidden="true"/><input ref={searchRef} type="search" placeholder={a.placeholder} aria-label={a.search} value={query}
         onChange={e=>changeQuery(e.target.value)}/></label>
-      {query&&<button type="button" className="ai-archive-action" onClick={()=>changeQuery('')} aria-label={a.clear}><X size={16} aria-hidden="true"/>{a.clear}</button>}
+      {(query||target)&&<button type="button" className="ai-archive-action" onClick={()=>{changeQuery('');searchRef.current?.focus();}} aria-label={a.clear}><X size={16} aria-hidden="true"/>{a.clear}</button>}
     </div>:<a className="ai-archive-action ai-archive-entry" href={resourceArchiveHash()}><Archive size={16} aria-hidden="true"/>{a.open}</a>}
    <nav className="ai-resource-jump ai-resource-categories" aria-label={collection.jump}>
      {jumpSections.map(({id,heading,Icon})=>{
