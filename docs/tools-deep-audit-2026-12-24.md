@@ -24,10 +24,10 @@ Base: `8e3fd329929611173344d0bc4dfb680e4e7ec13d`. This is a candidate for review
 | 14 OKR | Manual offline creation, measured decimal progress, overdue status, idempotent milestone tasks, confirmed delete, stale AI cancellation. |
 | 15 Daily Standup | Local non-AI report, versioned same-day history, bounded and cancellable request. |
 | 16 Mind Map | Reliable manual edits and descriptions, bounded and validated trees, unique IDs, normalized collapsed search, export and safe delete. |
-| 17 Flashcards | Canceled and superseded AI generation cannot create decks, quiz isolation/retake, persistence and guarded deletion. |
-| 18 Habits & Finance | Exact cents including sums above safe cent integer range, private aggregate-only advice, editable monthly budget goals, prior/future month exclusion, stale requests, delete confirmation. |
-| 19 Focus Tools | Timer pause/resume timing, correct notes tied to source input, stale result rejection, labeled controls. Timer is page-scoped. |
-| 20 Mindfulness | Local journal lifecycle, audio cleanup, failure handling and no implicit private journal AI send. |
+| 17 Flashcards | Canceled and superseded AI generation cannot create decks, input/result count and text bounds, distinct quiz options, quiz isolation/retake, persistence and guarded deletion. |
+| 18 Habits & Finance | Exact cents including sums above safe cent integer range, private aggregate-only advice, server-side projection strips individual details even for legacy clients, editable monthly budget goals, prior/future month exclusion, stale requests, delete confirmation. |
+| 19 Focus Tools | Timer pause/resume timing, correct notes tied to source input, stale result rejection, bounded quick-tool requests, labeled controls. Timer is page-scoped. |
+| 20 Mindfulness | Local journal lifecycle, audio cleanup, failure handling, bounded optional reflection requests and no implicit private journal AI send. |
 | 21 Document Export | Selected data projection, print isolation and safe text, stale copy/result handling. |
 | 22 Cloud Backup | Safer snapshot actions, explicit confirmation, selected restore preview, plaintext backup disclosure, nested record and media validation; truthful manual Drive link (no automatic upload); account-scoped operations retained. |
 | 23 Settings | Safe appearance and preference controls, RTL/accessibility; private backup stays separate from admin backup. |
@@ -35,7 +35,7 @@ Base: `8e3fd329929611173344d0bc4dfb680e4e7ec13d`. This is a candidate for review
 ## Test and release scope
 
 - The previous per-tool checks for 1–6 are kept in the release suite, and all 23 routes tested as part of responsive regression.
-- Integrated local verification: TypeScript and Vercel build; 44 release fixture commands (57 PASS markers); 24 browser suites, including 69 tool-route/viewport checks. The final manual Drive-link change is additionally covered by its focused browser regression.
+- Integrated local verification: TypeScript and Vercel build; 45 release fixture commands (58 PASS markers); 24 browser suites, including 69 tool-route/viewport checks. The final manual Drive-link change is additionally covered by its focused browser regression.
 - Dedicated tests for 7–23 cover normal interaction, failure, stale results, persistent records, guards, and populated small-screen RTL.
 - Production dependency audit was performed using the repository lockfile; no known vulnerabilities were reported by npm at check time. This is not a penetration-test certification or proof of perfect security.
 - No new paid services or credentials; user/guest isolation and admin-only backup separation remain unchanged.
