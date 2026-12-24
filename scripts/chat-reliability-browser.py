@@ -44,9 +44,15 @@ try:
   expect(page.get_by_text('27 seconds',exact=False)).to_be_visible()
   assert 'private-gateway-debug' not in page.locator('#assistant-chat-container').inner_text()
   assert 'private-raw' not in page.locator('#assistant-chat-container').inner_text()
-  ctx.set_offline(True);expect(page.locator('[data-chat-connection=offline]')).to_be_visible()
+  ctx.set_offline(True)
+  # Keep genuine network emulation but avoid Chromium/version variance in
+  # its advisory online signal; network failure while online was tested above.
+  page.evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});window.dispatchEvent(new Event('offline'))")
+  expect(page.locator('[data-chat-connection=offline]')).to_be_visible()
   send('offline fixture prompt');expect(errors).to_have_count(5);expect(errors.last).to_contain_text('You are offline');assert len(calls)==4
-  ctx.set_offline(False);mode[0]='success';expect(page.locator('[data-chat-connection=offline]')).to_have_count(0)
+  ctx.set_offline(False);mode[0]='success'
+  page.evaluate("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'))")
+  expect(page.locator('[data-chat-connection=offline]')).to_have_count(0)
   send('manual retry fixture');expect(page.get_by_text('Synthetic success',exact=True)).to_be_visible()
   assert len(calls)==5
   assert calls[-1]['model']=='gemini-3.1-flash-lite'

@@ -87,6 +87,10 @@ def main():
             course.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/ustaz/sw.js')",timeout=30000)
             # No tool route was opened online. Start fresh documents offline.
             ctx.set_offline(True)
+            # Chromium builds differ in whether a new offline context document
+            # reports navigator.onLine=false. Keep actual network disabled and
+            # deterministically exercise the explicit browser-offline UI branch.
+            ctx.add_init_script("Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false})")
             offline = ctx.new_page()
             errors = []
             offline.on('pageerror', lambda error: errors.append(str(error)))
