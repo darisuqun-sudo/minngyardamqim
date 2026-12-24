@@ -1660,7 +1660,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 >
                   {!isUser && <div className="chat-assistant-mark" aria-hidden="true"><img src="/assets/assistant-brand-book-03.webp" alt="" width={36} height={36} /></div>}
                   <div className="chat-turn-body">
-                    {!isUser && <p className="chat-assistant-label">{({ug:'مىنىڭ ياردەمچىم',en:'My Assistant',tr:'Asistanım',ar:'مساعدي'}[lang])}</p>}
+                    {!isUser && <p className="chat-assistant-label">{t.appName}</p>}
                     {/* Render message attachments if present */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-0.5 pb-1">
@@ -2073,7 +2073,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                     className="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900 text-purple-700 dark:text-purple-300 text-[11px] font-semibold flex items-center gap-1 border border-purple-200 dark:border-purple-800 transition-colors cursor-pointer"
                   >
                     <span>🎯</span>
-                    <span>{lang === 'ug' ? 'نۇقتىلار & دەلىللەر' : 'Key Findings & Citations'}</span>
+                    <span>{lang === 'ug' ? 'نۇقتىلار ۋە دەلىللەر' : 'Key Findings & Citations'}</span>
                   </button>
                 </>
               )}

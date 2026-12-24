@@ -1,5 +1,5 @@
 import { BookOpen, Bot, ChevronDown, Compass, Layers3, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppLanguage, NavTab } from '../types';
 import { privacyCopy } from '../data/privacyCopy';
 
@@ -84,6 +84,13 @@ export function GettingStartedGuide({lang, returning, action, navigate}: {
   const c = copy[lang];
   const [preference, setPreference] = useState(savedPreference);
   const expanded = preference ?? !returning;
+  useEffect(() => {
+    const synchronize = (event: StorageEvent) => {
+      if (event.key === preferenceKey || event.key === null) setPreference(savedPreference());
+    };
+    window.addEventListener('storage', synchronize);
+    return () => window.removeEventListener('storage', synchronize);
+  }, []);
   function toggle() {
     setPreference(!expanded);
     try { localStorage.setItem(preferenceKey, expanded ? 'closed' : 'open'); } catch { /* still usable without storage */ }

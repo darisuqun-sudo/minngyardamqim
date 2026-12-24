@@ -8,10 +8,11 @@ import pathlib
 import threading
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
+from browser_release_headers import ReleaseHeaderHandler
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DIST=pathlib.Path(os.getenv('INTIL_AUDIT_DIST', ROOT/'dist'))
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(ReleaseHeaderHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(DIST)))
 threading.Thread(target=server.serve_forever,daemon=True).start()

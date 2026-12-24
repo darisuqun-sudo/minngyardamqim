@@ -806,7 +806,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4" />
-                    {selectedMemo.analysisStatus === 'local' || selectedMemo.analysisStatus === 'failed' ? c.source : (language === 'ug' ? 'سۈنئىي ئىدراك خۇلاسىسى & مەزمۇن يادروسى' : 'AI Executive Summary & Core Takeaway')}
+                    {selectedMemo.analysisStatus === 'local' || selectedMemo.analysisStatus === 'failed' ? c.source : (language === 'ug' ? 'سۈنئىي ئىدراك خۇلاسىسى ۋە مەزمۇن يادروسى' : 'AI Executive Summary & Core Takeaway')}
                   </span>
                   <button
                     onClick={() => handleCopy(selectedMemo.summary, `summary-${selectedMemo.id}`)}

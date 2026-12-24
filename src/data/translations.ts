@@ -250,7 +250,7 @@ export interface TranslationDict {
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
   ug: {
-    appName: 'ئەقلىي ياردەمچى ۋە لايىھە مەركىزى',
+    appName: 'مىنىڭ ياردەمچىم',
     appSubtitle: 'كۆپ ئىقتىدارلىق زامانىۋى ئەپ ۋە سىستېما لايىھە بازىسى',
     modelBadge: 'Gemini 3.7',
     hub: 'مەركەز',
@@ -467,7 +467,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     resetConfirmMessage: 'بارلىق دەسلەپكى ئۈلگە سانلىق مەلۇماتلارنى ئەسلىگە قايتۇرامسىز؟',
   },
   en: {
-    appName: 'Smart Assistant & Blueprint Hub',
+    appName: 'My Assistant',
     appSubtitle: 'Multifunctional AI Assistant & Modern Architecture Planner',
     modelBadge: 'Gemini 3.7',
     hub: 'Hub',
@@ -684,7 +684,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     resetConfirmMessage: 'Reset all data back to original defaults?',
   },
   tr: {
-    appName: 'Akıllı Asistan & Mimari Planlama Merkezi',
+    appName: 'Asistanım',
     appSubtitle: 'Çok Fonksiyonlu AI Asistanı ve Modern Sistem Mimari Merkezi',
     modelBadge: 'Gemini 3.7',
     hub: 'Merkez',
@@ -901,7 +901,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     resetConfirmMessage: 'Tüm örnek verileri varsayılan ayarlara sıfırlamak istiyor musunuz?',
   },
   ar: {
-    appName: 'المساعد الذكي ومركز المخطط الهيكلي',
+    appName: 'مساعدي',
     appSubtitle: 'مساعد ذكاء اصطناعي متعدد الوظائف ومخطط معماري حديث للأنظمة',
     modelBadge: 'Gemini 3.7',
     hub: 'المركز الرئيسي',

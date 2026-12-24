@@ -7,7 +7,9 @@ const values=rule=>Object.fromEntries(rule.headers.map(h=>[h.key.toLowerCase(),h
 const a=values(all), owner=values(admin);
 assert.equal(a['x-content-type-options'],'nosniff'); assert.equal(a['x-frame-options'],'DENY'); assert.equal(a['referrer-policy'],'strict-origin-when-cross-origin');
 assert.equal(a['permissions-policy'],'geolocation=(), payment=(), usb=()');assert.doesNotMatch(a['permissions-policy'],/microphone|camera/);
-assert.equal(a['content-security-policy'],"base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+for(const directive of ["base-uri 'self'","object-src 'none'","frame-ancestors 'none'","form-action 'self'","connect-src 'self' https://api.github.com","frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:","worker-src 'self' blob:","manifest-src 'self'"])assert.ok(a['content-security-policy'].split('; ').includes(directive));
+assert.doesNotMatch(a['content-security-policy'],/script-src|unsafe-eval|unsafe-inline/); // runner/lesson inline script compatibility; strict script policy remains report-only
+
 assert.match(a['content-security-policy-report-only'],/default-src 'self'; script-src 'self'/);assert.doesNotMatch(a['content-security-policy-report-only'],/report-uri|report-to|unsafe-eval/);
 assert.equal(owner['cache-control'],'no-store');assert.equal(owner['x-robots-tag'],'noindex, nofollow');
 for(const s of ["default-src 'self'","script-src 'self'","connect-src 'self'","object-src 'none'","base-uri 'self'","form-action 'self'","frame-ancestors 'none'","frame-src 'none'"])assert.ok(owner['content-security-policy'].split('; ').includes(s));
@@ -16,3 +18,8 @@ assert.ok(config.headers.indexOf(all)<config.headers.indexOf(admin));
 assert.ok(config.headers.some(h=>h.source==='/ustaz/sw.js'&&values(h)['cache-control']==='no-cache'));
 assert.ok(config.rewrites.some(h=>h.source==='/ustaz/learn'));assert.ok(config.rewrites.some(h=>h.source==='/api/(.*)'));
 console.log('PASS static security headers: nosniff, clickjacking prevention, referrer controls, minimal feature permissions, stricter private-admin CSP, course and API routing preserved');
+for(const file of await fs.readdir(new URL('../src/components/',import.meta.url))){
+ if(!file.endsWith('.tsx'))continue;
+ const source=await fs.readFile(new URL('../src/components/'+file,import.meta.url),'utf8');
+ assert.doesNotMatch(source,/[\u0600-\u06ff] +& +[\u0600-\u06ff]/,file);
+}

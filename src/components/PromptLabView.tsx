@@ -221,7 +221,7 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
             <div>
               <h2 className="text-xl font-bold">
                 {lang === 'ug'
-                  ? '⚡ ئەقلىي بۇيرۇق سېخى & قېلىپلار (Prompt Lab)'
+                  ? '⚡ ئەقلىي بۇيرۇق سېخى ۋە قېلىپلار (Prompt Lab)'
                   : lang === 'tr'
                   ? '⚡ AI İstem Atölyesi & Özel Şablonlar'
                   : lang === 'ar'
@@ -250,9 +250,9 @@ export const PromptLabView: React.FC<PromptLabViewProps> = ({
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {[
           { key: 'all', labelUg: 'ھەممىسى', labelEn: 'All' },
-          { key: 'coding', labelUg: '💻 كود & تېخنىكا', labelEn: 'Coding' },
-          { key: 'writing', labelUg: '✍️ يېزىقچىلىق & ئېلخەت', labelEn: 'Writing' },
-          { key: 'learning', labelUg: '📚 بىلىم & ئۆگىنىش', labelEn: 'Learning' },
+          { key: 'coding', labelUg: '💻 كود ۋە تېخنىكا', labelEn: 'Coding' },
+          { key: 'writing', labelUg: '✍️ يېزىقچىلىق ۋە ئېلخەت', labelEn: 'Writing' },
+          { key: 'learning', labelUg: '📚 بىلىم ۋە ئۆگىنىش', labelEn: 'Learning' },
           { key: 'translation', labelUg: '🌐 كۆپ تىللىق تەرجىمە', labelEn: 'Translation' },
           { key: 'custom', labelUg: '⭐ ئۆزۈمنىڭ قېلىپلىرى', labelEn: 'My Custom' },
         ].map((cat) => (

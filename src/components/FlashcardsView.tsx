@@ -230,7 +230,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             <div>
               <h2 className="text-xl font-bold">
                 {lang === 'ug'
-                  ? '🧠 ئەقلىي ئۆگىنىش كارتىلىرى & سىناق مەركىزى'
+                  ? '🧠 ئەقلىي ئۆگىنىش كارتىلىرى ۋە سىناق مەركىزى'
                   : lang === 'tr'
                   ? '🧠 AI Destekli Bilgi Kartları & Test Merkezi'
                   : lang === 'ar'

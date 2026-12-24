@@ -157,7 +157,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-semibold uppercase tracking-wider mb-2 border border-indigo-500/20">
               <BarChart3 className="w-3.5 h-3.5" />
-              {language === 'ug' ? 'ئۈنۈم تەھلىلى & ئىستاتىستىكا' : 'Productivity Telemetry'}
+              {language === 'ug' ? 'ئۈنۈم تەھلىلى ۋە ئىستاتىستىكا' : 'Productivity Telemetry'}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               {language === 'ug'
@@ -449,7 +449,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4" />
-                {language === 'ug' ? 'كۈچلۈك تەرەپلەر & مۇۋەپپەقىيەتلەر' : 'Demonstrated Strengths'}
+                {language === 'ug' ? 'كۈچلۈك تەرەپلەر ۋە مۇۋەپپەقىيەتلەر' : 'Demonstrated Strengths'}
               </h4>
               <ul className="space-y-1.5 text-xs text-neutral-700 dark:text-neutral-300">
                 {aiReport.strengths.map((s, idx) => (
@@ -465,7 +465,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-500/20 space-y-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                 <Target className="w-4 h-4" />
-                {language === 'ug' ? 'تەرەققىيات پۇرسەتلىرى & يۈكسىلىش' : 'Growth Opportunities'}
+                {language === 'ug' ? 'تەرەققىيات پۇرسەتلىرى ۋە يۈكسىلىش' : 'Growth Opportunities'}
               </h4>
               <ul className="space-y-1.5 text-xs text-neutral-700 dark:text-neutral-300">
                 {aiReport.opportunities.map((o, idx) => (

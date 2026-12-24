@@ -8,10 +8,11 @@ import os
 from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright, expect
+from browser_release_headers import ReleaseHeaderHandler
 
 ROOT = Path(__file__).resolve().parents[1]
 
-class Handler(http.server.SimpleHTTPRequestHandler):
+class Handler(ReleaseHeaderHandler):
     def log_message(self, *args):
         pass
 

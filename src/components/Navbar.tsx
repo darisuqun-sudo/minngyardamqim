@@ -84,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'sepia', label: t.themeSepia, icon: Sun },
   ];
 
-  const brand = { ug: 'مىنىڭ ياردەمچىم', en: 'My Assistant', tr: 'Asistanım', ar: 'مساعدي' }[lang];
+  const brand = t.appName;
   const settingsLabel = { ug: 'تەڭشەك', en: 'Settings', tr: 'Ayarlar', ar: 'الإعدادات' }[lang];
   const searchLabel = { ug: 'ئىزدەش', en: 'Search', tr: 'Ara', ar: 'بحث' }[lang];
   const currentLangObj = languages.find((l) => l.code === lang) || languages[0];

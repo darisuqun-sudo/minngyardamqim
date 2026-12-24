@@ -1133,6 +1133,8 @@ html[lang="ug"] .chat-turn-body, html[lang="ug"] .chat-answer { font-size:1.075r
 .studio-welcome-toggle{display:flex;align-items:center;gap:.6rem;width:100%;min-block-size:44px;color:var(--workspace-accent);text-align:start;font-weight:800;cursor:pointer}
 .studio-welcome-toggle span{flex:1;min-inline-size:0;overflow-wrap:anywhere}
 .studio-welcome-toggle svg,.studio-welcome-note>svg{flex:none}
+.studio-welcome-chevron{transition:transform .18s ease}
+@media(prefers-reduced-motion:reduce){.studio-welcome-chevron{transition:none}}
 .studio-welcome-toggle[aria-expanded=true] .studio-welcome-chevron{transform:rotate(180deg)}
 .studio-welcome-subtitle{margin:.2rem 0 .8rem;color:var(--workspace-muted)}
 .studio-welcome-paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}

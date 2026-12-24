@@ -42,6 +42,7 @@ SCRIPTS = [
     "learning-roadmap-browser.py",
     "chat-reliability-browser.py",
     "getting-started-browser.py",
+    "phase6-polish-browser.py",
 ]
 
 def main():
