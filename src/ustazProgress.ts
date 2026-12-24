@@ -7,8 +7,8 @@ const index = (value: unknown): value is number => typeof value === 'number' && 
 
 export function readCourseProgress(raw: unknown, now = Date.now()) {
   if (!raw || typeof raw !== 'object') return undefined;
-  const { active, done, best, review, spacing } = raw as {
-    active?: unknown, done?: unknown, best?: Record<number, unknown>, review?: unknown, spacing?: unknown,
+  const { active, done, best, review, spacing, drafts } = raw as {
+    active?: unknown, done?: unknown, best?: Record<number, unknown>, review?: unknown, spacing?: unknown, drafts?: unknown,
   };
   const passed = new Set<number>(Array.isArray(done) ? done.filter(index) : []);
   const frontier = [...Array(courseLessonCount).keys()].find(i => !passed.has(i));
@@ -33,7 +33,10 @@ export function readCourseProgress(raw: unknown, now = Date.now()) {
   const dueCount = scheduledReviews.filter(item => item.dueAt <= now).length;
   const nextReview = scheduledReviews[0];
   const score = best && typeof best === 'object' ? best[current] : undefined;
-  return { current, resume, needsReview, completed: passed.size, dueCount, nextReview,
+  const levels = [[0,16],[16,24],[24,32]].map(([start,end])=>({done:[...passed].filter(i=>i>=start&&i<end).length,total:end-start}));
+  const tested = Array.from({length:courseLessonCount},(_,i)=>best&&typeof best==='object'?best[i]:undefined).filter(n=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=100).length;
+  const practiced = Array.from({length:courseLessonCount},(_,i)=>drafts&&typeof drafts==='object'?(drafts as Record<number,unknown>)[i]:undefined).filter(n=>typeof n==='string'&&Boolean(n.trim())).length;
+  return { current, resume, needsReview, completed: passed.size, dueCount, nextReview, levels, tested, practiced,
     score: typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= 100 ? score : undefined };
 }
 

@@ -86,7 +86,7 @@ console.log('PASS: AI home in four languages, focused shortcuts, separate resour
 
 const { readCourseProgress, courseLink } = await import('../src/ustazProgress.ts');
 assert.equal(readCourseProgress(null),undefined);
-assert.deepEqual(readCourseProgress({active:3,done:[0,6],review:[6,1],best:{1:75}}),{current:3,resume:3,needsReview:6,completed:2,dueCount:0,nextReview:undefined,score:undefined});
+assert.deepEqual(readCourseProgress({active:3,done:[0,6],review:[6,1],best:{1:75}}),{current:3,resume:3,needsReview:6,completed:2,dueCount:0,nextReview:undefined,levels:[{done:2,total:16},{done:0,total:8},{done:0,total:8}],tested:1,practiced:0,score:undefined});
 assert.equal(courseLink(1,'practice'),'/ustaz/learn#practice-2');
 
 const dayMs = 86_400_000, start = 1_700_000_000_000;

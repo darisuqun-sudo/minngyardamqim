@@ -57,6 +57,12 @@ function useCourseProgress() {
 }
 
 type CourseProgress = ReturnType<typeof useCourseProgress>;
+const roadmapCopy = {
+ ug:{roadmap:'مېنىڭ ئۆگىنىش يول خەرىتەم',tested:'سىناق ئىشلەنگەن دەرس',practice:'مەشىق يېزىلغان دەرس'},
+ en:{roadmap:'My learning roadmap',tested:'Lessons with quiz results',practice:'Lessons with practice drafts'},
+ tr:{roadmap:'Öğrenme yol haritam',tested:'Sınav sonucu olan dersler',practice:'Alıştırma yazılan dersler'},
+ ar:{roadmap:'خارطة تعلّمي',tested:'دروس لها نتائج اختبارات',practice:'دروس فيها مسودات تمارين'},
+} as const;
 const journeyCopy = {
   ug: { all: 'دەرس تىزىملىكى', review: 'دەرسلەرنى قايتىلاش', jump: 'ئۆگىنىش پىلانىڭىز' },
   en: { all: 'Course outline', review: 'Review lessons', jump: 'Your learning plan' },
@@ -73,7 +79,7 @@ function courseAction(lang: AppLanguage, progress: CourseProgress) {
 }
 
 function CourseContinue({ lang, progress }: { lang: AppLanguage; progress: CourseProgress }) {
-  const c = resumeCopy[lang], spacing = spacingCopy[lang], action = courseAction(lang, progress);
+  const c = resumeCopy[lang], spacing = spacingCopy[lang], action = courseAction(lang, progress), roadmap=roadmapCopy[lang];
   const lessonLabel = (index: number) => <>{c.lesson} {index + 1} · <bdi lang="ug" dir="rtl">{courseTopics[index]}</bdi></>;
   return <section className="studio-continue" aria-labelledby="studio-continue-title">
     <div><h2 id="studio-continue-title">{progress ? c.title : journeyCopy[lang].jump}</h2>
@@ -91,7 +97,8 @@ function CourseContinue({ lang, progress }: { lang: AppLanguage; progress: Cours
       </a></li>}
 
     </ul>}
-    <a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a>
+    <div className="studio-roadmap-links"><a className="studio-continue-notebook" href="/ustaz/learn#learning-roadmap" data-learning-roadmap>{roadmap.roadmap}</a><a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a></div>
+    {progress&&<div className="studio-roadmap-stats"><span>{roadmap.tested}: <bdi>{progress.tested} / 32</bdi></span><span>{roadmap.practice}: <bdi>{progress.practiced} / 32</bdi></span></div>}
   </section>;
 }
 
@@ -200,6 +207,7 @@ export function OverviewDashboard({
               <a href={'/ustaz/learn#level-'+key}>
                 <strong>{learning.levels[i]}</strong>
                 <span>{i===0 ? learning.available : i===1 ? learning.intermediate : learning.advanced}</span>
+                {progress&&<span className="studio-level-progress"><progress value={progress.levels[i].done} max={progress.levels[i].total} aria-label={learning.levels[i]+' · '+resumeCopy[lang].all}/><bdi>{progress.levels[i].done} / {progress.levels[i].total}</bdi></span>}
               </a>
             </li>
           ))}

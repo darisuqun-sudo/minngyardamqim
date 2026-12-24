@@ -1,0 +1,9 @@
+# Phase 3: Learner roadmap
+
+Base: published unified discovery #89. The original 32 lessons, assessment questions, 1/3/7 day review schedule, scores, personal drafts, completion and transfer semantics remain unchanged.
+
+- Three course levels are represented as five useful study units: foundation 1–8, coding 9–16, intermediate 17–24, engineering 25–28, research 29–32. Each unit has its own actual completion count and filters for unfinished, reviewed and tested lessons. No score threshold, forced order, or fictitious progress is added.
+- The standalone Uyghur roadmap shows independent counts for completed lessons, nonempty practice drafts and recorded quiz results (including a valid zero score), the existing resume target, the earliest due review or weak-lesson recommendation, and the upcoming review date. A learner can inspect every lesson, filter, and revisit without moving their study bookmark. Explicit Continue or start-this-lesson still changes the bookmark.
+- Four capstones link to existing local labs at lessons 16, 24, 28 and 32. The beginner project uses the existing three self-reported checks and notebook link. Other lab results are explicitly not independently persisted: completion is never presented as successful project verification or certification.
+- Home shows real per-level counts and a direct roadmap link in all four UI locales. The course remains Uyghur. Desktop/phone layouts, keyboard focus, old course URL anchors, local/private scope, account vault and Android-compatible source are preserved. No new key, schema, provider, paid service, or new APK.
+- The course offline cache version is incremented. Tests use synthetic local records and mock API access; no genuine private progress, AI provider, actual project deployment, external publication, or physical phone is accessed.

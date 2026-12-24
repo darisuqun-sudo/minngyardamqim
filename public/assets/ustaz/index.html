@@ -71,10 +71,62 @@
  .lesson-picker { display:block;margin-block:.4rem .65rem }
  #lesson-list #resume { margin-block:.15rem .4rem }
 }
+
+/* Phase 3: a compact, evidence-based learner roadmap. */
+.learner-roadmap{margin-block:0 1rem;scroll-margin-block-start:1rem}
+.learner-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
+.learner-head p{color:#445778;font-size:.92rem}
+#learner-roadmap-title:focus-visible{outline:2px solid #175ac3;outline-offset:3px;border-radius:.25rem}
+.learner-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.65rem 0}
+.learner-stat{background:#f0f5fd;border:1px solid #d3e0f3;border-radius:.8rem;padding:.65rem;min-width:0}
+.learner-stat bdi{display:block;text-align:right;direction:ltr;font-weight:800;font-size:clamp(1rem,3vw,1.4rem);color:#15428d;line-height:1.35}
+.learner-stat span{display:block;font-size:.82rem;color:#445778}
+.learner-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.learner-action{display:grid;align-content:start;gap:.35rem;background:#f7faff;border:1px solid #c5d7ef;border-radius:.85rem;padding:.8rem;min-width:0}
+.learner-action p{margin:0;overflow-wrap:anywhere}
+.learner-action button{min-height:44px;width:100%;margin-block-start:.3rem}
+.learner-map{border:1px solid #d3e0f3;border-radius:.8rem;margin-block-start:.7rem;padding:.65rem .8rem}
+.learner-map summary{padding:.35rem 0;color:#15428d}
+.learner-map h3{margin-top:.7rem}
+.learner-tracks,.learner-filter{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0}
+.learner-tracks button,.learner-filter button{flex:1 1 auto;min-width:0;min-height:44px;padding:.35rem .6rem;font-size:.85rem;text-align:center}
+.learner-tracks button[aria-pressed=true],.learner-filter button[aria-pressed=true]{background:#dbeafb;border-color:#1b56ac;color:#0c3b82}
+.learner-track-progress{display:block;width:100%;margin:.25rem 0}
+.learner-list{display:grid;gap:.45rem;margin:.55rem 0;padding:0;list-style:none}
+.learner-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .6rem;align-items:center;min-width:0;border:1px solid #d3e0f3;border-radius:.7rem;padding:.55rem}
+.learner-row .learner-row-title{display:block;font-weight:700;overflow-wrap:anywhere}
+.learner-row small{display:block;color:#445778;overflow-wrap:anywhere}
+.learner-row button{min-height:44px;text-align:center}
+.learner-row[data-bookmark=true]{border-color:#1b56ac;background:#eef5ff}
+.learner-projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin-top:.6rem}
+.learner-project{background:#f7faff;border:1px solid #d3e0f3;border-radius:.8rem;padding:.7rem;min-width:0}
+.learner-project button{display:block;width:100%;min-height:44px;margin-top:.4rem}
+.learner-project small{display:block;color:#445778}
+.learner-project a{display:inline-block;min-height:44px;padding:.4rem 0}
+.learner-review-list{display:grid;gap:.4rem;padding-inline-start:0;list-style:none}
+.learner-review-list button{width:100%;min-height:44px}
+@media(max-width:560px){.top{padding:1rem}.top h1{font-size:clamp(1.5rem,7vw,1.9rem);line-height:1.38}.top p{font-size:.92rem;line-height:1.65}.learner-actions,.learner-projects{grid-template-columns:1fr}.learner-stat{padding:.45rem}.learner-row{grid-template-columns:minmax(0,1fr)}.learner-row button{width:100%}.learner-head{gap:.1rem}}
 </style>
 <main>
 <header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>سۈنئىي ئەقىل: باشلانغۇچتىن تەتقىقاتقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
 <noscript><p>دەرسلەرنى ئېچىش ۋە مەشىق قىلىش ئۈچۈن كۆرگۈچتە JavaScript نى قوزغىتىڭ.</p></noscript>
+<section id="learning-roadmap" class="panel learner-roadmap" aria-labelledby="learner-roadmap-title" hidden>
+ <div class="learner-head"><div><p class="kicker" style="color:#15428d!important">AI ئۇستاز · 32 دەرس</p><h2 id="learner-roadmap-title" tabindex="-1">مېنىڭ ئۆگىنىش يول خەرىتەم</h2><p>ئۆز سۈرئىتىڭىزدە داۋاملاشتۇرۇڭ. دەرس ياكى تۈرنى كۆرۈپ بېقىش ساقلانغان ئوقۇش ئورنىڭىزنى ئۆزگەرتمەيدۇ.</p></div></div>
+ <div id="learner-stats" class="learner-stats"></div>
+ <div id="learner-actions" class="learner-actions"></div>
+ <details class="learner-map" id="learner-map"><summary>32 دەرسنىڭ تولۇق يول خەرىتىسى</summary>
+  <div id="learner-tracks" class="learner-tracks" role="group" aria-label="ئۆگىنىش بۆلەكلىرى"></div>
+  <div id="learner-track-status"></div>
+  <div id="learner-filter" class="learner-filter" role="group" aria-label="دەرس ھالىتى"></div>
+  <p id="learner-count" class="muted" role="status"></p><ul id="learner-lessons" class="learner-list"></ul>
+ </details>
+ <details class="learner-map" id="learner-reviews"><summary id="learner-reviews-title">قايتىلاش تىزىملىكى</summary><ul id="learner-review-list" class="learner-review-list"></ul></details>
+ <details class="learner-map" id="learner-project-map"><summary>4 ئەمەلىي ئاخىرقى تۈر</summary>
+  <p class="muted">دەرسنى تاماملاش تۈرنىڭ مۇۋەپپەقىيەتلىك سىنالغانلىقىنى بىلدۈرمەيدۇ. ھەر بىر تۈرنى ئايرىم ئىجرا قىلىپ، دەلىلىنى تەكشۈرۈڭ.</p>
+  <div id="learner-projects" class="learner-projects"></div>
+ </details>
+ <p class="foot">تاماملانغان دەرس، يېزىلغان مەشىق ۋە سىناق نومۇرى ئايرىم كۆرسىتىلىدۇ. بۇلار گۇۋاھنامە ياكى AI ئىنژېنېرىلىق سالاھىيىتىنىڭ دەلىلى ئەمەس.</p>
+</section>
 <section class="panel level-panel section" aria-labelledby="levels-title">
   <h2 id="levels-title">ئۈچ سەۋىيەلىك ئۆگىنىش يولى</h2>
   <div class="level-grid">
@@ -2586,12 +2638,126 @@ function save(){try{
  const data=JSON.stringify({...state,active:studyBookmark});
  if(nativeProgress){if(!nativeProgress.write(data))throw Error('Native storage write failed')}
  else courseStorage.setItem(key,data);
- return true;
-}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.';return false}}
+}catch{by('sync-note').textContent='بۇ كۆرگۈچتە دائىملىق ساقلاش ئىشلىمىدى. بەت تاقالسا بۇ ئىلگىرىلەش يوقىلىدۇ.';return false}
+ renderRoadmap();return true;}
 const make=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt)x.textContent=txt;if(cls)x.className=cls;return x};
+const roadmapTracks=[
+ {label:'AI ئاساسى',start:0,end:8,goal:'AI، تىل مودېلى، پاكىت تەكشۈرۈش ۋە Agent نى چۈشىنىش.'},
+ {label:'ئەمەلىي كود',start:8,end:16,goal:'Python، JSON، Git، API ۋە خەۋەر لايىھىسى تۈرى.'},
+ {label:'ئوتتۇرا',start:16,end:24,goal:'سانلىق مەلۇمات، ئۆلچەش، RAG ۋە تەستىقلىق Agent.'},
+ {label:'ئىنژېنېرلىق',start:24,end:28,goal:'سىناق مۇھىتى، سۈرئەت، چىقىم ۋە بىخەتەر نەشر قارارى.'},
+ {label:'تەتقىقات',start:28,end:32,goal:'تەتقىقات سوئالى، ئىزدەش ئۇسۇللىرى ۋە قايتا سىناش.'}
+];
+const roadmapFilters=[['all','ھەممىسى'],['unfinished','تاماملانمىغان'],['review','قايتىلاش'],['tested','سىناتقان']];
+const projectLessons=[
+ {index:15,heading:'capstone-title',title:'خەۋەر Agent',desc:'تەكرارنى ئايرىپ، تەستىق كۈتىدىغان لايىھە.'},
+ {index:23,heading:'document-lab-title',title:'ھۆججەت ياردەمچىسى (RAG)',desc:'مەنبە قۇرى، دەلىل ۋە زىددىيەتنى سىناش.'},
+ {index:27,heading:'engineering-lab-heading',title:'نەشر قارار تاختىسى',desc:'سۈرئەت، چىقىم، خاتالىق ۋە بىخەتەرلىك شەرتى.'},
+ {index:31,heading:'research-lab-heading',title:'ئۇيغۇرچە ئىزدەش تەجرىبىسى',desc:'ئىككى ئۇسۇلنى ئوخشاش سىناق توپىدا سېلىشتۇرۇش.'}
+];
+const trackOf=index=>Math.max(0,roadmapTracks.findIndex(track=>index>=track.start&&index<track.end));
+let roadmapTrack=null,roadmapFilter='all';
+function resumeTarget(bookmark,done){
+ if(!done.includes(bookmark))return bookmark;
+ const next=lessons.findIndex((_,i)=>i>bookmark&&i<routeEnd(bookmark)&&!done.includes(i));
+ return next>=0?next:lessons.findIndex((_,i)=>!done.includes(i));
+}
+function learnerRoadmap(data,bookmark,now){
+ const completed=new Set(data.done);
+ const tested=lessons.flatMap((_,i)=>Number.isInteger(data.best[i])?[i]:[]);
+ const practiced=lessons.flatMap((_,i)=>typeof data.drafts[i]==='string'&&data.drafts[i].trim()?[i]:[]);
+ const scheduled=Object.entries(data.spacing).map(([index,record])=>({index:Number(index),...record})).sort((a,b)=>a.dueAt-b.dueAt||a.index-b.index);
+ const review=new Set([...data.review,...scheduled.map(item=>item.index)]);
+ return {completed,tested,practiced,scheduled,review,due:scheduled.filter(item=>item.dueAt<=now),next:resumeTarget(bookmark,data.done),
+   tracks:roadmapTracks.map(t=>({...t,complete:lessons.slice(t.start,t.end).filter((_,offset)=>completed.has(t.start+offset)).length}))};
+}
+function previewLesson(index,mode='browse'){
+ if(!validLesson(index))return;
+ const project=projectLessons.find(item=>item.index===index);
+ if(mode==='lab'&&!project)return;
+ state.active=index;
+ if(location.pathname==='/ustaz/learn'&&window.history?.replaceState){
+   try{window.history.replaceState(null,'','#'+mode+'-'+(index+1));}catch{}
+ }
+ render(mode==='browse');
+ if(mode==='lab'&&project){const heading=by(project.heading);if(heading){heading.tabIndex=-1;heading.focus();}}
+ if(mode==='spaced'){const element=by('spaced-review');if(element&&!element.hidden)element.focus();else by('transfer-review')?.querySelector?.('summary')?.focus();}
+ if(mode==='review'){const element=by('transfer-review');if(element){element.open=true;element.querySelector?.('summary')?.focus();}}
+}
+function roadmapButton(text,action,cls){const button=make('button',text,cls);button.type='button';button.onclick=action;return button}
+function renderRoadmap(){
+ const root=by('learning-roadmap');if(!root)return;
+ root.hidden=false;
+ if(roadmapTrack===null)roadmapTrack=trackOf(studyBookmark);
+ const summary=learnerRoadmap(state,studyBookmark,Date.now());
+ const display=(index)=>String(index+1)+'-دەرس: '+lessons[index].title;
+ const stats=by('learner-stats');clearChildren(stats);
+ for(const [label,value] of [['تاماملانغان',summary.completed.size],['مەشىق يېزىلغان',summary.practiced.length],['سىناق ئىشلەنگەن',summary.tested.length]]){
+  const card=make('div',null,'learner-stat');card.append(make('bdi',value+' / '+lessons.length),make('span',label));stats.append(card);
+ }
+ const actions=by('learner-actions');clearChildren(actions);
+ const study=make('section',null,'learner-action');
+ study.append(make('h3','كېيىنكى ئۆگىنىش قەدىمى'),make('p',summary.next<0?'32 دەرس تاماملاندى. خالىغان دەرستە قايتا مەشىق قىلالايسىز.':display(summary.next)));
+ study.append(roadmapButton(summary.next<0?'دەرسلەرنى كۆرۈش':'كەلگەن يېرىمدىن باشلايمەن',()=>{if(summary.next<0){by('learner-map').open=true;by('learner-map').querySelector?.('summary')?.focus();}else selectLesson(summary.next)},'primary'));
+ actions.append(study);
+ const review=make('section',null,'learner-action'),firstDue=summary.due[0],firstWeak=state.review[0],upcoming=summary.scheduled[0];
+ review.append(make('h3','قايتىلاش تەۋسىيەسى'));
+ if(firstDue){review.append(make('p',summary.due.length+' قايتىلاشنىڭ ۋاقتى كەلدى · '+display(firstDue.index)),roadmapButton(reviewDays[firstDue.step]+' كۈنلۈك قايتىلاش',()=>previewLesson(firstDue.index,'spaced')));}
+ else if(validLesson(firstWeak)){review.append(make('p',display(firstWeak)),roadmapButton('خاتا جاۋابلارنى قايتىلاش',()=>previewLesson(firstWeak,'review')));}
+ else if(upcoming){review.append(make('p','كېيىنكى قايتىلاش: '+reviewDate(upcoming.dueAt)+' · '+display(upcoming.index)),roadmapButton('دەرسنى كۆرۈش',()=>previewLesson(upcoming.index)));}
+ else review.append(make('p','ھازىر قايتىلاشقا تېگىشلىك دەرس يوق. سىناق ئارقىلىق چۈشەنچىڭىزنى تەكشۈرۈڭ.'));
+ actions.append(review);
+ const tabs=by('learner-tracks');clearChildren(tabs);
+ summary.tracks.forEach((track,i)=>{
+  const button=roadmapButton(track.label+' · '+track.complete+'/'+(track.end-track.start),()=>{roadmapTrack=i;renderRoadmap();by('learner-tracks').children[i]?.focus()});
+  button.dataset.roadmapTrack=String(i);button.setAttribute('aria-pressed',String(roadmapTrack===i));tabs.append(button);
+ });
+ const track=summary.tracks[roadmapTrack],status=by('learner-track-status');clearChildren(status);
+ const bar=make('progress',null,'learner-track-progress');bar.max=track.end-track.start;bar.value=track.complete;bar.setAttribute('aria-label',track.label+' · تاماملانغان دەرس');
+ status.append(make('p',(track.start+1)+'–'+track.end+'-دەرس · '+track.goal,'muted'),bar);
+ const filters=by('learner-filter');clearChildren(filters);
+ roadmapFilters.forEach(([id,label],i)=>{
+  const button=roadmapButton(label,()=>{roadmapFilter=id;renderRoadmap();by('learner-filter').children[i]?.focus()});button.dataset.roadmapFilter=id;button.setAttribute('aria-pressed',String(roadmapFilter===id));filters.append(button);
+ });
+ const rows=by('learner-lessons');clearChildren(rows);let count=0;
+ for(let i=track.start;i<track.end;i++){
+  const done=summary.completed.has(i),tested=summary.tested.includes(i),practice=summary.practiced.includes(i),needsReview=summary.review.has(i);
+  if(roadmapFilter==='unfinished'&&done||roadmapFilter==='review'&&!needsReview||roadmapFilter==='tested'&&!tested)continue;
+  count++;
+  const row=make('li',null,'learner-row');row.dataset.roadmapLesson=String(i+1);row.dataset.bookmark=String(i===studyBookmark);
+  const text=make('div'),title=make('span',display(i),'learner-row-title');
+  const indicators=[done?'تاماملانغان':'تاماملانمىغان',tested?'ئەڭ ياخشى نومۇر: '+state.best[i]+'/100':'سىناق تېخى يوق',practice?'مەشىق يېزىلغان':'مەشىق تېخى يوق'];
+  if(needsReview)indicators.push('قايتىلاش');
+  if(i===studyBookmark)indicators.push('ئوقۇش ئورنى');
+  text.append(title,make('small',indicators.join(' · ')));
+  row.append(text,roadmapButton('دەرسنى كۆرۈش',()=>previewLesson(i)));rows.append(row);
+ }
+ by('learner-count').textContent=count+' / '+(track.end-track.start)+' دەرس';
+ if(!count)rows.append(make('li','بۇ ھالەتتە دەرس يوق.','muted'));
+ const list=by('learner-review-list');clearChildren(list);
+ by('learner-reviews-title').textContent='قايتىلاش تىزىملىكى · '+summary.due.length+' ۋاقتى كەلگەن / '+summary.review.size+' دەرس';
+ if(!summary.review.size)list.append(make('li','قايتىلاشقا تېگىشلىك دەرس يوق.','muted'));
+ const ordered=[...summary.scheduled.map(item=>item.index),...state.review.filter(i=>!state.spacing[i])];
+ for(const i of ordered){
+  const schedule=state.spacing[i],row=make('li');
+  const label=schedule?(schedule.dueAt<=Date.now()?'ۋاقتى كەلدى · ':'كېيىنكى: '+reviewDate(schedule.dueAt)+' · '):'خاتا جاۋابنى قايتىلاش · ';
+  row.append(roadmapButton(label+display(i),()=>previewLesson(i,schedule&&schedule.dueAt<=Date.now()?'spaced':state.review.includes(i)?'review':'browse')));
+  list.append(row);
+ }
+ const projects=by('learner-projects');clearChildren(projects);
+ for(const project of projectLessons){
+  const card=make('section',null,'learner-project');card.dataset.roadmapProject=String(project.index+1);
+  card.append(make('h3',(project.index+1)+'-دەرس · '+project.title),make('p',project.desc));
+  if(project.index===15)card.append(make('small',state.project.filter(Boolean).length+' / '+capstoneChecks.length+' ئۆزىڭىز بەلگە قويغان تەكشۈرۈش'));
+  else card.append(make('small','سىناق نەتىجىسىنى تۈر ئىچىدە كۆرۈڭ؛ ئايرىم مەڭگۈلۈك نەتىجە ساقلانمايدۇ.'));
+  card.append(roadmapButton('ئەمەلىي تۈرنى ئېچىش',()=>previewLesson(project.index,'lab')));
+  if(project.index===15&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){const link=make('a','تۈر دەپتىرىنى ئېچىش','level-link');link.href='/ustaz/projects';card.append(link);}
+  projects.append(card);
+ }
+}
 function selectLesson(index){
  if(!validLesson(index))return;
- state.active=index;studyBookmark=index;save();
+ state.active=index;studyBookmark=index;roadmapTrack=trackOf(index);roadmapFilter='all';save();
  if(location.pathname==='/ustaz/learn'&&window.history?.replaceState){
    try{window.history.replaceState(null,'','#lesson-'+(index+1));}catch{}
  }
@@ -2616,6 +2782,7 @@ function updateNav(){
  picker.value=String(state.active);
  by('progress').max=lessons.length;by('progress').value=state.done.length;
  by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
+ renderRoadmap();
 }
 let mentorRequest=null;
 const mentorship=new Map();
@@ -2995,6 +3162,7 @@ function render(focus){
  const quizTitle=make('h3','چۈشەنچىڭىزنى سىناڭ');quizTitle.id='quiz-title';quizTitle.tabIndex=-1;
  const jump=(text,id)=>{const button=make('button',text);button.type='button';button.onclick=()=>by(id)?.focus();return button};
  jumps.append(jump('مەشىققە ئۆتۈش','practice-area'),jump('سىناققا ئۆتۈش','quiz-title'));
+ if(by('learner-roadmap-title'))jumps.append(roadmapButton('ئۆگىنىش يول خەرىتىسى',()=>{by('learner-map').open=true;by('learning-roadmap').scrollIntoView?.({block:'start'});by('learner-roadmap-title').focus({preventScroll:true})}));
  if(state.active!==studyBookmark){const start=make('button','بۇ دەرستىن باشلاش');start.type='button';start.onclick=()=>selectLesson(i);jumps.append(start);}
  const duration=i<2?make('p','تەخمىنەن '+(i===0?'10–15':'15–20')+' مىنۇت · ئوقۇش، مەشىق ۋە سىناق','muted'):null;
  const prereq=make('p','نىشان: '+l.goal,'muted');
@@ -3123,19 +3291,18 @@ if(typeof window.matchMedia==='function'){
  }
 }
 by('resume').onclick=()=>{
- const current=studyBookmark,end=routeEnd(current);
- let n=state.done.includes(current)?lessons.findIndex((_,i)=>i>current&&i<end&&!state.done.includes(i)):current;
- if(n<0)n=lessons.findIndex((_,i)=>!state.done.includes(i));
- selectLesson(validLesson(n)?n:current);
+ const n=resumeTarget(studyBookmark,state.done);
+ selectLesson(validLesson(n)?n:studyBookmark);
 };
 function openLessonHash(){
- const match=/^#(lesson|practice|review|spaced|browse)-(\d{1,2})$/.exec(location.hash||'');
+ const match=/^#(lesson|practice|review|spaced|browse|lab)-(\d{1,2})$/.exec(location.hash||'');
  if(!match)return false;
  const index=Number(match[2])-1;
  if(!validLesson(index))return false;
  const mode=match[1];
+ if(mode==='lab'){if(!projectLessons.some(item=>item.index===index))return false;previewLesson(index,mode);return true;}
  state.active=index;
- if(mode==='lesson'||mode==='practice'){studyBookmark=index;save();}
+ if(mode==='lesson'||mode==='practice'){studyBookmark=index;roadmapTrack=trackOf(index);roadmapFilter='all';save();}
  render(mode==='lesson'||mode==='browse');
  if(match[1]==='practice')by('practice')?.focus();
  if(match[1]==='spaced'){
@@ -3161,6 +3328,7 @@ if(window.UstazProgressTransfer && by('course-transfer-panel')){
 }
 
 if(!openLessonHash())render(false);
+if(location.hash==='#learning-roadmap'&&by('learning-roadmap')){by('learner-map').open=true;by('learning-roadmap').scrollIntoView?.({block:'start'});by('learner-roadmap-title').focus({preventScroll:true});}
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')by('home-link').hidden=false;
 if((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/learn'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
 
