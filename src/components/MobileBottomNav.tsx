@@ -103,7 +103,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-800 dark:text-white text-sm">
-                    {lang === 'ug' ? 'مىڭ ياردەمچىم - بارلىق قوراللار' : 'All Features & Tools'}
+                    {lang === 'ug' ? 'مىنىڭ ياردەمچىم - بارلىق قوراللار' : 'All Features & Tools'}
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     {lang === 'ug' ? 'ئېھتىياجلىق قورالنى تاللاڭ' : 'Select a tool'}

@@ -138,7 +138,7 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     // Shared distributed IP throttling; mail sends also use a keyed opaque
     // per-address bucket so one recipient cannot be repeatedly targeted.
     const buckets=[createHash('sha256').update(`intil:visitor:${action}:${req.ip||'unknown'}`).digest('hex')];
-    if(email)buckets.push(createHmac('sha256',identityKey!).update(`intil:visitor:mail:${email}`).digest('hex'));
+    if(email)buckets.push(createHmac('sha256',identityKey!).update(`intil:visitor:${action==='confirm'||action==='reset'?'verify:'+action:'mail'}:${email}`).digest('hex'));
     for(const bucket of buckets){
       const retry=await storage.takeLoginAttempt(bucket);
       if(!Number.isSafeInteger(retry)||retry<0)throw Error('Invalid rate guard');
@@ -214,7 +214,7 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
   router.post('/confirm',asyncRoute(async(req,res)=>{
     if(!emailServiceReady(res))return;
     const email=newEmail(req.body?.email);if(!email||!validOtp(req.body?.code))return res.status(400).json({code:'invalid_code'});
-    if(!await admit(req,res,'confirm'))return;
+    if(!await admit(req,res,'confirm',email))return;
     const proof=await otpAccount(req,email,req.body.code,'email');
     if('code' in proof)return res.status(proof.code==='rate_limited'?429:400).json({code:proof.code});
     try{await markVerifiedVisitor(req,proof.user,proof.token);return res.json({confirmed:true})}
@@ -233,7 +233,7 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     const input=validateVisitorEmailCredentials(req.body?.email,req.body?.password,true);
     if('code' in input)return res.status(400).json({code:input.code});
     const email=newEmail(input.email);if(!email||!validOtp(req.body?.code))return res.status(400).json({code:'invalid_code'});
-    if(!await admit(req,res,'reset'))return;
+    if(!await admit(req,res,'reset',email))return;
     const proof=await otpAccount(req,email,req.body.code,'recovery');
     if('code' in proof)return res.status(proof.code==='rate_limited'?429:400).json({code:proof.code});
     try{

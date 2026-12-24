@@ -1,4 +1,5 @@
 import { upgradeProjectTemplates } from './data/projectTemplates';
+import { chatRequestBody } from './utils/chatRequest';
 import { chatFailureText } from './utils/chatFailure';
 import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
@@ -785,14 +786,12 @@ function WorkspaceApp() {
         : [...messages, userMsg]
       ).filter(message => !message.id.startsWith('msg-err-')).slice(-8);
 
+      const body = chatRequestBody(historyContext,personaId,chosenModel);
+      if(!body){failureText=chatFailureText(lang,'CHAT_INPUT_INVALID');throw Error('Chat request too large');}
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: historyContext,
-          persona: personaId,
-          model: chosenModel,
-        }),
+        body,
       });
 
       if (!res.ok) {

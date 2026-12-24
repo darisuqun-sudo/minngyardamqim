@@ -8,6 +8,7 @@ const a=values(all), owner=values(admin);
 assert.equal(a['x-content-type-options'],'nosniff'); assert.equal(a['x-frame-options'],'DENY'); assert.equal(a['referrer-policy'],'strict-origin-when-cross-origin');
 assert.equal(a['permissions-policy'],'geolocation=(), payment=(), usb=()');assert.doesNotMatch(a['permissions-policy'],/microphone|camera/);
 assert.equal(a['content-security-policy'],"base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+assert.match(a['content-security-policy-report-only'],/default-src 'self'; script-src 'self'/);assert.doesNotMatch(a['content-security-policy-report-only'],/report-uri|report-to|unsafe-eval/);
 assert.equal(owner['cache-control'],'no-store');assert.equal(owner['x-robots-tag'],'noindex, nofollow');
 for(const s of ["default-src 'self'","script-src 'self'","connect-src 'self'","object-src 'none'","base-uri 'self'","form-action 'self'","frame-ancestors 'none'","frame-src 'none'"])assert.ok(owner['content-security-policy'].split('; ').includes(s));
 assert.doesNotMatch(owner['content-security-policy'],/script-src[^;]*(unsafe-inline|unsafe-eval)/);

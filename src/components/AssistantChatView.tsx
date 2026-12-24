@@ -1,3 +1,4 @@
+import { canSendChatMessage, CHAT_FILE_BYTES, supportedChatMedia } from '../utils/chatRequest';
 import { privacyCopy } from '../data/privacyCopy';
 import { accountStorage } from '../accountVault';
 import React, { useState, useRef, useEffect } from 'react';
@@ -320,6 +321,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
   const [isStartingVoice, setIsStartingVoice] = useState(false);
   const [voiceError, setVoiceError] = useState('');
+  const [chatInputError,setChatInputError]=useState(false);
   const voiceRecorderRef = useRef<VoiceRecorder | null>(null);
   const voiceOperationRef = useRef<AbortController | null>(null);
   const voiceStageRef = useRef<'idle'|'starting'|'recording'|'transcribing'>('idle');
@@ -828,8 +830,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         }
       }
 
-      // 2. Images, Video, Audio, Archives, and generic files (under 35MB)
-      if (file.size <= 35 * 1024 * 1024) {
+      // 2. Only supported media within the actual request budget. Other files retain metadata.
+      if (file.size <= CHAT_FILE_BYTES && supportedChatMedia(mimeType)) {
         try {
           const dataUrl = await new Promise<string>((resolve) => {
             const reader = new FileReader();
@@ -866,7 +868,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           type: attachmentType,
           mimeType,
           size: file.size,
-          textContent: `[ھۆججەت: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)]`,
+          textContent: '[Attachment content unavailable: unsupported format or file exceeds 2.6 MB. Only its name is supplied.]',
         });
       }
     }
@@ -1023,6 +1025,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   const handleRemoveAttachment = (id: string) => {
     setAttachments((prev) => prev.filter((a) => a.id !== id));
+    setChatInputError(false);
   };
 
   // Submit Handler
@@ -1035,6 +1038,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
       ? latinOrPinyinToUyghurArabic(rawText)
       : rawText;
 
+    if(!canSendChatMessage(finalPromptText,attachments)){setChatInputError(true);return;}
+    setChatInputError(false);
     onSendMessage(
       finalPromptText || (attachments.length > 0 ? (lang === 'ug' ? 'قوشۇلغان ھۆججەت / رەسىمنى تەھلىل قىلىپ بەر' : 'Please analyze the attached file/image.') : ''),
       selectedPersonaId,
@@ -1650,7 +1655,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 >
                   {!isUser && <div className="chat-assistant-mark" aria-hidden="true"><img src="/assets/assistant-brand-book-03.webp" alt="" width={36} height={36} /></div>}
                   <div className="chat-turn-body">
-                    {!isUser && <p className="chat-assistant-label">{({ug:'مىڭ ياردەمچىم',en:'My Assistant',tr:'Asistanım',ar:'مساعدي'}[lang])}</p>}
+                    {!isUser && <p className="chat-assistant-label">{({ug:'مىنىڭ ياردەمچىم',en:'My Assistant',tr:'Asistanım',ar:'مساعدي'}[lang])}</p>}
                     {/* Render message attachments if present */}
                     {msg.attachments && msg.attachments.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-0.5 pb-1">
@@ -2179,12 +2184,14 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         {attachments.length > 0 && (
           <div className="shrink-0 px-3 py-1.5 text-xs leading-relaxed bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border-t border-amber-200 dark:border-amber-900" id="chat-attachment-warning">
             <p>{privacy.attachment}</p>
+            <p>{({ug:'ھەر بىر مېدىيا ھۆججىتى 2.6 MB؛ ماس كەلمىگەن ھۆججەتتىن پەقەت نامى، ئۇزۇن تېكىستتىن قىسقارتىلغان ئۈزۈندە يوللىنىدۇ.',en:'Media limit: 2.6 MB per file. Unsupported files supply only a name; long text files supply an excerpt.',tr:'Dosya başına medya sınırı 2,6 MB. Desteklenmeyen dosyalarda yalnızca ad, uzun metinlerde alıntı gönderilir.',ar:'حد الوسائط 2.6 ميغابايت لكل ملف. تُرسل أسماء الملفات غير المدعومة فقط ومقتطفات النصوص الطويلة.'})[lang]}</p>
             <label className="flex items-start gap-2 cursor-pointer mt-1">
               <input type="checkbox" id="chat-attachment-consent" className="shrink-0 mt-1 size-4" checked={attachmentsApproved} onChange={event=>setApprovedAttachmentKey(event.target.checked ? attachmentKey : null)} />
               <span>{privacy.confirm}</span>
             </label>
           </div>
         )}
+        {chatInputError&&<p role="alert" className="px-3 py-2 text-xs text-red-600">{({ug:'ئۇچۇر ياكى قوشۇمچە ھۆججەت بەك چوڭ. كىچىكرەك بۆلۈپ يوللاڭ.',en:'Message or attachments are too large. Split them into smaller requests.',tr:'Mesaj veya ekler çok büyük. Daha küçük parçalara bölün.',ar:'الرسالة أو المرفقات كبيرة جدًا. قسّمها إلى أجزاء أصغر.'})[lang]}</p>}
         {/* Bottom Input Area Styled Exactly Matching User Photo */}
         <div className="chat-composer">
           <form
@@ -2201,7 +2208,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 dir={input ? 'auto' : isRTL ? 'rtl' : 'ltr'}
                 aria-label={chatCopy.composer}
                 aria-describedby="chat-privacy-notice"
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {setInput(e.target.value);setChatInputError(false);}}
                 onKeyDown={handleKeyDown}
                 placeholder={isRecording ? t.voiceInputListening : chatCopy.composer}
                 className="chat-textarea"
