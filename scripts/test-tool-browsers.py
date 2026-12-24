@@ -38,6 +38,7 @@ SCRIPTS = [
     "antigravity-canvas-browser.py",
     "tool-catalog-browser.py",
     "midnight-theme-browser.py",
+    "unified-discovery-browser.py",
 ]
 
 def main():

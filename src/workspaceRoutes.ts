@@ -7,8 +7,14 @@ export const toolPages = [
 ] as const satisfies readonly NavTab[];
 
 export type ResourceCategory = 'news' | 'videos' | 'books';
-export function resourceArchiveHash(category?: ResourceCategory) { return '#/resources' + (category ? '/' + category : ''); }
+export function resourceArchiveHash(category?: ResourceCategory, item?:string) { return '#/resources' + (category ? '/' + category : '') + (item&&category?'?item='+encodeURIComponent(item):''); }
+export function resourceArchiveItem(hash:string):string|null {
+ if(!resourceArchiveCategory(hash))return null;
+ const value=new URLSearchParams(hash.split('?')[1]??'').get('item');
+ return value&&value.length<=600?value:null;
+}
 export function resourceArchiveCategory(hash: string): ResourceCategory | null {
+  hash=hash.split('?')[0];
   if (hash === '#/resources' || hash === '#/resources/news') return 'news';
   if (hash === '#/resources/videos') return 'videos';
   if (hash === '#/resources/books') return 'books';

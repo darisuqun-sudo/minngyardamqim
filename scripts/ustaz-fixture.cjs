@@ -233,6 +233,9 @@ function reviewBookmark(hash) {
  assert.equal(JSON.parse(bookmarkStorage['ai-ustaz-pilot-v1']).active,17,'opening a review preserves lesson 18 as the resume point');
  return lesson;
 }
+const browse=reviewBookmark('#browse-1');
+browse.nodes.resume.onclick();
+assert.equal(browse.nodes.nav.children[17].attributes['aria-current'],'step');
 const oldReview=reviewBookmark('#review-1');
 oldReview.parts().form.children[1].value='review edit';
 oldReview.parts().form.children[1].oninput();

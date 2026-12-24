@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {AiResources, matchesResourceQuery, homeLimit, archivePageSize} from '../src/components/AiResources.tsx';
-import {resourceArchiveHash, resourceArchiveCategory, tabFromHash, workspaceHash} from '../src/workspaceRoutes.ts';
+import {resourceArchiveHash, resourceArchiveCategory, resourceArchiveItem, tabFromHash, workspaceHash} from '../src/workspaceRoutes.ts';
 
 assert.equal(homeLimit,6);
 assert.equal(archivePageSize,6);
@@ -12,6 +12,7 @@ for(const category of ['news','videos','books']){
  assert.equal(tabFromHash(resourceArchiveHash(category)), 'resourceArchive');
 }
 assert.equal(tabFromHash('#/resources/invalid'),null);
+for(const [category,key] of [['books','https://d2l.ai/'],['videos','JP7ITIXGpHk'],['news','news-test']]) {const hash=resourceArchiveHash(category,key);assert.equal(resourceArchiveCategory(hash),category);assert.equal(resourceArchiveItem(hash),key);assert.equal(tabFromHash(hash),'resourceArchive');}
 assert.equal(tabFromHash('#/resources'), 'resourceArchive');
 assert.equal(matchesResourceQuery('MODEl lesson 18',['Statistical Model','lesson 18']),true);
 assert.equal(matchesResourceQuery('model 19',['Statistical Model','lesson 18']),false);
