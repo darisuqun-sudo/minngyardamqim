@@ -37,6 +37,7 @@ SCRIPTS = [
     "private-tools-deep-browser.py",
     "antigravity-canvas-browser.py",
     "tool-catalog-browser.py",
+    "midnight-theme-browser.py",
 ]
 
 def main():

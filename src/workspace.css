@@ -31,6 +31,18 @@
   --workspace-accent: #a6eac5;
   --workspace-tint: #254738;
 }
+/* The Midnight preference is a distinct navy theme, not the green dark theme.
+   Color tokens apply throughout the main workspace, including navigation and cards. */
+.theme-midnight .workspace-shell {
+  --workspace-canvas: #080d1b;
+  --workspace-surface: #101728;
+  --workspace-soft: #172238;
+  --workspace-ink: #f1f5ff;
+  --workspace-muted: #a8b6cc;
+  --workspace-border: #26344d;
+  --workspace-accent: #79b7ff;
+  --workspace-tint: #1b2e51;
+}
 .theme-oled .workspace-shell {
   --workspace-canvas: #060909;
   --workspace-surface: #0c1413;
@@ -1039,3 +1051,41 @@ html[lang="ug"] .chat-turn-body, html[lang="ug"] .chat-answer { font-size:1.075r
   .tool-catalog-filters button:first-child { grid-column: 1/-1; }
 }
 @media (prefers-reduced-motion: reduce) { .tool-catalog-card { transition: none; } }
+
+/* Theme picker swatches remain recognizable regardless of the selected palette. */
+.workspace-theme-menu { min-inline-size: 13.5rem; background:var(--workspace-surface); color:var(--workspace-ink); border-color:var(--workspace-border); }
+.workspace-theme-option { display:flex; align-items:center; gap:.65rem; min-block-size:2.65rem; padding:.45rem .7rem; inline-size:100%; text-align:start; color:var(--workspace-ink); }
+.workspace-theme-option:hover { background:var(--workspace-soft); }
+.workspace-theme-option[aria-pressed=true] { color:var(--workspace-accent); background:var(--workspace-tint); font-weight:750; }
+.workspace-theme-option:focus-visible { outline:2px solid var(--workspace-accent); outline-offset:-2px; }
+.workspace-theme-option > span:nth-child(2) { flex:1; }
+.workspace-theme-swatch { display:inline-block; inline-size:1.85rem; block-size:1.3rem; border:1px solid #8b9ab0; border-radius:.35rem; flex:none; }
+.workspace-theme-swatch[data-theme-swatch=light] { background:linear-gradient(120deg,#fff 60%,#deeee5 60%); }
+.workspace-theme-swatch[data-theme-swatch=dark] { background:linear-gradient(120deg,#101c1b 60%,#a6eac5 60%); }
+.workspace-theme-swatch[data-theme-swatch=midnight] { background:linear-gradient(120deg,#080d1b 60%,#4177ee 60%); }
+.workspace-theme-swatch[data-theme-swatch=oled] { background:linear-gradient(120deg,#060909 60%,#50645d 60%); }
+.workspace-theme-swatch[data-theme-swatch=sepia] { background:linear-gradient(120deg,#f6f1e6 60%,#b7a68a 60%); }
+
+/* Navy styling inspired by the supplied references; keep INTIL logo/content. */
+.theme-midnight .split-nav a[aria-current=page],
+.theme-midnight .tool-catalog-filters button[aria-pressed=true] {
+  color:#fff; background:linear-gradient(110deg,#2458d3,#4338ca); border-color:#5379de;
+}
+.theme-midnight .tool-catalog-card:hover { background:#152039; border-color:#497fdb; box-shadow:0 4px 20px #02061755; }
+.theme-midnight .tool-catalog-card:hover .tool-catalog-action > span { background:#285bd5; color:#fff; }
+.theme-midnight .studio-hero {
+  color:#f1f5ff; background:radial-gradient(ellipse at 60% 125%,#234e98 0,#122345 48%,#0a1226 100%);
+  border:1px solid var(--workspace-border); box-shadow:0 8px 24px #02061755;
+}
+.theme-midnight .studio-illustration { filter:hue-rotate(70deg) saturate(1.1); }
+.theme-midnight :is(.studio-eyebrow,.studio-hero-description,.studio-hero-outline,.studio-prompt-icon,.studio-briefing) { color:#c7ddff; }
+.theme-midnight .studio-prompt { background:#142341; border-color:#526b99; }
+.theme-midnight .studio-prompt input { color:#f1f5ff; }
+.theme-midnight .studio-prompt input::placeholder { color:#b5c7e2; }
+.theme-midnight :is(.studio-hero-start,.studio-prompt button) { background:#b7d7ff; color:#101c38; }
+.theme-midnight :is(.studio-hero-start:hover,.studio-prompt button:not(:disabled):hover) { background:#dceaff; }
+.theme-midnight .studio-prompt button:disabled { background:#8ca7cd; }
+.theme-midnight :is(.studio-prompt:focus-within,.studio-hero button:focus-visible,.studio-hero-actions a:focus-visible) { outline-color:#b7d7ff!important; }
+.theme-midnight .chat-send-button { background:#8dbbff; color:#111b34; }
+.theme-midnight .chat-send-button:hover:not(:disabled) { background:#c6ddff; }
+.theme-midnight #chatgpt-drawer-new-chat-pill { background:#2859c7; }

@@ -25,12 +25,24 @@
 
 /* Custom Night Themes */
 html.theme-midnight {
-  background-color: #0b0f19;
+  background-color: #080d1b;
   color-scheme: dark;
+  /* Tailwind's existing slate utilities in the 23 tools follow the navy
+     appearance; semantic success/warning/error colors remain unchanged. */
+  --color-slate-950: #080d1b;
+  --color-slate-900: #101728;
+  --color-slate-800: #19243a;
+  --color-slate-700: #2e405c;
+  --color-slate-600: #536987;
+  --color-slate-500: #8699b4;
+  --color-slate-400: #a8b6cc;
+  --color-slate-300: #c4d1e5;
+  --color-slate-200: #dbe5f5;
+  --color-slate-100: #f1f5ff;
 }
 html.theme-midnight body {
-  background-color: #0b0f19;
-  color: #e2e8f0;
+  background-color: #080d1b;
+  color: #f1f5ff;
 }
 
 html.theme-oled {
