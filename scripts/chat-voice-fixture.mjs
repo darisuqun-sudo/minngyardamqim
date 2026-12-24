@@ -27,6 +27,8 @@ globalThis.fetch=async (input,init)=>{
     assert.deepEqual(data.generationConfig.responseModalities,['AUDIO']);
     assert.equal(data.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algieba');
     if(mode==='tts-quota')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'fixture quota'}},{status:429});
+    if(mode==='tts-timeout')return Response.json({error:{code:504,status:'DEADLINE_EXCEEDED',message:'fixture timeout'}},{status:504});
+    if(mode==='tts-unavailable')return Response.json({error:{code:503,status:'UNAVAILABLE',message:'fixture unavailable'}},{status:503});
     const bytes=mode==='tts-raw'?pcm:mode==='tts-silent'?wav(Buffer.alloc(80)):mode==='tts-invalid'?Buffer.from('not audio'):wav(pcm);
     return Response.json({candidates:[{content:{role:'model',parts:[{inlineData:{mimeType:mode==='tts-raw'?'audio/L16;rate=24000':'audio/wav',data:bytes.toString('base64')}}]},finishReason:'STOP'}]});
   }
@@ -74,7 +76,9 @@ try{
   mode='tts-raw';const raw=await speech(200);assert.deepEqual(Buffer.from(raw.audioBase64,'base64'),wav(pcm));
   mode='tts-silent';assert.equal((await speech(502)).code,'TTS_INVALID_AUDIO');
   mode='tts-invalid';assert.equal((await speech(502)).code,'TTS_INVALID_AUDIO');
-  mode='tts-quota';await speech(429);assert.equal(ttsCalls.length,5,'no hidden retries on TTS quota');
+  mode='tts-quota';assert.equal((await speech(429)).code,'TTS_RATE_LIMIT');assert.equal(ttsCalls.length,5,'no hidden retries on TTS quota');
+  mode='tts-timeout';assert.equal((await speech(504)).code,'TTS_TIMEOUT');
+  mode='tts-unavailable';assert.equal((await speech(502)).code,'TTS_UNAVAILABLE');assert.equal(ttsCalls.length,7,'no retry for unavailable or timeout');
   console.log('PASS TTS: documented current Uyghur-capable model, exact WAV and raw PCM compatibility, silent/invalid output rejected, bounded quota failure.');
   console.log('PASS voice endpoint: no-provider, type/size/MIME validation, codec-bearing data URI compatibility, exact raw audio bytes, M4A, mixed script, honest no speech/error, no quota retry, bounded fallback.');
 }finally{globalThis.fetch=nativeFetch;delete process.env.GEMINI_API_KEY;await new Promise(resolve=>server.close(resolve));}

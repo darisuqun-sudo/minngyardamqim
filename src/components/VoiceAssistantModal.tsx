@@ -21,6 +21,8 @@ import { AppLanguage } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 import {
   speakTextAi,
+  speechPlaybackMessage,
+  playReadyLabel,
   stopSpeakingAi,
   startVoiceRecorder,
   transcribeVoiceAudio,
@@ -64,6 +66,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   const [response, setResponse] = useState('');
   const [conversationHistory, setConversationHistory] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([]);
   const [errorMessage, setErrorMessage] = useState('');
+  const [readyPlayback,setReadyPlayback]=useState<(()=>void)|null>(null);
   const [audioLevel, setAudioLevel] = useState<number>(0);
 
   // One microphone capture and one in-flight turn per voice modal.
@@ -101,7 +104,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
     // Invalidate operation before stopping TTS, whose callback may resume recording.
     const stop=stopSpeakFnRef.current;stopSpeakFnRef.current=null;
     stop?.();stopSpeakingAi();
-    if(updateUi){setIsStarting(false);setIsListening(false);setIsTranscribing(false);setIsProcessing(false);setIsSpeaking(false);setRecordingSeconds(0);setLiveStatus(mutedRef.current?'muted':'idle');}
+    if(updateUi){setReadyPlayback(null);setIsStarting(false);setIsListening(false);setIsTranscribing(false);setIsProcessing(false);setIsSpeaking(false);setRecordingSeconds(0);setLiveStatus(mutedRef.current?'muted':'idle');}
   };
   const endEntireCall=()=>{
     isCallActiveRef.current=false;
@@ -175,7 +178,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   };
   const resumeAfterSpeaking=(controller:AbortController,preserveError=false)=>{
     if(!active(controller)||stageRef.current!=='speaking')return;
-    operationRef.current=null;stageRef.current='idle';setIsSpeaking(false);setLiveStatus(mutedRef.current?'muted':'idle');
+    operationRef.current=null;stageRef.current='idle';setReadyPlayback(null);setIsSpeaking(false);setLiveStatus(mutedRef.current?'muted':'idle');
     stopSpeakFnRef.current=null;
     if(modeRef.current==='liveCall'&&!mutedRef.current)void startListeningContinuous(preserveError);
   };
@@ -198,8 +201,10 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       stageRef.current='speaking';setIsSpeaking(true);setLiveStatus('speaking');
       const stop=await speakTextAi(answer,lang,{
         voice:'Algieba',
+        onStart:()=>{if(active(controller))setReadyPlayback(null);},
+        onPlaybackRequired:play=>{if(active(controller))setReadyPlayback(()=>play);},
         onEnd:()=>resumeAfterSpeaking(controller),
-        onError:()=>{if(active(controller)){setErrorMessage(playError);resumeAfterSpeaking(controller,true);}},
+        onError:error=>{if(active(controller)){setErrorMessage(speechPlaybackMessage(error,lang,playError));resumeAfterSpeaking(controller,true);}},
       });
       if(active(controller)&&stageRef.current==='speaking')stopSpeakFnRef.current=stop;
       // Playback may have completed already; don't stop a restarted turn.
@@ -357,6 +362,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           </p>
         </div>
 
+        {readyPlayback && <button type="button" onClick={readyPlayback} className="min-h-11 rounded-xl border border-current px-4 py-2 text-sm font-semibold">{playReadyLabel(lang)}</button>}
         {errorMessage && (
           <p role="alert" className="text-xs text-red-500 font-medium text-center bg-red-50 dark:bg-red-950/40 p-2 rounded-xl">
             {errorMessage}

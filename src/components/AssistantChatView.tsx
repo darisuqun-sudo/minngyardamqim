@@ -76,6 +76,8 @@ import { getGeminiModelById, DEFAULT_GEMINI_MODEL_ID } from '../data/geminiModel
 import { GeminiSideDrawer } from './GeminiSideDrawer';
 import {
   speakTextAi,
+  speechPlaybackMessage,
+  playReadyLabel,
   stopSpeakingAi,
   startVoiceRecorder,
   transcribeVoiceAudio,
@@ -329,6 +331,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const voiceOperationRef = useRef<AbortController | null>(null);
   const voiceStageRef = useRef<'idle'|'starting'|'recording'|'transcribing'>('idle');
   const activeTtsStopRef = useRef<(() => void) | null>(null);
+  const ttsGenerationRef=useRef(0);
+  const [readyTts,setReadyTts]=useState<{idx:number;play:()=>void}|null>(null);
 
   const filteredSessions = chatSessions.filter((s) => {
     if (!searchHistory.trim()) return true;
@@ -657,7 +661,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   // A recording belongs only to its original session and language.
   useEffect(()=>{
     cancelVoice();
-    return ()=>cancelVoice(false);
+    setReadyTts(null);setSpeakingMsgIdx(null);
+    return ()=>{cancelVoice(false);ttsGenerationRef.current++;activeTtsStopRef.current=null;stopSpeakingAi();};
   },[activeSessionId,lang]);
   useEffect(() => () => {
     if (activeTtsStopRef.current) activeTtsStopRef.current();
@@ -672,7 +677,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     setIsStartingVoice(true);setVoiceError('');
     try {
       if (activeTtsStopRef.current) {activeTtsStopRef.current();activeTtsStopRef.current=null;}
-      stopSpeakingAi();
+      ttsGenerationRef.current++;stopSpeakingAi();setReadyTts(null);setSpeakingMsgIdx(null);
       const recorder=await startVoiceRecorder({signal:controller.signal,onError:error=>{
         if(voiceOperationRef.current!==controller)return;
         cancelVoice();setVoiceError(voiceInputErrorMessage(error,lang));
@@ -729,8 +734,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         activeTtsStopRef.current();
         activeTtsStopRef.current = null;
       }
-      stopSpeakingAi();
-      setSpeakingMsgIdx(null);
+      ttsGenerationRef.current++;stopSpeakingAi();
+      setReadyTts(null);setSpeakingMsgIdx(null);
       return;
     }
 
@@ -740,19 +745,22 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     }
     stopSpeakingAi();
 
-    setVoiceError('');
+    const generation=++ttsGenerationRef.current;
+    const active=()=>ttsGenerationRef.current===generation;
+    setReadyTts(null);setVoiceError('');
     const playbackError = {ug:'ئاۋازلىق ئوقۇشنى قويغىلى بولمىدى. كېيىن قايتا سىناڭ؛ تېكىستلىك جاۋاب ساقلىنىدۇ.',en:'Read-aloud audio is unavailable. Try again later; the written answer is unchanged.',tr:'Sesli okuma kullanılamıyor. Daha sonra tekrar deneyin.',ar:'تعذر تشغيل القراءة الصوتية. حاول مرة أخرى لاحقًا.'}[lang];
     try {
       const stopFn = await speakTextAi(text, lang, {
         voice:'Algieba',
-        onStart: () => setSpeakingMsgIdx(idx),
-        onEnd: () => setSpeakingMsgIdx(null),
-        onError: () => {setSpeakingMsgIdx(null);setVoiceError(playbackError);},
+        onStart: () => {if(active()){setReadyTts(null);setSpeakingMsgIdx(idx);}},
+        onEnd: () => {if(active()){setReadyTts(null);setSpeakingMsgIdx(null);}},
+        onPlaybackRequired: play => {if(active()){setSpeakingMsgIdx(null);setReadyTts({idx,play});}},
+        onError: error => {if(active()){setReadyTts(null);setSpeakingMsgIdx(null);setVoiceError(speechPlaybackMessage(error,lang,playbackError));}},
       });
-      activeTtsStopRef.current = stopFn;
+      if(active())activeTtsStopRef.current = stopFn;
     } catch (err) {
       console.error('Speech error:', err);
-      setSpeakingMsgIdx(null);setVoiceError(playbackError);
+      if(active()){setReadyTts(null);setSpeakingMsgIdx(null);setVoiceError(playbackError);}
     }
   };
 
@@ -1890,7 +1898,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                           {/* Read Aloud Button (Icon-Only) */}
                           <button
                             type="button"
-                            onClick={() => handleSpeakMessage(msg.content, idx)}
+                            onClick={() => readyTts?.idx===idx ? readyTts.play() : handleSpeakMessage(msg.content, idx)}
                             className={`p-1.5 rounded-lg transition-colors cursor-pointer flex items-center justify-center ${
                               speakingMsgIdx === idx
                                 ? 'bg-red-100 dark:bg-red-950/70 text-red-600 dark:text-red-400 ring-1 ring-red-400'
@@ -2139,6 +2147,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         )}
 
         {/* Live Audio Recording Status Indicator */}
+        {readyTts && <div role="status" className="mx-3 mt-2 flex justify-center"><button type="button" onClick={readyTts.play} className="min-h-11 rounded-xl border border-current px-4 py-2 text-sm font-semibold">{playReadyLabel(lang)}</button></div>}
         {voiceError && <p role="alert" className="mx-3 mt-2 text-xs text-red-700 dark:text-red-300">{voiceError}</p>}
         {isStartingVoice && <p role="status" className="mx-3 mt-2 text-xs"><span>{lang==='ug'?'مىكروفون تەييارلىنىۋاتىدۇ…':'Opening microphone…'}</span> <button type="button" onClick={()=>cancelVoice()} className="underline">{lang==='ug'?'بىكار قىلىش':'Cancel'}</button></p>}
         {isRecording && (

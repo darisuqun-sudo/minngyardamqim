@@ -1,6 +1,7 @@
 import { AppLanguage } from '../types';
 
 let currentAudio: HTMLAudioElement | null = null;
+let currentAudioUrl: string | null = null;
 let currentAbortController: AbortController | null = null;
 
 /**
@@ -33,6 +34,7 @@ export function stopSpeakingAi(): void {
     } catch {}
     currentAudio = null;
   }
+  if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
   if ('speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -51,6 +53,8 @@ export async function speakTextAi(
     onStart?: () => void;
     onEnd?: () => void;
     onError?: (err: any) => void;
+    /** Retain downloaded audio if mobile autoplay requires an explicit tap. */
+    onPlaybackRequired?: (play: () => void) => void;
     voice?: 'Algieba' | 'Iapetus' | 'Kore';
   }
 ): Promise<() => void> {
@@ -80,7 +84,7 @@ export async function speakTextAi(
       const synth=window.speechSynthesis;
       const voices=typeof synth.getVoices==='function'?synth.getVoices():[];
       const matching=voices.find(v=>v.lang.toLowerCase().split(/[-_]/)[0]===lang);
-      if(lang==='ug'&&!matching){fail(new Error('Uyghur playback unavailable'));return;}
+      if(lang==='ug'&&!matching){fail(error);return;}
       const utterance=new SpeechSynthesisUtterance(text);
       utterance.text=cleaned;
       utterance.lang=lang==='tr'?'tr-TR':lang==='ar'?'ar-SA':lang==='en'?'en-US':'ug';
@@ -94,7 +98,7 @@ export async function speakTextAi(
   };
   try {
     options?.onStart?.();
-    timeout=window.setTimeout(()=>{fail(new Error('Speech service timed out'));abortController.abort();},22000);
+    timeout=window.setTimeout(()=>{fail(new SpeechPlaybackError('timeout'));abortController.abort();},35000);
     const response = await fetch('/api/text-to-speech', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,35 +106,70 @@ export async function speakTextAi(
       signal: abortController.signal,
     });
     if (abortController.signal.aborted) return () => {};
-    if (!response.ok) throw new Error(`TTS server error: ${response.status}`);
+    if (!response.ok) throw new SpeechPlaybackError(response.status===429?'quota':response.status===504?'timeout':'provider');
     const data = await response.json();
     if (!data.audioBase64 || data.mimeType!=='audio/wav') throw new Error('Invalid audio in TTS response');
     if (abortController.signal.aborted) return () => {};
     clear();
-    const audio = new Audio(`data:audio/wav;base64,${data.audioBase64}`);
-    currentAudio = audio;
-    audio.onended = () => {
-      if (currentAudio === audio) currentAudio = null;
-      finish();
+    // Blob-backed WAV avoids long data URLs and can be reused after a blocked autoplay.
+    const bytes=Uint8Array.from(atob(data.audioBase64), c=>c.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
+    const audio = new Audio(url);
+    currentAudioUrl=url;currentAudio=audio;
+    const release=()=>{
+      audio.onended=null;audio.onerror=null;
+      try{audio.pause();audio.src='';}catch{}
+      if(currentAudio===audio)currentAudio=null;
+      if(currentAudioUrl===url){URL.revokeObjectURL(url);currentAudioUrl=null;}
     };
+    audio.onended = () => { release();finish(); };
     audio.onerror = e => {
       if(abortController.signal.aborted||currentAudio!==audio)return;
-      currentAudio=null;audio.onended=null;fallback(e);
+      release();fallback(e);
     };
-    timeout=window.setTimeout(()=>{
-      if(currentAudio!==audio||done||abortController.signal.aborted)return;
-      audio.onended=null;audio.onerror=null;audio.pause();currentAudio=null;
-      fail(new Error('Audio playback timed out'));
-    },Math.min(120000,Math.max(20000,cleaned.length*180)));
-    await audio.play();
+    const play=async()=>{
+      if(done||abortController.signal.aborted||currentAudio!==audio)return;
+      clear();
+      timeout=window.setTimeout(()=>{
+        if(currentAudio!==audio||done||abortController.signal.aborted)return;
+        release();fail(new SpeechPlaybackError('timeout'));
+      },Math.min(120000,Math.max(20000,cleaned.length*180)));
+      try{
+        // Called synchronously within the new tap when recovering from blocked autoplay.
+        await audio.play();
+        if(!done&&!abortController.signal.aborted&&currentAudio===audio)options?.onStart?.();
+      }catch(error){
+        if(done||abortController.signal.aborted||currentAudio!==audio)return;
+        clear();
+        if((error as {name?:string})?.name==='NotAllowedError'&&options?.onPlaybackRequired){
+          timeout=window.setTimeout(()=>{release();fail(new SpeechPlaybackError('gesture'));},120000);
+          options.onPlaybackRequired(()=>{void play();});
+        }else{release();fallback(error);}
+      }
+    };
+    await play();
   } catch (err) {
-    if (!abortController.signal.aborted) { if(currentAudio){currentAudio.onended=null;currentAudio.onerror=null;currentAudio.pause();currentAudio=null;} fallback(err); }
+    if (!abortController.signal.aborted) { if(currentAudio){currentAudio.onended=null;currentAudio.onerror=null;currentAudio.pause();currentAudio=null;} if(currentAudioUrl){URL.revokeObjectURL(currentAudioUrl);currentAudioUrl=null;} fallback(err); }
   }
   return () => {
     if(currentAbortController===abortController){done=true;clear();stopSpeakingAi();}
   };
 }
 
+export class SpeechPlaybackError extends Error {
+  constructor(readonly code: 'quota'|'timeout'|'provider'|'gesture') { super(code);this.name='SpeechPlaybackError'; }
+}
+export function speechPlaybackMessage(error:unknown,lang:AppLanguage,fallback:string):string {
+  if(!(error instanceof SpeechPlaybackError))return fallback;
+  const messages={
+    quota:{ug:'ئاۋاز مۇلازىمىتىنىڭ چېكىگە يەتتى. كېيىن قايتا سىناڭ.',en:'Voice service limit reached. Try again later.',tr:'Ses hizmeti sınırına ulaşıldı. Daha sonra deneyin.',ar:'تم بلوغ حد خدمة الصوت. حاول لاحقًا.'},
+    timeout:{ug:'ئاۋاز مۇلازىمىتى ۋاقتىدا جاۋاب بەرمىدى. قايتا سىناڭ.',en:'Voice service timed out. Try again.',tr:'Ses hizmeti zaman aşımına uğradı. Tekrar deneyin.',ar:'انتهت مهلة خدمة الصوت. حاول مجددًا.'},
+    provider:{ug:'ئاۋاز مۇلازىمىتى ھازىر ئىشلىمىدى. تېكىستلىك جاۋاب ساقلىنىدۇ.',en:'Voice service unavailable. The written answer is unchanged.',tr:'Ses hizmeti kullanılamıyor. Yazılı yanıt değişmedi.',ar:'خدمة الصوت غير متاحة. الرد المكتوب محفوظ.'},
+    gesture:{ug:'ئاۋازنى قويۇش ئۈچۈن قايتا ئاۋاز كۇنۇپكىسىنى بېسىڭ.',en:'Tap the audio button to try again.',tr:'Tekrar ses düğmesine dokunun.',ar:'اضغط زر الصوت للمحاولة مجددًا.'},
+  };
+  return messages[error.code][lang];
+}
+export const playReadyLabel=(lang:AppLanguage)=>({ug:'ئاۋاز تەييار، بېسىپ ئاڭلاڭ',en:'Audio ready — tap to play',tr:'Ses hazır, dinlemek için dokunun',ar:'الصوت جاهز، اضغط للتشغيل'}[lang]);
 export type VoiceError = 'permission' | 'microphone' | 'recording' | 'empty' | 'too-long' | 'transcription' | 'unconfigured' | 'quota';
 export class VoiceInputError extends Error {
   constructor(readonly code: VoiceError) { super(code); this.name = 'VoiceInputError'; }
