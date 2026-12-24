@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {summarizeFinance,usdFromCents,parseUsdAmount} from '../src/utils/financeSummary.ts';
+// All data below is synthetic, and no provider/API is called.
+const make=(id,category,type,amount,date)=>({id,title:'PRIVATE TITLE '+id,note:'PRIVATE NOTE '+id,category,type,amount,date});
+const now='2026-12-24';
+const rows=[make('a','software','expense',0.1,'2026-12-24'),make('b','software','expense',0.2,'2026-12-01'),make('c','software','expense',9.99,'2026-11-30'),make('d','software','income',7,'2026-12-10'),make('e','software','expense',1,'2026-12-25'),make('f','personal private category','expense',13,'2026-12-24')];
+const goals=[{id:'secret1',category:'software',monthlyLimit:1,spent:999},{id:'secret2',category:'personal private category',monthlyLimit:30,spent:999}];
+const summary=summarizeFinance(rows,goals,now);
+assert.equal(summary.income,700n);
+assert.equal(summary.expense,2429n);
+assert.equal(summary.net,-1729n);
+assert.equal(summary.goals[0].spent,30n);
+assert.equal(summary.goals[1].spent,1300n);
+assert.deepEqual(summary.request.budgetGoals,[{category:'software',monthlyLimit:'1.00',spent:'0.30',period:'2026-12'}]);
+assert(!JSON.stringify(summary.request).match(/private|secret|2026-12-24/i));
+assert.equal(usdFromCents(summary.net),'-17.29');
+assert.equal(parseUsdAmount('0,01'),0.01);
+for(const text of ['0','0.001','1e4','-2','abc','','900719925474099100'])assert.equal(parseUsdAmount(text),null);
+assert.equal(parseUsdAmount('90071992547409.91'),null);
+const big=40000000000000;
+const huge=summarizeFinance([make('1','food','expense',big,now),make('2','food','expense',big,now),make('3','food','expense',big,now)],[],now);
+assert.equal(huge.expense,12000000000000000n);
+assert.equal(usdFromCents(huge.expense),'120000000000000.00');
+console.log('PASS finance exact aggregate, prior month/current month/income/future expense isolation, cached spent ignored, private labels excluded and decimal validation');

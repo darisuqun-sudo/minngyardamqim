@@ -21,31 +21,31 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
     {
       id: 'light',
       label: t.themeLight,
-      desc: 'Clean, high-contrast daytime interface',
+      desc: {ug:'يورۇق، ئېنىق كۆرۈنۈش',en:'Light, clear interface',tr:'Açık ve net arayüz',ar:'واجهة فاتحة وواضحة'}[lang],
       bg: 'bg-white border-slate-200 text-slate-900',
     },
     {
       id: 'dark',
       label: t.themeDark,
-      desc: 'Balanced slate dark mode for evening work',
+      desc: {ug:'يۇمشاق قاراڭغۇ كۆرۈنۈش',en:'Balanced dark appearance',tr:'Dengeli koyu görünüm',ar:'مظهر داكن متوازن'}[lang],
       bg: 'bg-slate-900 border-slate-700 text-slate-100',
     },
     {
       id: 'midnight',
       label: t.themeMidnight,
-      desc: 'Deep indigo & slate palette with high contrast',
+      desc: {ug:'قېنىق كۆك رەڭلىك كۆرۈنۈش',en:'Deep indigo palette',tr:'Koyu lacivert palet',ar:'لوحة ألوان نيليّة داكنة'}[lang],
       bg: 'bg-[#0b0f19] border-indigo-900 text-indigo-100',
     },
     {
       id: 'oled',
       label: t.themeOled,
-      desc: 'Pitch black #000000 saving battery on OLED screens',
+      desc: {ug:'ساپ قارا ئارقا كۆرۈنۈش',en:'Pure black background',tr:'Saf siyah arka plan',ar:'خلفية سوداء خالصة'}[lang],
       bg: 'bg-black border-neutral-800 text-white',
     },
     {
       id: 'sepia',
       label: t.themeSepia,
-      desc: 'Warm paper amber mode to prevent eye fatigue',
+      desc: {ug:'ئىللىق قەغەز رەڭلىك كۆرۈنۈش',en:'Warm paper-toned palette',tr:'Sıcak kâğıt tonları',ar:'ألوان ورقية دافئة'}[lang],
       bg: 'bg-[#f7f1e5] border-[#d8cbb8] text-[#382c20]',
     },
   ];
@@ -66,6 +66,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             {{ug:'ئۆزىڭىزگە ماس رەڭ ۋە تىلنى تاللاڭ.',en:'Choose your preferred theme and language.',tr:'Tercih ettiğiniz temayı ve dili seçin.',ar:'اختر المظهر واللغة المفضلين لديك.'}[lang]}
           </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{{ug:'بۇ ئىككى تەڭشەك بۇ تور كۆرگۈچكە تەۋە؛ شەخسىي خاتىرىلەرگە تەسىر كۆرسەتمەيدۇ.',en:'These two preferences belong to this browser; they do not change private workspace records.',tr:'Bu iki tercih bu tarayıcıya aittir; kişisel kayıtları değiştirmez.',ar:'يخص هذان التفضيلان هذا المتصفح ولا يغيران سجلات مساحة العمل الخاصة.'}[lang]}</p>
         </div>
 
       </div>
@@ -75,10 +76,10 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
         <div className="space-y-1">
           <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Moon className="w-4 h-4 text-indigo-500" />
-            <span>{t.themeToggle} & Visual Atmospheres</span>
+            <span>{t.themeToggle}</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Select your preferred night mode or daytime contrast setting.
+            {{ug:'ئۆزىڭىزگە راھەت بولغان رەڭ ھالىتىنى تاللاڭ.',en:'Choose a color theme you are comfortable with.',tr:'Rahat ettiğiniz renk temasını seçin.',ar:'اختر سمة ألوان مريحة لك.'}[lang]}
           </p>
         </div>
 
@@ -88,6 +89,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             return (
               <button
                 key={th.id}
+                aria-pressed={isSelected}
                 onClick={() => onSelectTheme(th.id)}
                 className={`p-4 rounded-2xl border text-start transition-all ${th.bg} ${
                   isSelected
@@ -114,7 +116,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             <span>{t.switchLang}</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Native multilingual UI with automatic RTL (Right-to-Left) typography alignment.
+            {{ug:'تىلغا ماس يېزىق يۆنىلىشى ئاپتوماتىك ئۆزگىرىدۇ.',en:'Text direction changes automatically with the selected language.',tr:'Yazı yönü seçilen dile göre otomatik değişir.',ar:'يتغير اتجاه الكتابة تلقائيًا حسب اللغة المختارة.'}[lang]}
           </p>
         </div>
 
@@ -127,6 +129,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
           ].map((l) => (
             <button
               key={l.id}
+              aria-pressed={lang === l.id}
               onClick={() => onSelectLang(l.id)}
               className={`p-3.5 rounded-2xl border text-center transition-all ${
                 lang === l.id

@@ -1,5 +1,6 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { localDay } from '../utils/workspaceDates';
 import {
   BrainCircuit,
   Sparkles,
@@ -54,6 +55,23 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const [aiTopic, setAiTopic] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [showNewDeckModal, setShowNewDeckModal] = useState(false);
+  const generationRef = useRef<AbortController | null>(null);
+  const cancelGeneration = () => {
+    generationRef.current?.abort();
+    generationRef.current = null;
+    setIsGenerating(false);
+    setToolError(false);
+  };
+  // A late reply must not save a deck after closing the dialog, switching
+  // language or leaving the tool (including workspace/account reloads).
+  useEffect(() => {
+    cancelGeneration();
+    return () => {generationRef.current?.abort();generationRef.current=null;};
+  }, [lang]);
+  const closeGenerator = () => {
+    cancelGeneration();
+    setShowNewDeckModal(false);
+  };
 
   const [manualMode,setManualMode]=useState<'deck'|'card'|'edit'|null>(null);
   const [manualTitle,setManualTitle]=useState('');
@@ -79,10 +97,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   const saveManualCard=()=>{
     if(!manualQuestion.trim()||!manualAnswer.trim()||(manualMode==='deck'&&!manualTitle.trim()))return;
     if(manualMode==='edit'&&activeDeck&&currentCard){onUpdateDeck({...activeDeck,cards:activeDeck.cards.map(c=>c.id===currentCard.id?{...c,front:manualQuestion.trim(),back:manualAnswer.trim()}:c)});setManualMode(null);setManualQuestion('');setManualAnswer('');setIsFlipped(false);return;}
-    const deckId=manualMode==='card'&&activeDeck?activeDeck.id:'deck-manual-'+Date.now();
-    const card:Flashcard={id:'fc-manual-'+Date.now(),deckId,front:manualQuestion.trim(),back:manualAnswer.trim(),repetitionCount:0};
+    const deckId=manualMode==='card'&&activeDeck?activeDeck.id:'deck-manual-'+crypto.randomUUID();
+    const card:Flashcard={id:'fc-manual-'+crypto.randomUUID(),deckId,front:manualQuestion.trim(),back:manualAnswer.trim(),repetitionCount:0};
     if(manualMode==='card'&&activeDeck){onUpdateDeck({...activeDeck,cards:[...activeDeck.cards,card]});setCurrentCardIndex(activeDeck.cards.length);}
-    else{onAddDeck({id:deckId,title:manualTitle.trim(),category:'Manual',description:'',cards:[card],quizzes:[],createdAt:new Date().toISOString().slice(0,10)});setActiveDeckId(deckId);resetDeckView();}
+    else{onAddDeck({id:deckId,title:manualTitle.trim(),category:'Manual',description:'',cards:[card],quizzes:[],createdAt:localDay()});setActiveDeckId(deckId);resetDeckView();}
     setMode('study');setIsFlipped(false);setShowHint(false);setManualMode(null);setManualTitle('');setManualQuestion('');setManualAnswer('');
   };
   const handleNextCard = () => {
@@ -104,7 +122,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         ? {
             ...c,
             difficulty,
-            lastReviewed: new Date().toISOString().slice(0, 10),
+            lastReviewed: localDay(),
             repetitionCount: (c.repetitionCount || 0) + 1,
           }
         : c
@@ -114,7 +132,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   };
 
   const handleGenerateAiDeck = async () => {
-    if (!aiTopic.trim() || isGenerating) return;
+    if (!aiTopic.trim() || generationRef.current) return;
+    const controller = new AbortController();
+    generationRef.current = controller;
+    const topic = aiTopic.trim();
     setToolError(false);
     setIsGenerating(true);
 
@@ -122,15 +143,17 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       const res = await fetch('/api/generate-flashcards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
-          topic: aiTopic,
+          topic,
           language: lang,
           count: 6,
         }),
       });
 
       const data = await readToolResult(res, 'generate-flashcards');
-      const newDeckId = `deck-${Date.now()}`;
+      if (controller.signal.aborted || generationRef.current !== controller) return;
+      const newDeckId = `deck-${crypto.randomUUID()}`;
       const newCards: Flashcard[] = (data.cards || []).map((c: any, i: number) => ({
         id: `fc-${newDeckId}-${i}`,
         deckId: newDeckId,
@@ -151,12 +174,12 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
       const newDeck: FlashcardDeck = {
         id: newDeckId,
-        title: data.deckTitle || aiTopic,
+        title: data.deckTitle || topic,
         description: typeof data.description==='string' ? data.description : 'AI تەلىم كارتىلىرى',
         category: 'AI Generated',
         cards: newCards,
         quizzes: newQuizzes,
-        createdAt: new Date().toISOString().slice(0, 10),
+        createdAt: localDay(),
       };
 
       onAddDeck(newDeck);
@@ -164,10 +187,13 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       resetDeckView();
       setAiTopic('');
       setShowNewDeckModal(false);
-    } catch (e) {
-      setToolError(true);
+    } catch {
+      if (!controller.signal.aborted && generationRef.current === controller) setToolError(true);
     } finally {
-      setIsGenerating(false);
+      if (generationRef.current === controller) {
+        generationRef.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -193,7 +219,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
   return (
     <div id="flashcards-main-container" className="space-y-6 pb-16">
-      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
+      {toolError && !showNewDeckModal && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[lang]}</p>}
       {/* Header Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 text-white shadow-lg space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -213,8 +239,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               </h2>
               <p className="text-xs text-white/80">
                 {lang === 'ug'
-                  ? 'سۈنئىي ئىدراك ئارقىلىق مۇرەككەپ بىلىملەرنى قەدەممۇ-قەدەم پۇختا ئەستە قالدۇرۇش'
-                  : 'Spaced repetition learning & generative knowledge reinforcement'}
+                  ? 'كارتىلارنى قايتىلاڭ، قىيىنلىق دەرىجىسىنى بەلگىلەڭ ۋە ئۆزىڭىزنى سىناڭ.'
+                  : 'Review cards, record their difficulty, and test your knowledge.'}
               </p>
             </div>
           </div>
@@ -350,7 +376,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
               {/* Main Content Area */}
               <div className="my-auto py-6 text-center space-y-4">
-                <h3 className="text-base sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed max-w-2xl mx-auto">
+                <h3 className="break-words text-base sm:text-xl font-bold text-slate-900 dark:text-white leading-relaxed max-w-2xl mx-auto">
                   {isFlipped ? currentCard.back : currentCard.front}
                 </h3>
 
@@ -405,7 +431,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               ) : (
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>{activeDeck.title}</span>
-                  <span>{currentCard.repetitionCount || 0} قېتىم كۆرۈلدى</span>
+                  <span>{currentCard.repetitionCount || 0} {lang==='ug'?'قېتىم قايتىلاندى':'reviews'}</span>
                 </div>
               )}
             </div>
@@ -414,9 +440,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             <div className="flex items-center justify-center gap-4">
               <button
                 onClick={handlePrevCard}
+                aria-label={lang==='ug'?'ئالدىنقى كارتا':'Previous card'}
                 className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-500 shadow-xs transition-all"
               >
-                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
               </button>
               <button
                 onClick={() => setIsFlipped(!isFlipped)}
@@ -432,9 +459,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               </button>
               <button
                 onClick={handleNextCard}
+                aria-label={lang==='ug'?'كېيىنكى كارتا':'Next card'}
                 className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-500 shadow-xs transition-all"
               >
-                <ArrowRight className="w-4 h-4" />
+                {isRTL ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
               </button>
             </div>
           </div>
@@ -527,8 +555,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         )
       )}
 
-      {manualMode && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60" role="dialog" aria-label={lang==='ug'?'قولدا كارتا قوشۇش':'Manual card'}>
-        <section className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 space-y-3">
+      {manualMode && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60" role="dialog" aria-modal="true" aria-label={lang==='ug'?'قولدا كارتا قوشۇش':'Manual card'}>
+        <section className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl p-5 space-y-3">
           <h3 className="font-bold">{lang==='ug'?'سوئال ۋە جاۋابنى يېزىڭ':'Write a question and answer'}</h3>
           {manualMode==='deck'&&<input aria-label={lang==='ug'?'توپلام نامى':'Deck name'} value={manualTitle} maxLength={100} onChange={e=>setManualTitle(e.target.value)} className="w-full p-2 border rounded-lg" placeholder={lang==='ug'?'توپلام نامى':'Deck name'}/>}
           <textarea aria-label={lang==='ug'?'سوئال':'Question'} value={manualQuestion} maxLength={2000} onChange={e=>setManualQuestion(e.target.value)} className="w-full p-2 border rounded-lg" placeholder={lang==='ug'?'سوئال':'Question'}/>
@@ -538,15 +566,16 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       </div>}
       {/* AI Generate New Deck Modal */}
       {showNewDeckModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in-50">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in-50" role="dialog" aria-modal="true" aria-label={lang==='ug'?'AI كارتا توپلىمى ھاسىللاش':'Generate AI Flashcard Deck'}>
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-slate-900 dark:text-white text-base flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-indigo-600" />
                 {lang === 'ug' ? 'AI ئارقىلىق تەلىم كارتىسى ھاسىللاش' : 'Generate AI Flashcard Deck'}
               </h3>
               <button
-                onClick={() => setShowNewDeckModal(false)}
+                onClick={closeGenerator}
+                aria-label={lang==='ug'?'تاقاش':'Close'}
                 className="text-slate-400 hover:text-slate-600"
               >
                 ✕
@@ -559,22 +588,24 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 : 'Enter any subject or skill to generate a structured flashcard set.'}
             </p>
 
+            <p className="text-xs text-slate-600 dark:text-slate-300">{lang==='ug'?'AI غا كىرگۈزگەن تېمىڭىز Google Gemini غا يوللىنىدۇ. مەخپىي تېكىستنى كىرگۈزمەڭ؛ ھاسىل بولغان جاۋابنى تەكشۈرۈڭ.':'Your topic is sent to Google Gemini. Avoid private information and verify generated answers.'}</p>
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label htmlFor="flashcard-topic" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {lang === 'ug' ? 'تېما ياكى مەزمۇن:' : 'Topic or Subject:'}
               </label>
               <input
                 type="text"
+                id="flashcard-topic" maxLength={500}
                 value={aiTopic}
-                onChange={(e) => setAiTopic(e.target.value)}
-                placeholder="e.g. Next.js 15 Server Actions, Clean Architecture..."
+                onChange={(e) => { cancelGeneration(); setAiTopic(e.target.value); }}
+                placeholder={lang==='ug'?'مەسىلەن: Python ئاساسلىرى، سانلىق مەلۇمات قۇرۇلمىسى...':'e.g. Next.js 15 Server Actions, Clean Architecture...'}
                 className="w-full mt-1.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
-                onClick={() => setShowNewDeckModal(false)}
+                onClick={closeGenerator}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500"
               >
                 {lang === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
@@ -586,7 +617,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50 shadow-md flex items-center gap-1.5"
               >
                 {isGenerating && <RotateCw className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isGenerating ? 'ھاسىللاۋاتىدۇ...' : 'ھاسىللاش'}</span>
+                <span>{lang==='ug'?(isGenerating?'ھاسىللاۋاتىدۇ...':'ھاسىللاش'):(isGenerating?'Generating…':'Generate')}</span>
               </button>
             </div>
           </div>

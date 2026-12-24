@@ -26,10 +26,12 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { VoiceMemo, AppLanguage, TaskItem, NoteItem } from '../types';
-import { transcribeVoiceAudio, VoiceInputError } from '../utils/aiVoiceService';
+import { transcribeVoiceAudio, VoiceInputError, MAX_VOICE_SECONDS } from '../utils/aiVoiceService';
 import { localDay } from '../utils/workspaceDates';
+import { workspaceItemId } from '../utils/taskManagement';
+import { MEMO_TEXT_LIMIT, readableVoiceMemo } from '../utils/creationToolInputs';
 
-type VoiceMemoError = 'permission' | 'microphone' | 'recording' | 'empty' | 'transcription' | 'ai';
+type VoiceMemoError = 'permission' | 'microphone' | 'recording' | 'empty' | 'transcription' | 'ai' | 'limit';
 const voiceMemoError = {
   permission: {
     ug: 'مىكروفون ئىشلىتىش ھوقۇقى رەت قىلىندى. تور كۆرگۈچ تەڭشىكىدىن رۇخسەت بېرىڭ ياكى خاتىرىنى تېكىست شەكلىدە كىرگۈزۈڭ.',
@@ -61,12 +63,18 @@ const voiceMemoError = {
     tr: 'Yapay zekâ sesin yazıya dönüştürülmesini tamamlayamadı. Tekrar deneyin veya kısa bir not yazın.',
     ar: 'تعذّر تحويل الصوت إلى نص بالذكاء الاصطناعي. حاول مجدداً أو اكتب ملاحظة سريعة.',
   },
+  limit:{ug:'ئاۋاز خاتىرىلەش چېكىگە يەتتى. قىسقا ئاۋازنى ساقلاپ ياكى قايتا سىناڭ.',en:'Recording limit reached. Keep or transcribe the captured audio, or make a shorter recording.',tr:'Kayıt sınırına ulaşıldı. Kaydı saklayın, yazıya dönüştürün veya daha kısa bir kayıt yapın.',ar:'بلغ التسجيل حده. احفظ الصوت أو حوّله إلى نص أو سجّل مدة أقصر.'},
   ai: toolFailure,
 } satisfies Record<VoiceMemoError, Record<AppLanguage, string>>;
 const fallbackSummary = {
   ug: 'ئەسلى تېكىست ساقلاندى؛ AI خۇلاسىسى ئېلىنمىدى.', en: 'Original text saved; AI summary unavailable.',
   tr: 'Özgün metin kaydedildi; yapay zekâ özeti alınamadı.', ar: 'تم حفظ النص الأصلي؛ تعذّر الحصول على ملخص الذكاء الاصطناعي.',
 };
+const localSummary = {
+  ug:'ئەسلى تېكىست AI غا يوللانماي ساقلاندى.',en:'Original text saved without AI analysis.',tr:'Özgün metin AI analizi olmadan kaydedildi.',ar:'تم حفظ النص الأصلي دون تحليل AI.',
+};
+const MAX_MEMO_AUDIO_BYTES = 2_800_000;
+type PendingAudio = { blob: Blob; durationSec: number; language: AppLanguage; incomplete?: boolean };
 function captureError(error: unknown): VoiceMemoError {
   const name = typeof error === 'object' && error !== null && 'name' in error ? error.name : error;
   if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError', 'not-allowed', 'service-not-allowed'].includes(String(name))) return 'permission';
@@ -94,6 +102,12 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   language,
   isRTL,
 }) => {
+  const c = {
+    ug:{badge:'ئاۋاز ۋە تېكىست خاتىرىلىرى',privacy:'ئاۋاز خاتىرىلەشتە تور كۆرگۈچ ئاۋاز تونۇش مۇلازىمىتىنى ئىشلىتىشى مۇمكىن؛ AI تەھلىلى تېكىست ياكى ئاۋازنى Gemini غا يوللايدۇ. مەخپىي ئۇچۇرنى قولدا كىرگۈزۈپ AI سىز ساقلاڭ.',saveLocal:'AI سىز ساقلاش',process:'AI تەھلىلى',retry:'ئاۋازنى قايتا تېكىستكە ئايلاندۇرۇش',download:'ئەسلى ئاۋازنى چۈشۈرۈش',discard:'بىكار قىلىش',unsaved:'بۇ ئاۋاز تېخى ساقلانمىدى؛ بەتتىن ئايرىلسىڭىز يوقىلىدۇ.',source:'ئەسلى تېكىست',category:'ئۆگىنىش',suggestion:'AI تەكلىپى؛ قوشۇشتىن بۇرۇن تەكشۈرۈڭ.'},
+    en:{badge:'Voice & text notes',privacy:'Recording may use your browser speech recognition service; AI analysis sends text or audio to Gemini. Use typing and Save without AI for confidential notes.',saveLocal:'Save without AI',process:'Process with AI',retry:'Retry transcription',download:'Download captured audio',discard:'Discard',unsaved:'Audio is not saved. It will be lost when you leave this page.',source:'Original transcript',category:'Learning',suggestion:'AI suggestions; review before adding.'},
+    tr:{badge:'Sesli ve yazılı notlar',privacy:'Kayıt tarayıcının konuşma tanımasını kullanabilir; AI analizi metni veya sesi Gemini’ye gönderir. Gizli notları yazarak AI olmadan kaydedin.',saveLocal:'AI olmadan kaydet',process:'AI ile işle',retry:'Yeniden yazıya dönüştür',download:'Kaydı indir',discard:'Sil',unsaved:'Ses kaydedilmedi. Sayfadan ayrılırken kaybolur.',source:'Özgün metin',category:'Öğrenme',suggestion:'AI önerilerini eklemeden önce inceleyin.'},
+    ar:{badge:'مذكرات صوتية ونصية',privacy:'قد يستخدم التسجيل خدمة التعرف على الكلام في المتصفح؛ يرسل تحليل AI النص أو الصوت إلى Gemini. اكتب الملاحظات السرية واحفظها دون AI.',saveLocal:'حفظ دون AI',process:'معالجة بواسطة AI',retry:'إعادة النسخ',download:'تنزيل الصوت المسجل',discard:'تجاهل',unsaved:'الصوت غير محفوظ وسيضيع عند مغادرة الصفحة.',source:'النص الأصلي',category:'تعلم',suggestion:'اقتراحات AI؛ راجعها قبل الإضافة.'},
+  }[language];
   const [toolError, setToolError] = useState<VoiceMemoError | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -103,14 +117,20 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   const [isProcessing, setIsProcessing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedMemo, setSelectedMemo] = useState<VoiceMemo | null>(
-    voiceMemos.length > 0 ? voiceMemos[0] : null
-  );
+  const [selectedMemoId, setSelectedMemoId] = useState<string | null>(voiceMemos[0]?.id ?? null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedNoteMemoId, setSavedNoteMemoId] = useState<string | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [addedTaskId, setAddedTaskId] = useState<string | null>(null);
   const [manualNoteInput, setManualNoteInput] = useState('');
+  const [pendingAudio, setPendingAudio] = useState<PendingAudio | null>(null);
+  const captureLanguage = useRef(language);
+  const captureStartedAt = useRef(0);
+  const recordingLimitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishCaptureRef = useRef<(keepOnly?: boolean) => Promise<void>>(async () => {});
+  const processingAbort = useRef<AbortController | null>(null);
+  const audioSizeRef = useRef(0);
+  const audioTooLarge = useRef(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -126,6 +146,8 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   const clearTimer = () => {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
+    if (recordingLimitTimer.current) clearTimeout(recordingLimitTimer.current);
+    recordingLimitTimer.current = null;
   };
   const stopTracks = () => {
     streamRef.current?.getTracks().forEach(track => track.stop());
@@ -136,8 +158,11 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   };
   const discardRecording = () => {
     ++captureId.current;
+    processingAbort.current?.abort();
+    processingAbort.current = null;
     clearTimer();
-    stopRecognition();
+    try { recognitionRef.current?.abort(); } catch {}
+    recognitionRef.current = null;
     const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
     if (recorder) {
@@ -147,6 +172,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     }
     stopTracks();
     audioChunksRef.current = [];
+    audioSizeRef.current = 0; audioTooLarge.current = false;
     transcriptRef.current = '';
     recordingRef.current = false;
     startingRef.current = false;
@@ -166,39 +192,38 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     alive.current = true;
     return () => { alive.current = false; discardRecording(); };
   }, []);
-  useEffect(() => {
+  const createRecognition = (current: number, captureLang: AppLanguage) => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+    if (!SpeechRecognition) return null;
     let recognition: any;
-    try { recognition = new SpeechRecognition(); } catch { return; }
+    try { recognition = new SpeechRecognition(); } catch { return null; }
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = language === 'ug' ? 'ug-CN' : language === 'tr' ? 'tr-TR' : language === 'ar' ? 'ar-SA' : 'en-US';
+    recognition.lang = captureLang === 'ug' ? 'ug-CN' : captureLang === 'tr' ? 'tr-TR' : captureLang === 'ar' ? 'ar-SA' : 'en-US';
     recognition.onresult = (event: any) => {
-      if (!alive.current || !recordingRef.current) return;
+      if (!alive.current || current !== captureId.current || !recordingRef.current) return;
       const transcript = Array.from(event.results as ArrayLike<any>).map(result => result[0].transcript).join(' ');
       transcriptRef.current = transcript;
       setLiveTranscript(transcript);
     };
     recognition.onerror = (event: any) => {
-      // Native recognition errors are optional when audio is still being captured;
-      // the recorded audio can be transcribed after Finish instead.
-      if (!alive.current || !recordingRef.current || processingRef.current || mediaRecorderRef.current) return;
+      if (!alive.current || current !== captureId.current || !recordingRef.current || processingRef.current || mediaRecorderRef.current) return;
       recordingFailed(captureError(event.error));
     };
-    recognitionRef.current = recognition;
-    return () => { try { recognition.abort(); } catch {} recognitionRef.current = null; };
-  }, [language]);
+    return recognition;
+  };
 
   const startRecording = async () => {
-    if (startingRef.current || recordingRef.current || processingRef.current) return;
+    if (startingRef.current || recordingRef.current || processingRef.current || pendingAudio) return;
     startingRef.current = true;
     const current = ++captureId.current;
+    captureLanguage.current = language;
     setIsStarting(true);
     setToolError(null);
     setLiveTranscript('');
     transcriptRef.current = '';
     audioChunksRef.current = [];
+    audioSizeRef.current = 0; audioTooLarge.current = false;
     setRecordingSeconds(0);
     try {
       let audioStarted = false;
@@ -210,25 +235,37 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
           return;
         }
         streamRef.current = stream;
-        const recorder = new MediaRecorder(stream);
+        const recorder = new MediaRecorder(stream, {audioBitsPerSecond:64_000});
         recorder.ondataavailable = event => {
-          if (current === captureId.current && event.data.size > 0) audioChunksRef.current.push(event.data);
+          if (current !== captureId.current || !event.data.size || audioTooLarge.current) return;
+          audioSizeRef.current += event.data.size;
+          if (audioSizeRef.current > MAX_MEMO_AUDIO_BYTES) {
+            // Never submit partial audio as a complete recording. Keep bounded
+            // preceding data for an explicit local download, not transcription.
+            audioTooLarge.current = true;
+            if (!processingRef.current) void finishCaptureRef.current(true);
+            return;
+          }
+          audioChunksRef.current.push(event.data);
         };
         recorder.onerror = () => {
           if (!alive.current || current !== captureId.current || processingRef.current) return;
           recordingFailed('recording');
         };
         mediaRecorderRef.current = recorder;
-        recorder.start();
+        recorder.start(250);
         audioStarted = true;
       }
+      recognitionRef.current = createRecognition(current, language);
       if (recognitionRef.current) {
         try { recognitionRef.current.start(); speechStarted = true; } catch (error) { if (!audioStarted) throw error; }
       }
       if (!audioStarted && !speechStarted) { recordingFailed('microphone'); return; }
       recordingRef.current = true;
       setIsRecording(true);
-      timerRef.current = setInterval(() => setRecordingSeconds(prev => prev + 1), 1000);
+      captureStartedAt.current = performance.now();
+      timerRef.current = setInterval(() => setRecordingSeconds(Math.min(MAX_VOICE_SECONDS, Math.floor((performance.now()-captureStartedAt.current)/1000))), 1000);
+      recordingLimitTimer.current = setTimeout(() => { if(current === captureId.current && recordingRef.current) void finishCaptureRef.current(true); }, MAX_VOICE_SECONDS*1000);
     } catch (error) {
       if (alive.current && current === captureId.current) recordingFailed(captureError(error));
     } finally {
@@ -236,122 +273,160 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     }
   };
 
-  const stopAndProcessRecording = async () => {
+  const addLocalMemo = (text: string, durationSec: number, memoLanguage: AppLanguage, failed: boolean) => {
+    const memo: VoiceMemo = {
+      id: workspaceItemId('memo'), title: text.slice(0, 60), transcript: text,
+      durationSec, createdAt: new Date().toISOString(), summary: failed ? fallbackSummary[memoLanguage] : localSummary[memoLanguage],
+      analysisStatus: failed ? 'failed' : 'local', actionItems: [], tags: [], category: 'personal',
+    };
+    onAddVoiceMemo(memo);
+    setSearchQuery(''); setSelectedCategory('all'); setSelectedMemoId(memo.id);
+  };
+
+  const processText = async (text: string, duration: number, memoLanguage: AppLanguage, request: AbortController) => {
+    if (!alive.current || request.signal.aborted) return false;
+    if (text.length > MEMO_TEXT_LIMIT) {
+      setManualNoteInput(previous => previous.trim() === text ? previous : [previous.trim(), text].filter(Boolean).join(' '));
+      setToolError('limit');
+      return false;
+    }
+    try {
+      const res = await fetch('/api/process-voice-memo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({rawTranscript:text, language:memoLanguage}), signal:request.signal,
+      });
+      const data = await readToolResult(res, 'process-voice-memo');
+      if (!alive.current || request.signal.aborted) return false;
+      const memo: VoiceMemo = {
+        id: workspaceItemId('memo'), title: data.title, transcript:text,
+        durationSec:duration, createdAt:new Date().toISOString(), summary:data.summary,
+        analysisStatus:'ai', actionItems:data.actionItems, tags:data.tags, category:data.category,
+      };
+      onAddVoiceMemo(memo);
+      setSearchQuery(''); setSelectedCategory('all'); setSelectedMemoId(memo.id);
+      return true;
+    } catch {
+      if (!alive.current || request.signal.aborted) return false;
+      setToolError('ai');
+      addLocalMemo(text,duration,memoLanguage,true);
+      return true;
+    }
+  };
+
+  const transcribeAudio = async (audio: PendingAudio, request: AbortController) => {
+    if (audio.incomplete || audio.blob.size > MAX_MEMO_AUDIO_BYTES) {
+      setToolError('limit'); return false;
+    }
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(audio.blob);
+      });
+      if (request.signal.aborted || !alive.current) return false;
+      const text = await transcribeVoiceAudio(base64, audio.blob.type || 'audio/webm', audio.language, request.signal);
+      if (!alive.current || request.signal.aborted) return false;
+      return await processText(text.trim(), audio.durationSec, audio.language, request);
+    } catch (error) {
+      if (!alive.current || request.signal.aborted) return false;
+      setToolError(error instanceof VoiceInputError && error.code === 'empty' ? 'empty' :
+        error instanceof VoiceInputError && error.code === 'too-long' ? 'limit' : 'transcription');
+      return false;
+    }
+  };
+
+  const beginProcessing = () => {
+    const request = new AbortController();
+    processingAbort.current = request;
+    processingRef.current = true;
+    setToolError(null); setIsProcessing(true);
+    return request;
+  };
+  const finishProcessing = (request: AbortController) => {
+    if (processingAbort.current !== request) return;
+    processingAbort.current = null;
+    processingRef.current = false;
+    if (alive.current) { setIsProcessing(false); setRecordingSeconds(0); setLiveTranscript(''); }
+    audioChunksRef.current = []; audioSizeRef.current = 0; audioTooLarge.current = false; transcriptRef.current = '';
+  };
+
+  const stopAndProcessRecording = async (keepOnly = false) => {
     if (processingRef.current || startingRef.current) return;
     const wasRecording = recordingRef.current;
     if (!wasRecording && !manualNoteInput.trim()) return;
-    processingRef.current = true;
-    setToolError(null);
-    setIsProcessing(true);
+    const request = beginProcessing();
     clearTimer();
     setIsRecording(false);
     stopRecognition();
-    const actualDuration = wasRecording ? recordingSeconds : 0;
-    // MediaRecorder emits its last audio blob asynchronously before the stop
-    // event. Await that event before reading chunks, then release the mic.
+    const duration = wasRecording ? Math.max(0, Math.floor((performance.now()-captureStartedAt.current)/1000)) : 0;
     const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
     let captureEndedWithError = false;
-    if (recorder && recorder.state !== 'inactive') {
-      await new Promise<void>(resolve => {
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timeout);
-          recorder.removeEventListener('stop', finish);
-          recorder.removeEventListener('error', failed);
-          resolve();
-        };
-        const failed = () => { captureEndedWithError = true; finish(); };
-        const timeout = setTimeout(failed, 3000);
-        recorder.addEventListener('stop', finish, { once: true });
-        recorder.addEventListener('error', failed, { once: true });
-        try { recorder.stop(); } catch { failed(); }
-      });
-    }
-    stopTracks();
-    recordingRef.current = false;
-    if (!alive.current) { processingRef.current = false; return; }
-    let transcriptToProcess = wasRecording ? transcriptRef.current.trim() : manualNoteInput.trim();
-    let missingTranscript: VoiceMemoError = captureEndedWithError ? 'recording' : 'empty';
-    if (!transcriptToProcess && wasRecording && audioChunksRef.current.length > 0) {
-      try {
-        const audioBlob = new Blob(audioChunksRef.current, { type: recorder?.mimeType || audioChunksRef.current[0]?.type || 'audio/webm' });
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-          reader.onerror = reject;
-          reader.readAsDataURL(audioBlob);
-        });
-        if (base64 && alive.current) {
-          missingTranscript = 'transcription';
-          transcriptToProcess = (await transcribeVoiceAudio(base64, audioBlob.type || 'audio/webm', language)).trim();
-          if (!transcriptToProcess) missingTranscript = 'empty';
-        }
-      } catch (error) { if (error instanceof VoiceInputError && error.code === 'empty') missingTranscript = 'empty'; else if (missingTranscript !== 'transcription') missingTranscript = 'recording'; }
-    }
-    if (!alive.current || !transcriptToProcess) {
-      if (alive.current) { setToolError(missingTranscript); setIsProcessing(false); setRecordingSeconds(0); }
-      processingRef.current = false;
-      audioChunksRef.current = [];
-      return;
-    }
-
     try {
-      const res = await fetch('/api/process-voice-memo', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rawTranscript: transcriptToProcess,
-          language,
-        }),
-      });
-
-      const data = await readToolResult(res, 'process-voice-memo');
-      if (!alive.current) return;
-
-      const newMemo: VoiceMemo = {
-        id: `memo-${Date.now()}`,
-        title: data.title || (language === 'ug' ? 'يېڭى ئاۋازلىق خاتىرە' : 'New Voice Memo'),
-        transcript: transcriptToProcess,
-        durationSec: actualDuration,
-        createdAt: new Date().toISOString(),
-        summary: data.summary,
-        actionItems: data.actionItems,
-        tags: data.tags || ['VoiceAI', 'Productivity'],
-        category: data.category || 'idea',
-      };
-
-      onAddVoiceMemo(newMemo);
-      setSelectedMemo(newMemo);
-      setLiveTranscript('');
-      if (!wasRecording) setManualNoteInput('');
-    } catch (err) {
-      if (!alive.current) return;
-      setToolError('ai');
-      // Fallback local memo
-      const fallbackMemo: VoiceMemo = {
-        id: `memo-${Date.now()}`,
-        title: transcriptToProcess.slice(0, 30) || (language === 'ug' ? 'ئاۋازلىق خاتىرە' : 'Voice Memo'),
-        transcript: transcriptToProcess,
-        durationSec: actualDuration,
-        createdAt: new Date().toISOString(),
-        summary: fallbackSummary[language],
-        actionItems: [],
-        tags: ['Voice', 'QuickNote'],
-        category: 'idea',
-      };
-      onAddVoiceMemo(fallbackMemo);
-      setSelectedMemo(fallbackMemo);
-      if (!wasRecording) setManualNoteInput('');
-      setLiveTranscript('');
+      // Stop only after the last audio chunk is delivered.
+      if (recorder && recorder.state !== 'inactive') {
+        await new Promise<void>(resolve => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true; clearTimeout(timeout);
+            recorder.removeEventListener('stop', finish);
+            recorder.removeEventListener('error', failed);
+            resolve();
+          };
+          const failed = () => { captureEndedWithError = true; finish(); };
+          const timeout = setTimeout(failed, 3000);
+          recorder.addEventListener('stop', finish, { once:true });
+          recorder.addEventListener('error', failed, { once:true });
+          try { recorder.stop(); } catch { failed(); }
+        });
+      }
+      stopTracks(); recordingRef.current = false;
+      try { recognitionRef.current?.abort(); } catch {}
+      recognitionRef.current = null;
+      if (request.signal.aborted || !alive.current) return;
+      const memoLanguage = wasRecording ? captureLanguage.current : language;
+      const text = wasRecording ? transcriptRef.current.trim() : manualNoteInput.trim();
+      const blob = audioChunksRef.current.length ? new Blob(audioChunksRef.current, {type:recorder?.mimeType || audioChunksRef.current[0]?.type || 'audio/webm'}) : null;
+      const audio: PendingAudio | null = blob && blob.size ? {blob, durationSec:duration, language:memoLanguage, incomplete:audioTooLarge.current || captureEndedWithError} : null;
+      if (keepOnly || audioTooLarge.current || captureEndedWithError || duration > MAX_VOICE_SECONDS) {
+        if (audio) setPendingAudio(audio);
+        if (text) setManualNoteInput(previous => [previous.trim(), text].filter(Boolean).join(' '));
+        setToolError(captureEndedWithError ? 'recording' : 'limit');
+      } else if (text) {
+        const saved = await processText(text, duration, memoLanguage, request);
+        if (saved && !wasRecording) setManualNoteInput('');
+      } else if (audio) {
+        if (!(await transcribeAudio(audio,request)) && alive.current && !request.signal.aborted) setPendingAudio(audio);
+      } else setToolError(captureEndedWithError ? 'recording' : 'empty');
     } finally {
-      processingRef.current = false;
-      if (alive.current) { setIsProcessing(false); setRecordingSeconds(0); }
-      audioChunksRef.current = [];
-      transcriptRef.current = '';
+      finishProcessing(request);
     }
+  };
+  // The duration limit stops capture without making an AI request on the
+  // user's behalf; explicit Finish or Retry sends the selected recording.
+  finishCaptureRef.current = stopAndProcessRecording;
+
+  const retryAudio = async () => {
+    if (!pendingAudio || processingRef.current) return;
+    const request = beginProcessing();
+    try { if(await transcribeAudio(pendingAudio,request)) setPendingAudio(null); }
+    finally { finishProcessing(request); }
+  };
+  const downloadAudio = () => {
+    if (!pendingAudio) return;
+    const url = URL.createObjectURL(pendingAudio.blob);
+    const link = document.createElement('a'); link.href = url;
+    const container = pendingAudio.blob.type.split(';')[0];
+    const ext = container === 'audio/mp4' ? 'm4a' : container === 'audio/ogg' ? 'ogg' : container === 'audio/wav' ? 'wav' : 'webm';
+    link.download = 'voice-recording-'+Date.now()+(pendingAudio.incomplete?'-partial':'')+'.'+ext;
+    link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  };
+  const saveManualLocally = () => {
+    if (!manualNoteInput.trim() || manualNoteInput.length > MEMO_TEXT_LIMIT || processingRef.current || startingRef.current || recordingRef.current) return;
+    addLocalMemo(manualNoteInput.trim(),0,language,false);
+    setManualNoteInput(''); setToolError(null);
   };
 
   const cancelRecording = () => {
@@ -368,9 +443,22 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     catch { setCopiedId(null); setCopyFailed(true); }
   };
 
+  const readableMemos = voiceMemos.filter(readableVoiceMemo);
+  const filteredMemos = readableMemos.filter((memo) => {
+    const matchesCategory = selectedCategory === 'all' || memo.category === selectedCategory;
+    const matchesSearch =
+      memo.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      memo.transcript.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      memo.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      memo.actionItems.some(item=>item.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      memo.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCategory && matchesSearch;
+  });
+
+  const selectedMemo = filteredMemos.find(memo => memo.id === selectedMemoId) ?? filteredMemos[0] ?? null;
   const handleConvertToTask = (actionItem: string, index: number) => {
     const newTask: TaskItem = {
-      id: `task-${Date.now()}-${index}`,
+      id: workspaceItemId('task'),
       title: actionItem,
       completed: false,
       priority: 'high',
@@ -386,7 +474,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
   const handleSaveAsNote = () => {
     if (!selectedMemo) return;
     const newNote: NoteItem = {
-      id: `note-${Date.now()}`,
+      id: workspaceItemId('note'),
       title: `🎙️ ${selectedMemo.title}`,
       content: `# ${selectedMemo.title}\n\n**خۇلاسە (Summary):**\n${selectedMemo.summary}\n\n**تەپسىلىي يازما (Transcript):**\n${selectedMemo.transcript}\n\n**ھەرىكەت تەۋسىيەلىرى (Action Items):**\n${selectedMemo.actionItems.map((item) => `- [ ] ${item}`).join('\n')}`,
       tags: selectedMemo.tags,
@@ -403,15 +491,6 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
     const s = secs % 60;
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
-
-  const filteredMemos = voiceMemos.filter((memo) => {
-    const matchesCategory = selectedCategory === 'all' || memo.category === selectedCategory;
-    const matchesSearch =
-      memo.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      memo.transcript.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      memo.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCategory && matchesSearch;
-  });
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -430,6 +509,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
+      {readableMemos.length !== voiceMemos.length && <p data-stored-memo-warning className="rounded-xl p-3 text-xs text-amber-700 border border-amber-300">{language === 'ug' ? 'بەزى ساقلانغان خاتىرىلەرنى كۆرسەتكىلى بولمىدى؛ ئۇلار ئۆچۈرۈلمىدى.' : 'Some saved memos could not be displayed; they have not been deleted.'}</p>}
       {copyFailed && <p role="alert" className="text-sm text-red-700">{language === 'ug' ? 'كۆچۈرۈش مەغلۇپ بولدى.' : 'Copy failed.'}</p>}
       {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{voiceMemoError[toolError][language]}</p>}
       {/* Header Banner */}
@@ -438,7 +518,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-2 border border-emerald-500/20">
               <Sparkles className="w-3.5 h-3.5" />
-              {language === 'ug' ? 'Gemini 3.5 Transcribe & 3.7 Flash' : 'AI Voice Secretary'}
+              {c.badge}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-neutral-100">
               {language === 'ug'
@@ -452,7 +532,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
             <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1 max-w-2xl">
               {language === 'ug'
                 ? 'مىكروفون ئارقىلىق پىكىر ۋە كۈندىلىك ۋەزىپىلىرىڭىزنى ئەركىن سۆزلەڭ. سۈنئىي ئىدراك ئاپتوماتىك ھالدا يازمىغا ئايلاندۇرىدۇ، خۇلاسە چىقىرىدۇ ۋە تەۋسىيەلىك ۋەزىپىلەرگە ئايرىپ بېرىدۇ.'
-                : 'Dictate thoughts freely. Gemini transcribes in real-time, extracts core takeaways, and formats actionable tasks.'}
+                : 'Record or type a note. Optionally request AI transcription, a summary and suggested tasks.'}
             </p>
           </div>
 
@@ -462,7 +542,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
               <button
                 id="start-voice-recording-btn"
                 onClick={startRecording}
-                disabled={isProcessing || isStarting}
+                disabled={isProcessing || isStarting || !!pendingAudio}
                 className="flex items-center gap-2.5 px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium rounded-xl shadow-lg shadow-emerald-600/25 transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
                 <Mic className="w-5 h-5 animate-pulse" />
@@ -471,14 +551,14 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 </span>
               </button>
             ) : (
-              <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/30 p-2 rounded-xl">
+              <div className="flex flex-wrap items-center gap-3 bg-red-500/10 border border-red-500/30 p-2 rounded-xl">
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-red-500 text-white rounded-lg text-xs font-mono font-bold animate-pulse">
                   <span className="w-2 h-2 rounded-full bg-white animate-ping"></span>
                   {formatTime(recordingSeconds)}
                 </div>
                 <button
                   id="finish-voice-recording-btn"
-                  onClick={stopAndProcessRecording}
+                  onClick={() => void stopAndProcessRecording()}
                   className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-lg shadow cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-4 h-4" />
@@ -521,11 +601,20 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
           </div>
         )}
       </div>
+      <p className="text-xs text-slate-500">{c.privacy} <a className="underline" href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a></p>
+      {pendingAudio && <div className="rounded-xl border border-amber-200 p-3 space-y-2 text-xs" data-unsaved-audio>
+        <p>{c.unsaved}</p>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={isProcessing || !!pendingAudio.incomplete} onClick={() => void retryAudio()} className="rounded-lg border px-3 py-2">{c.retry}</button>
+          <button onClick={downloadAudio} className="rounded-lg border px-3 py-2">{c.download}</button>
+          <button disabled={isProcessing} onClick={() => {setPendingAudio(null);setToolError(null);}} className="rounded-lg border px-3 py-2">{c.discard}</button>
+        </div>
+      </div>}
 
       {/* Main Grid: Memo List (Left) & Detailed View (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Memo Sidebar List */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-5 min-w-0 space-y-4">
           {/* Filter Bar & Search */}
           <div className="bg-white dark:bg-neutral-800/80 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl p-3 shadow-xs space-y-3">
             <div className="relative">
@@ -550,6 +639,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 { id: 'meeting', labelUg: '💼 يىغىن', labelEn: '💼 Meeting' },
                 { id: 'task', labelUg: '✅ ۋەزىپە', labelEn: '✅ Task' },
                 { id: 'personal', labelUg: '👤 شەخسىي', labelEn: '👤 Personal' },
+                { id: 'learning', labelUg: '📚 ئۆگىنىش', labelEn: '📚 '+c.category },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -574,12 +664,13 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
             <div className="flex min-w-0 gap-2">
               <input
                 type="text"
+                maxLength={MEMO_TEXT_LIMIT}
                 value={manualNoteInput}
                 disabled={isRecording || isProcessing || isStarting}
                 onChange={(e) => setManualNoteInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing && !isProcessing && !isRecording && !isStarting && manualNoteInput.trim()) {
-                    stopAndProcessRecording();
+                    e.preventDefault(); saveManualLocally();
                   }
                 }}
                 placeholder={language === 'ug' ? 'پىكىر ياكى ئاۋاز تېكىستىنى كىرگۈزۈڭ...' : 'Type quick note...'}
@@ -587,13 +678,14 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 className="min-w-0 flex-1 text-xs bg-neutral-100 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
               <button
-                onClick={stopAndProcessRecording}
-                disabled={!manualNoteInput.trim() || isProcessing || isRecording || isStarting}
+                onClick={() => void stopAndProcessRecording()}
+                disabled={!manualNoteInput.trim() || manualNoteInput.length > MEMO_TEXT_LIMIT || isProcessing || isRecording || isStarting}
                 className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-medium rounded-lg cursor-pointer"
               >
-                {language === 'ug' ? 'ئايلاندۇرۇش' : 'Process'}
+                {c.process}
               </button>
             </div>
+            <button type="button" disabled={!manualNoteInput.trim() || manualNoteInput.length > MEMO_TEXT_LIMIT || isProcessing || isRecording || isStarting} onClick={saveManualLocally} className="mt-2 w-full rounded-lg border px-3 py-2 text-xs disabled:opacity-50">{c.saveLocal}</button>
           </div>
 
           {/* List of Memos */}
@@ -612,7 +704,9 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                   <div
                     key={memo.id}
                     id={`memo-item-${memo.id}`}
-                    onClick={() => setSelectedMemo(memo)}
+                    role="button" tabIndex={0} aria-pressed={isSelected}
+                    onKeyDown={e => {if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelectedMemoId(memo.id);}}}
+                    onClick={() => setSelectedMemoId(memo.id)}
                     className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-500/60 shadow-xs'
@@ -620,11 +714,11 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="p-1 rounded-md bg-neutral-100 dark:bg-neutral-700">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="shrink-0 p-1 rounded-md bg-neutral-100 dark:bg-neutral-700">
                           {getCategoryIcon(memo.category)}
                         </span>
-                        <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 line-clamp-1">
+                        <h3 className="min-w-0 text-sm font-semibold text-neutral-900 dark:text-neutral-100 line-clamp-1 [overflow-wrap:anywhere]">
                           {memo.title}
                         </h3>
                       </div>
@@ -634,7 +728,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                       </span>
                     </div>
 
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 mb-2 leading-relaxed">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 mb-2 leading-relaxed [overflow-wrap:anywhere]">
                       {memo.summary || memo.transcript}
                     </p>
 
@@ -654,13 +748,13 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
         </div>
 
         {/* Memo Detail Card (Right) */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 min-w-0">
           {selectedMemo ? (
-            <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-6 shadow-sm space-y-6">
+            <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-6 shadow-sm space-y-6 [overflow-wrap:anywhere]">
               {/* Header */}
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-700">
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-700">
                 <div>
-                  <div className="flex items-center gap-2 mb-1.5">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
                       {getCategoryIcon(selectedMemo.category)}
                       {selectedMemo.category.toUpperCase()}
@@ -677,6 +771,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <button
                     id="save-memo-as-note-btn"
+                    disabled={savedNoteMemoId === selectedMemo.id}
                     onClick={handleSaveAsNote}
                     className="p-2 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
                     title="Save to Knowledge Notes"
@@ -696,7 +791,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                     id="delete-memo-btn"
                     onClick={() => {
                       onDeleteVoiceMemo(selectedMemo.id);
-                      setSelectedMemo(null);
+                      setSelectedMemoId(null);
                     }}
                     className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer transition-colors"
                     title="Delete"
@@ -711,7 +806,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4" />
-                    {language === 'ug' ? 'سۈنئىي ئىدراك خۇلاسىسى & مەزمۇن يادروسى' : 'AI Executive Summary & Core Takeaway'}
+                    {selectedMemo.analysisStatus === 'local' || selectedMemo.analysisStatus === 'failed' ? c.source : (language === 'ug' ? 'سۈنئىي ئىدراك خۇلاسىسى & مەزمۇن يادروسى' : 'AI Executive Summary & Core Takeaway')}
                   </span>
                   <button
                     onClick={() => handleCopy(selectedMemo.summary, `summary-${selectedMemo.id}`)}
@@ -736,19 +831,21 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                     <CheckSquare className="w-4 h-4 text-emerald-500" />
                     {language === 'ug' ? 'ھەرىكەت ۋەزىپىلىرى (Actionable Tasks)' : 'Extracted Action Items'}
                   </h4>
+                  <p className="text-xs text-slate-500">{c.suggestion}</p>
                   <div className="space-y-2">
                     {selectedMemo.actionItems.map((item, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between p-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-sm"
+                        className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-sm"
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
-                          <span className="text-neutral-800 dark:text-neutral-200">{item}</span>
+                          <span className="min-w-0 text-neutral-800 dark:text-neutral-200 [overflow-wrap:anywhere]">{item}</span>
                         </div>
                         <button
+                          disabled={addedTaskId === `${selectedMemo.id}-${idx}`}
                           onClick={() => handleConvertToTask(item, idx)}
                           className="px-2.5 py-1 bg-emerald-600/10 hover:bg-emerald-600 text-emerald-600 hover:text-white dark:text-emerald-400 dark:hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 shrink-0"
                         >
@@ -775,7 +872,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-neutral-400" />
-                    {language === 'ug' ? 'تولۇق يازما تېكىستى (Full Transcript)' : 'Polished Transcript'}
+                    {c.source}
                   </h4>
                   <button
                     onClick={() => handleCopy(selectedMemo.transcript, `trans-${selectedMemo.id}`)}
@@ -789,7 +886,7 @@ export const VoiceMemosView: React.FC<VoiceMemosViewProps> = ({
                     <span>{language === 'ug' ? 'نۇسخىلاش' : 'Copy'}</span>
                   </button>
                 </div>
-                <div className="p-4 bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed font-sans whitespace-pre-wrap">
+                <div className="p-4 bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed font-sans whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {selectedMemo.transcript}
                 </div>
               </div>

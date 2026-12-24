@@ -44,7 +44,7 @@ const sampleResults = {
  'code/convert':{convertedCode:'print(5)',explanation:'Converted',caveatsAndDifferences:[]},
  'code/sql-builder':{schemaSql:'CREATE TABLE t (id int);',erdSummary:'One table',sampleQueries:[],performanceTips:[]},
  'code/regex':{pattern:'a',flags:'g',explanation:'Letter a',tokenBreakdown:[],sampleMatches:[],sampleNonMatches:[]},
- 'language-tutor/generate-lesson':{topicTitle:'Greeting',dailyWords:[{id:'w1',word:'Hi',phonetic:'hai',translation:'Hello',partOfSpeech:'interj',exampleSentence:'Hi!',exampleTranslation:'Hello!'}],dialogue:{title:'Meet',scenario:'Class',turns:[{role:'speakerA',speakerName:'A',text:'Hi',translation:'Hello'}]},grammarTip:{title:'Greeting',rule:'Hello',goodExample:'Hi',badExample:'',explanation:'Use Hi'}},
+ 'language-tutor/generate-lesson':{topicTitle:'Greeting',dailyWords:[{id:'w1',word:'Hi',phonetic:'hai',translation:'Hello',partOfSpeech:'interj',exampleSentence:'Hi!',exampleTranslation:'Hello!'},{id:'w2',word:'Bye',phonetic:'bai',translation:'Goodbye',partOfSpeech:'interj',exampleSentence:'Bye!',exampleTranslation:'Goodbye!'}],dialogue:{title:'Meet',scenario:'Class',turns:[{role:'speakerA',speakerName:'A',text:'Hi',translation:'Hello'},{role:'speakerB',speakerName:'B',text:'Bye',translation:'Goodbye'}]},grammarTip:{title:'Greeting',rule:'Hello',goodExample:'Hi',badExample:'',explanation:'Use Hi'}},
  'language-tutor/check-grammar':{correctedText:'Hi.',hasErrors:false,score:100,explanations:[],tips:[]},
  'contract/generate':{title:'Draft',documentMarkdown:'# Draft',summary:'Draft',legalTips:[]},
  'run-prompt-template':{result:'Answer'},'ai-tool':{result:'Answer'},'generate-plan':{planMarkdown:'# Plan'},'finance-advisor':{advice:'Budget advice'},

@@ -1,5 +1,5 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   Layout,
   CheckCircle2,
@@ -112,8 +112,8 @@ const ARCHITECTURE_TEMPLATES: ArchTemplate[] = [
     descUg: 'توردىن ئۈزۈلگەن ھالەتتىمۇ پۈتۈنلەي ئىشلەيدىغان، يەرلىك سۈنئىي ئىدراك ماتورى ۋە ئاۋاز ھاسىللىغۇچنى ئۆز ئىچىگە ئالغان ئەپ.',
     descEn: 'Zero-latency, offline-first personal workspace with built-in Web Audio synth, indexed state storage, and auto-sync.',
     techStack: ['React', 'Service Worker (PWA)', 'Web Audio API', 'IndexedDB / LocalStorage', 'Lucide Icons'],
-    keyFeaturesUg: ['100% تورسىز ئىشلەش ئىقتىدارى', 'تەبىئىي ئاۋاز بىلەن مەركەزلىشىش', 'ئادەت ئىز قوغلاش ۋە خاتىرە', 'ھۆججەت چىقىرىش ۋە زاپاسلاش'],
-    keyFeaturesEn: ['100% Offline operation capability', 'Procedural Web Audio soundscapes', 'Habit streak heatmaps', 'Complete JSON/Markdown backup'],
+    keyFeaturesUg: ['يەرلىك ئىقتىدارلار تورسىز؛ توردىكى AI ئۈچۈن ئۇلىنىش كېرەك', 'تەبىئىي ئاۋاز بىلەن مەركەزلىشىش', 'ئادەت ئىز قوغلاش ۋە خاتىرە', 'ھۆججەت چىقىرىش ۋە زاپاسلاش'],
+    keyFeaturesEn: ['Offline local features; network AI requires a connection', 'Procedural Web Audio soundscapes', 'Habit streak heatmaps', 'Complete JSON/Markdown backup'],
     diagramAscii: `+------------------------------------------------------------------+
 |                    OFFLINE PWA CONTAINER                         |
 |  [Service Worker Cache] <-> [Client State Engine] <-> [IndexedDB]|
@@ -148,6 +148,39 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
   const [targetPlatform, setTargetPlatform] = useState('Web & Mobile PWA');
   const [generatedPlan, setGeneratedPlan] = useState<string | null>(null);
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  const cancelPlanRequest = () => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setIsGeneratingPlan(false);
+    setToolError(false);
+  };
+  // Every result belongs to the exact idea, platform and language submitted.
+  // Navigation or a language/input change must not display a late older result.
+  useLayoutEffect(() => {
+    cancelPlanRequest();
+    setGeneratedPlan(null);
+    return () => { activeRequest.current?.abort(); activeRequest.current = null; };
+  }, [projectIdea, targetPlatform, lang]);
+  useLayoutEffect(() => {
+    if (activeTab !== 'ai-plan') cancelPlanRequest();
+  }, [activeTab]);
+
+  // The localized catalog contains labels only. Completion is sourced from
+  // the current workspace's account-scoped roadmap, preserving its saved tasks.
+  const localizedRoadmap = roadmap.map(phase => {
+    const labels = LOCALIZED_ROADMAP.find(item => item.id === phase.id);
+    return {
+      ...phase,
+      title: labels?.title[lang] || (lang === 'ug' ? phase.titleUg : phase.titleEn),
+      description: labels?.description[lang] || (lang === 'ug' ? phase.descriptionUg : phase.descriptionEn),
+      duration: labels?.duration[lang] || (lang === 'ug' ? phase.durationUg : phase.durationEn),
+      tasks: phase.tasks.map(task => ({
+        ...task, title: labels?.tasks.find(item => item.id === task.id)?.title[lang]
+          || (lang === 'ug' ? task.titleUg : task.titleEn),
+      })),
+    };
+  });
 
   const selectedPillar =
     LOCALIZED_PILLARS.find((p) => p.id === selectedPillarId) || LOCALIZED_PILLARS[0];
@@ -170,35 +203,34 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
 
   const handleGenerateCustomPlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!projectIdea.trim() || isGeneratingPlan) return;
+    if (!projectIdea.trim() || activeRequest.current) return;
 
     setToolError(false);
     setIsGeneratingPlan(true);
 
-    const langName =
-      lang === 'ug'
-        ? 'Uyghur (ئۇيغۇرچە)'
-        : lang === 'tr'
-        ? 'Turkish (Türkçe)'
-        : lang === 'ar'
-        ? 'Arabic (العربية)'
-        : 'English';
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const isCurrent = () => activeRequest.current === controller && !controller.signal.aborted;
 
     try {
       const res = await fetch('/api/generate-plan', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          projectIdea,
+          projectIdea: projectIdea.trim(),
           targetPlatform,
-          language: langName,
+          language: lang,
         }),
       });
       const data = await readToolResult(res, 'generate-plan');
-      setGeneratedPlan(data.planMarkdown || data.plan);
-    } catch { setToolError(true);
+      if (isCurrent()) setGeneratedPlan(typeof data.planMarkdown === 'string' && data.planMarkdown.trim() ? data.planMarkdown : data.plan);
+    } catch { if (isCurrent()) setToolError(true);
     } finally {
-      setIsGeneratingPlan(false);
+      if (isCurrent()) {
+        activeRequest.current = null;
+        setIsGeneratingPlan(false);
+      }
     }
   };
 
@@ -306,10 +338,11 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
             {LOCALIZED_PILLARS.map((pillar) => {
               const isSelected = selectedPillarId === pillar.id;
               return (
-                <div
+                <button type="button"
                   key={pillar.id}
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedPillarId(pillar.id)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                  className={`block w-full text-start p-4 rounded-2xl border transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 dark:border-indigo-500 shadow-xs'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -329,7 +362,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
                     {pillar.summary[lang] || pillar.summary.en}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -450,10 +483,11 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
             {ARCHITECTURE_TEMPLATES.map((tpl) => {
               const isSelected = tpl.id === selectedTemplateId;
               return (
-                <div
+                <button type="button"
                   key={tpl.id}
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedTemplateId(tpl.id)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                  className={`block w-full text-start p-4 rounded-2xl border transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 dark:border-indigo-500 shadow-xs'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
@@ -470,7 +504,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
                     {lang === 'ug' ? tpl.descUg : tpl.descEn}
                   </p>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -534,7 +568,7 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                   </button>
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-950 text-emerald-400 font-mono text-[11px] sm:text-xs overflow-x-auto border border-slate-800 leading-relaxed shadow-inner">
-                  <pre>{selectedTemplate.diagramAscii}</pre>
+                  <pre dir="ltr">{selectedTemplate.diagramAscii}</pre>
                 </div>
               </div>
 
@@ -575,19 +609,19 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
             <div className="text-right">
               <span className="text-xs text-slate-400">{t.overallProgress}</span>
               <div className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
-                {LOCALIZED_ROADMAP.reduce(
+                {localizedRoadmap.reduce(
                   (acc, p) => acc + p.tasks.filter((t) => t.done).length,
                   0
                 )}{' '}
                 /{' '}
-                {LOCALIZED_ROADMAP.reduce((acc, p) => acc + p.tasks.length, 0)}{' '}
-                Done
+                {localizedRoadmap.reduce((acc, p) => acc + p.tasks.length, 0)}{' '}
+                {lang === 'ug' ? 'تامام' : lang === 'tr' ? 'Tamamlandı' : lang === 'ar' ? 'مكتمل' : 'Done'}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {LOCALIZED_ROADMAP.map((phase) => {
+            {localizedRoadmap.map((phase) => {
               const doneCount = phase.tasks.filter((t) => t.done).length;
               const totalCount = phase.tasks.length;
               const isAllDone = doneCount === totalCount;
@@ -606,34 +640,29 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                       Phase 0{phase.phaseNumber}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      ⏱️ {phase.duration[lang] || phase.duration.en}
+                      ⏱️ {phase.duration}
                     </span>
                   </div>
 
                   <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                    {phase.title[lang] || phase.title.en}
+                    {phase.title}
                   </h4>
 
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {phase.description[lang] || phase.description.en}
+                    {phase.description}
                   </p>
 
                   <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     {phase.tasks.map((task) => (
-                      <div
+                      <label
                         key={task.id}
-                        onClick={() => onToggleRoadmapTask(phase.id, task.id)}
                         className="flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
                       >
-                        {task.done ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-                        )}
-                        <span className={task.done ? 'line-through text-slate-400' : ''}>
-                          {task.title[lang] || task.title.en}
-                        </span>
-                      </div>
+                        <input type="checkbox" checked={task.done}
+                          onChange={() => onToggleRoadmapTask(phase.id, task.id)}
+                          className="w-4 h-4 accent-emerald-600 mt-0.5 flex-shrink-0" />
+                        <span className={task.done ? 'line-through text-slate-400' : ''}>{task.title}</span>
+                      </label>
                     ))}
                   </div>
                 </div>
@@ -659,11 +688,13 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
 
             <form onSubmit={handleGenerateCustomPlan} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="blueprint-project-idea" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t.projectIdeaLabel}
                 </label>
                 <textarea
+                  id="blueprint-project-idea"
                   rows={3}
+                  maxLength={6000}
                   value={projectIdea}
                   onChange={(e) => setProjectIdea(e.target.value)}
                   placeholder={t.projectIdeaPlaceholder}
@@ -671,12 +702,17 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                 />
               </div>
 
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {lang === 'ug' ? 'AI پىلانى ئۈچۈن كىرگۈزگەن تۈر تەسۋىرىڭىز Google Gemini غا يوللىنىدۇ. مەخپىي ئۇچۇر كىرگۈزمەڭ.' : 'Your project description is sent to Google Gemini to generate the plan. Do not include confidential information.'}{' '}
+                <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="underline">{lang === 'ug' ? 'مەخپىيەتلىك' : 'Privacy'}</a>
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="blueprint-target-platform" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {t.targetPlatformLabel}
                   </label>
                   <select
+                    id="blueprint-target-platform"
                     value={targetPlatform}
                     onChange={(e) => setTargetPlatform(e.target.value)}
                     className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none"
@@ -725,8 +761,17 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
                   </button>
                 </div>
 
-                <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed prose dark:prose-invert max-w-none">
-                  <ReactMarkdown>{generatedPlan}</ReactMarkdown>
+                <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed prose dark:prose-invert max-w-none [overflow-wrap:anywhere] overflow-x-auto">
+                  <ReactMarkdown
+                    skipHtml
+                    components={{
+                      // An AI-generated Markdown image could silently request a third-party
+                      // URL, so render its description rather than fetching remote images.
+                      img: ({ alt }) => <span>{alt || (lang === 'ug' ? 'رەسىم' : 'Image')}</span>,
+                      a: ({ node, href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+                    }}>
+                    {generatedPlan}
+                  </ReactMarkdown>
                 </div>
               </div>
             )}

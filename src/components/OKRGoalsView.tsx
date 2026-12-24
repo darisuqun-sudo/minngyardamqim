@@ -1,7 +1,8 @@
 import { readToolResult, toolFailure } from '../utils/toolResults';
 import { goalStatus, hasMeasurement, keyResultProgress, setMeasuredValue, toggleMilestone, withKeyResults } from '../utils/okrProgress';
 import { localDay } from '../utils/workspaceDates';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { validTaskDate, workspaceItemId } from '../utils/taskManagement';
 import {
   Target,
   Sparkles,
@@ -24,6 +25,7 @@ import { OKRGoal, OKRKeyResult, OKRMilestone, AppLanguage, TaskItem } from '../t
 
 interface OKRGoalsViewProps {
   okrGoals: OKRGoal[];
+  tasks: TaskItem[];
   onAddGoal: (goal: OKRGoal) => void;
   onUpdateGoal: (goalId: string, update: (latest: OKRGoal) => OKRGoal) => void;
   onDeleteGoal: (id: string) => void;
@@ -34,6 +36,7 @@ interface OKRGoalsViewProps {
 
 export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   okrGoals,
+  tasks,
   onAddGoal,
   onUpdateGoal,
   onDeleteGoal,
@@ -49,31 +52,95 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   const [categoryInput, setCategoryInput] = useState<OKRGoal['category']>('project');
   const [quarterInput, setQuarterInput] = useState(() => { const now = new Date(); return `${now.getFullYear()} Q${Math.floor(now.getMonth() / 3) + 1}`; });
   const [isGenerating, setIsGenerating] = useState(false);
-  const [addedMilestoneId, setAddedMilestoneId] = useState<string | null>(null);
+  const [deleteGoalId, setDeleteGoalId] = useState<string | null>(null);
+  const [manualMode, setManualMode] = useState(false);
+  const [manualTitle, setManualTitle] = useState('');
+  const [manualTarget, setManualTarget] = useState('');
+  const [manualUnit, setManualUnit] = useState('');
+  const [manualMilestone, setManualMilestone] = useState('');
+  const [manualDate, setManualDate] = useState(() => localDay());
+  const [manualError, setManualError] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
+
+  const cancelGeneration = () => {
+    const active = requestRef.current;
+    requestRef.current = null;
+    active?.abort();
+    setIsGenerating(false);
+    setToolError(false);
+  };
+  useLayoutEffect(() => {
+    setIsGenerating(false);
+    setToolError(false);
+    return () => {
+      const active = requestRef.current;
+      requestRef.current = null;
+      active?.abort();
+    };
+  }, [language]);
+  const closeModal = () => {
+    cancelGeneration();
+    setShowAiModal(false);
+    setManualError(false);
+  };
+  const openModal = (manual: boolean) => {
+    cancelGeneration();
+    setManualMode(manual);
+    setManualError(false);
+    setShowAiModal(true);
+  };
+
+  const saveManualGoal = () => {
+    const target = Number(manualTarget);
+    if (!objectiveInput.trim() || !manualTitle.trim() || !manualUnit.trim() ||
+        !quarterInput.trim() || !manualTarget.trim() || !Number.isFinite(target) || target <= 0 ||
+        !validTaskDate(manualDate)) {
+      setManualError(true);
+      return;
+    }
+    const id = workspaceItemId('okr');
+    onAddGoal({
+      id, title: objectiveInput.trim(), objective: objectiveInput.trim(), quarter: quarterInput.trim(),
+      category: categoryInput, status: 'on-track', dueDate: manualDate, createdAt: localDay(),
+      keyResults: [{
+        id: id + '-kr-0', title: manualTitle.trim(), currentValue: 0, targetValue: target,
+        unit: manualUnit.trim(), progressPercentage: 0, measurementRecorded: true,
+        milestones: manualMilestone.trim() ? [{id:id+'-m-0-0',title:manualMilestone.trim(),completed:false}] : [],
+      }],
+    });
+    closeModal();
+    setObjectiveInput('');
+    setManualTitle('');
+    setManualTarget('');
+    setManualUnit('');
+    setManualMilestone('');
+  };
 
   const handleGenerateOkr = async () => {
-    if (!objectiveInput.trim()) return;
+    if (!objectiveInput.trim() || !quarterInput.trim() || requestRef.current) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setToolError(false);
     setIsGenerating(true);
+    const objective = objectiveInput.trim();
+    const category = categoryInput;
+    const quarter = quarterInput.trim();
 
     try {
       const res = await fetch('/api/generate-okr-breakdown', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          objective: objectiveInput.trim(),
-          category: categoryInput,
-          quarter: quarterInput,
-          language,
-        }),
+        signal: controller.signal,
+        body: JSON.stringify({ objective, category, quarter, language }),
       });
 
       const data = await readToolResult(res, 'generate-okr-breakdown');
+      if (requestRef.current !== controller || controller.signal.aborted) return;
 
-      const id = 'okr-' + Date.now();
+      const id = workspaceItemId('okr');
       const newGoal: OKRGoal = {
-        id, title: data.title, objective: objectiveInput.trim(), quarter: quarterInput,
-        category: categoryInput, status: 'on-track', dueDate: data.dueDate,
+        id, title: data.title, objective, quarter,
+        category, status: 'on-track', dueDate: data.dueDate,
         aiStrategicAdvice: typeof data.aiStrategicAdvice === 'string' ? data.aiStrategicAdvice : '',
         createdAt: localDay(),
         keyResults: data.keyResults.map((kr: any, i: number) => ({
@@ -87,9 +154,12 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
       setShowAiModal(false);
       setObjectiveInput('');
     } catch {
-      setToolError(true);
+      if (requestRef.current === controller && !controller.signal.aborted) setToolError(true);
     } finally {
-      setIsGenerating(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsGenerating(false);
+      }
     }
   };
 
@@ -101,19 +171,19 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
     onUpdateGoal(goal.id, latest => withKeyResults(latest, latest.keyResults.map(kr => kr.id === krId ? setMeasuredValue(kr, currentValue) : kr)));
   };
 
-  const handlePushMilestoneToTasks = (milestone: OKRMilestone) => {
-    const newTask: TaskItem = {
-      id: `task-okr-${Date.now()}`,
-      title: `🎯 [OKR] ${milestone.title}`,
+  const handlePushMilestoneToTasks = (goal: OKRGoal, milestone: OKRMilestone) => {
+    const source = goal.id + ':' + milestone.id;
+    if (tasks.some(t => t.okrMilestoneSource === source)) return;
+    onAddTask({
+      id: workspaceItemId('task-okr'),
+      title: '🎯 [OKR] ' + milestone.title,
       completed: false,
       priority: 'high',
       category: 'planning',
       createdAt: new Date().toISOString(),
-      dueDate: milestone.dueDate || localDay(),
-    };
-    onAddTask(newTask);
-    setAddedMilestoneId(milestone.id);
-    setTimeout(() => setAddedMilestoneId(null), 2500);
+      dueDate: milestone.dueDate || (validTaskDate(goal.dueDate) ? goal.dueDate : localDay()),
+      okrMilestoneSource: source,
+    });
   };
 
   const filteredGoals = okrGoals.filter((g) => {
@@ -156,8 +226,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto" dir={isRTL ? 'rtl' : 'ltr'}>
-      {toolError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 text-red-800 p-3 text-sm">{toolFailure[language]}</p>}
+    <div className="space-y-6 max-w-7xl mx-auto min-w-0" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-amber-600/15 via-orange-600/10 to-indigo-600/15 border border-amber-500/25 rounded-2xl p-6 relative overflow-hidden backdrop-blur-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
@@ -182,21 +251,23 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
             </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => openModal(true)} className="px-4 py-3 rounded-xl border border-amber-500 text-amber-700 dark:text-amber-300 text-xs font-semibold">{language === 'ug' ? 'قولدا نىشان قوشۇش' : 'Create goal manually'}</button>
           <button
             id="open-ai-okr-modal-btn"
-            onClick={() => setShowAiModal(true)}
+            onClick={() => openModal(false)}
             className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer transition-all transform hover:scale-[1.02] shrink-0"
           >
             <Sparkles className="w-4 h-4" />
             <span>{language === 'ug' ? 'AI بىلەن يېڭى OKR تۈزۈش' : 'Craft OKR with AI'}</span>
-          </button>
+          </button></div>
         </div>
       </div>
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-neutral-800/80 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl p-3 shadow-xs">
         {/* Category Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1 text-xs max-w-full">
           {[
             { id: 'all', labelUg: 'ھەممىسى', labelEn: 'All' },
             { id: 'project', labelUg: '🚀 تۈر', labelEn: '🚀 Project' },
@@ -207,7 +278,8 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
           ].map((cat) => (
             <button
               key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
+              onClick={() => { setSelectedCategory(cat.id); setDeleteGoalId(null); }}
+              aria-pressed={selectedCategory === cat.id}
               className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat.id
                   ? 'bg-amber-600 text-white shadow-xs'
@@ -225,14 +297,15 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
           {(['all', 'on-track', 'at-risk', 'behind', 'completed'] as const).map((st) => (
             <button
               key={st}
-              onClick={() => setSelectedStatus(st)}
+              onClick={() => { setSelectedStatus(st); setDeleteGoalId(null); }}
+              aria-pressed={selectedStatus === st}
               className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                 selectedStatus === st
                   ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold'
                   : 'text-neutral-500 hover:text-neutral-800'
               }`}
             >
-              {st.toUpperCase()}
+              {language === 'ug' ? ({all:'ھەممىسى','on-track':'تەرتىپلىك','at-risk':'خەتەر بار',behind:'كەينىدە قالدى',completed:'تاماملاندى'}[st]) : st.toUpperCase()}
             </button>
           ))}
         </div>
@@ -267,12 +340,12 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
               <div
                 key={goal.id}
                 id={`okr-card-${goal.id}`}
-                className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-6 shadow-sm space-y-6"
+                className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6 min-w-0 break-words"
               >
                 {/* Top Goal Bar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100 dark:border-neutral-700/60">
                   <div>
-                    <div className="flex items-center gap-2 mb-1.5">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
                       {getStatusBadge(goalStatus(goal))}
                       <span className="px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-700/60 text-neutral-600 dark:text-neutral-300 text-xs font-mono">
                         {goal.quarter}
@@ -286,7 +359,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                       {goal.title}
                     </h3>
                     <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-1 leading-relaxed">
-                      <strong>Objective:</strong> {goal.objective}
+                      <strong>{language === 'ug' ? 'نىشان:' : 'Objective:'}</strong> {goal.objective}
                     </p>
                   </div>
 
@@ -300,15 +373,20 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                       </div>
                     </div>
                     <button
-                      onClick={() => onDeleteGoal(goal.id)}
+                      onClick={() => setDeleteGoalId(goal.id)}
                       className="p-2 text-neutral-400 hover:text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-700 rounded-lg cursor-pointer transition-colors"
-                      title="Delete Goal"
+                      title={language === 'ug' ? 'نىشاننى ئۆچۈرۈش' : 'Delete Goal'}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
+                {deleteGoalId === goal.id && <div className="flex flex-wrap gap-2 items-center" role="group" aria-label={language === 'ug' ? 'نىشاننى ئۆچۈرۈش' : 'Delete goal confirmation'}>
+                  <p className="text-xs text-red-700 dark:text-red-300">{language === 'ug' ? 'نىشان ۋە بارلىق باسقۇچلار ئۆچۈرۈلىدۇ.' : 'This goal and its milestones will be deleted.'}</p>
+                  <button onClick={() => {onDeleteGoal(goal.id);setDeleteGoalId(null);}} className="rounded-lg bg-red-700 text-white px-3 py-2 text-xs">{language === 'ug' ? 'ئۆچۈرۈشنى جەزملەشتۈرۈش' : 'Confirm delete goal'}</button>
+                  <button onClick={() => setDeleteGoalId(null)} className="rounded-lg border px-3 py-2 text-xs">{language === 'ug' ? 'بىكار قىلىش' : 'Cancel'}</button>
+                </div>}
                 {/* Key Results Grid */}
                 <div className="space-y-4">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 flex items-center gap-1.5">
@@ -320,7 +398,7 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                     {goal.keyResults.map((kr) => (
                       <div
                         key={kr.id}
-                        className="p-4 bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl space-y-3"
+                        className="p-3 sm:p-4 bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl space-y-3 min-w-0 break-words"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <h5 className="text-xs font-bold text-neutral-800 dark:text-neutral-200 leading-snug">
@@ -394,11 +472,12 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                                 </label>
 
                                 <button
-                                  onClick={() => handlePushMilestoneToTasks(m)}
+                                  onClick={() => handlePushMilestoneToTasks(goal,m)}
+                                  disabled={tasks.some(t => t.okrMilestoneSource === goal.id+':'+m.id)}
                                   className="px-2 py-0.5 bg-amber-500/10 hover:bg-amber-500 text-amber-600 hover:text-white dark:text-amber-400 dark:hover:text-white rounded text-[10px] font-medium transition-colors cursor-pointer shrink-0 flex items-center gap-1"
-                                  title="Add to Tasks list"
+                                  title={language === 'ug' ? 'ۋەزىپىلەر تىزىملىكىگە قوشۇش' : 'Add to Tasks list'}
                                 >
-                                  {addedMilestoneId === m.id ? (
+                                  {tasks.some(t => t.okrMilestoneSource === goal.id+':'+m.id) ? (
                                     <>
                                       <Check className="w-3 h-3" />
                                       <span>{language === 'ug' ? 'قوشۇلدى!' : 'Added!'}</span>
@@ -439,18 +518,18 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
 
       {/* AI OKR Formulation Modal */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div role="dialog" aria-modal="true" aria-labelledby="okr-modal-heading" onKeyDown={e=>{if(e.key==='Escape')closeModal();}} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200 dark:border-neutral-700">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-500" />
-                <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
-                  {language === 'ug' ? 'سۈنئىي ئىدراك بىلەن OKR تۈزۈش' : 'Craft OKR with AI Strategist'}
+                <h3 id="okr-modal-heading" className="text-base font-bold text-neutral-900 dark:text-neutral-100">
+                  {manualMode ? (language === 'ug' ? 'قولدا نىشان قوشۇش' : 'Create goal manually') : (language === 'ug' ? 'سۈنئىي ئىدراك بىلەن OKR تۈزۈش' : 'Craft OKR with AI Strategist')}
                 </h3>
               </div>
               <button
-                onClick={() => setShowAiModal(false)}
-                className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-sm font-bold cursor-pointer"
+                onClick={closeModal}
+                aria-label={language === 'ug' ? 'تاقاش' : 'Close'} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-sm font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -458,13 +537,15 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+                <label htmlFor="okr-objective-input" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
                   {language === 'ug' ? 'ئاساسىي ئارزۇ ياكى نىشانىڭىز (Objective):' : 'Your Big Dream or Objective:'}
                 </label>
                 <textarea
                   id="okr-objective-input"
                   value={objectiveInput}
-                  onChange={(e) => setObjectiveInput(e.target.value)}
+                  onChange={(e) => {cancelGeneration(); setObjectiveInput(e.target.value);}}
+                  maxLength={2000}
+                  autoFocus
                   rows={3}
                   placeholder={
                     language === 'ug'
@@ -482,7 +563,8 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                   </label>
                   <select
                     value={categoryInput}
-                    onChange={(e) => setCategoryInput(e.target.value as any)}
+                    onChange={(e) => {cancelGeneration();setCategoryInput(e.target.value as OKRGoal['category']);}}
+                    aria-label={language === 'ug' ? 'سەھىپە' : 'Category'}
                     className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl p-2.5 text-neutral-900 dark:text-neutral-100"
                   >
                     <option value="project">{language === 'ug' ? '🚀 تۈر (Project)' : 'Project'}</option>
@@ -500,7 +582,9 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
                   <input
                     type="text"
                     value={quarterInput}
-                    onChange={(e) => setQuarterInput(e.target.value)}
+                    onChange={(e) => {cancelGeneration();setQuarterInput(e.target.value);}}
+                    maxLength={80}
+                    aria-label={language === 'ug' ? 'دەۋر' : 'Timeframe'}
                     placeholder="2026 Q3-Q4"
                     className="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl p-2.5 text-neutral-900 dark:text-neutral-100"
                   />
@@ -508,23 +592,32 @@ export const OKRGoalsView: React.FC<OKRGoalsViewProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-700">
+            {manualMode ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label className="block sm:col-span-2">{language === 'ug' ? 'ئۆلچەملىك نەتىجە' : 'Key result'}<input value={manualTitle} onChange={e=>setManualTitle(e.target.value)} maxLength={200} className="mt-1 w-full rounded-lg border p-2 bg-transparent" /></label>
+              <label>{language === 'ug' ? 'نىشان قىممىتى' : 'Target value'}<input type="number" min="0" step="any" value={manualTarget} onChange={e=>setManualTarget(e.target.value)} className="mt-1 w-full rounded-lg border p-2 bg-transparent" /></label>
+              <label>{language === 'ug' ? 'ئۆلچەم بىرلىكى' : 'Unit'}<input value={manualUnit} onChange={e=>setManualUnit(e.target.value)} maxLength={40} className="mt-1 w-full rounded-lg border p-2 bg-transparent" /></label>
+              <label>{language === 'ug' ? 'تاماملاش كۈنى' : 'Due date'}<input type="date" value={manualDate} onChange={e=>setManualDate(e.target.value)} className="mt-1 w-full rounded-lg border p-2 bg-transparent" /></label>
+              <label>{language === 'ug' ? 'باسقۇچ (ئىختىيارىي)' : 'Milestone (optional)'}<input value={manualMilestone} onChange={e=>setManualMilestone(e.target.value)} maxLength={200} className="mt-1 w-full rounded-lg border p-2 bg-transparent" /></label>
+              {manualError && <p role="alert" className="text-red-700 sm:col-span-2">{language === 'ug' ? 'نىشان، نەتىجە، مۇسبەت قىممەت، بىرلىك ۋە توغرا كۈننى كىرگۈزۈڭ.' : 'Enter an objective, result, positive target, unit and valid date.'}</p>}
+            </div> : <p className="text-xs text-neutral-500">{language === 'ug' ? 'AI غا نىشان، سەھىپە ۋە ۋاقىت ئەۋەتىلىدۇ؛ مەخپىي ئۇچۇر كىرگۈزمەڭ.' : 'AI receives the objective, category and timeframe. Avoid confidential information.'}</p>}
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-700">
               <button
-                onClick={() => setShowAiModal(false)}
+                onClick={closeModal}
                 className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer"
               >
                 {language === 'ug' ? 'بىكار قىلىش' : 'Cancel'}
               </button>
               {toolError && <p role="alert" className="text-red-700 text-xs">{toolFailure[language]}</p>}
+              {manualMode ? <button type="button" onClick={saveManualGoal} className="rounded-xl bg-amber-700 text-white px-5 py-2 text-xs font-semibold">{language === 'ug' ? 'نىشاننى ساقلاش' : 'Save goal'}</button> :
               <button
                 id="submit-generate-okr-btn"
                 onClick={handleGenerateOkr}
-                disabled={isGenerating || !objectiveInput.trim()}
+                disabled={isGenerating || !objectiveInput.trim() || !quarterInput.trim()}
                 className="px-5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs rounded-xl shadow-md cursor-pointer transition-all disabled:opacity-50 flex items-center gap-2"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
                 <span>{isGenerating ? (language === 'ug' ? 'تۈزۈلۈۋاتىدۇ...' : 'Generating...') : (language === 'ug' ? 'OKR نى گېنېراتسىيە قىلىش' : 'Generate OKR')}</span>
-              </button>
+              </button>}
             </div>
           </div>
         </div>

@@ -24,7 +24,7 @@ import {
 import { WebArticleSummary, AppLanguage, KnowledgeDoc, TaskItem } from '../types';
 
 function isSourceLink(value: string) {
-  try { const parsed = new URL(value); return /^https?:\/\//i.test(value) && ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname; }
+  try { const parsed = new URL(value); return /^https?:\/\//i.test(value) && ['http:', 'https:'].includes(parsed.protocol) && !!parsed.hostname && !parsed.username && !parsed.password; }
   catch { return false; }
 }
 
@@ -51,9 +51,9 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
   const [pasteTextInput, setPasteTextInput] = useState('');
   const [analysisError, setAnalysisError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedArticle, setSelectedArticle] = useState<WebArticleSummary | null>(
-    articles.length > 0 ? articles[0] : null
-  );
+  const [selectedArticleId, setSelectedArticleId] = useState<string | null>(articles[0]?.id || null);
+  // Derive the article from the active vault records, never retain a stale copy.
+  const selectedArticle = articles.find(article => article.id === selectedArticleId) || articles[0] || null;
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedVaultId, setSavedVaultId] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
     if (!excerpt || currentAnalysis.current) return;
     const source = urlInput.trim();
     if (source && !isSourceLink(source)) {
-      setAnalysisError(language === 'ug' ? 'مەنبە ئۇلانمىسى http:// ياكى https:// بىلەن باشلىنىشى كېرەك.' : 'Enter an HTTP or HTTPS source link.');
+      setAnalysisError(language === 'ug' ? 'پارول ياكى ئىشلەتكۈچى نامى بولمىغان http:// ياكى https:// مەنبە ئۇلانمىسى كىرگۈزۈڭ.' : 'Enter an HTTP or HTTPS source link without embedded credentials.');
       return;
     }
     setAnalysisError('');
@@ -100,7 +100,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          url: source,
+          // The source is a local reference; only the excerpt is needed by AI.
           articleText: excerpt,
           language,
         }),
@@ -119,7 +119,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       };
 
       onAddArticle(newArticle);
-      setSelectedArticle(newArticle);
+      setSelectedArticleId(newArticle.id);
       setUrlInput('');
       setPasteTextInput('');
     } catch {
@@ -226,6 +226,12 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               onChange={(e) => { cancelAnalysis(); setPasteTextInput(e.target.value); }} rows={4}
               placeholder={language === 'ug' ? 'ماقالە تېكىستىنى چاپلاڭ...' : 'Paste the article text or an excerpt...'}
               className="w-full text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl px-4 py-2.5" />
+            <p className="text-xs text-neutral-600 dark:text-neutral-300">
+              {language === 'ug'
+                ? 'تەھلىل ئۈچۈن چاپلانغان تېكىست Google Gemini غا يوللىنىدۇ. مەخپىي ئۇچۇر چاپلىماڭ. ئۇلانما پەقەت مەنبە سۈپىتىدە ساقلىنىدۇ، ئاپتوماتىك ئېچىلمايدۇ.'
+                : 'The pasted text is sent to Google Gemini for analysis. Do not include confidential information. The source link is saved as a reference, not fetched.'}{' '}
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="underline">{language === 'ug' ? 'مەخپىيەتلىك' : 'Privacy'}</a>
+            </p>
             {analysisError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{analysisError}</p>}
             <button
               id="analyze-article-btn"
@@ -241,7 +247,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 [overflow-wrap:anywhere]">
         {/* Article Library List (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
           <div className="bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-4 shadow-xs space-y-3">
@@ -249,6 +255,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               <Search className={`w-4 h-4 absolute top-3 text-neutral-400 ${isRTL ? 'right-3' : 'left-3'}`} />
               <input
                 type="text"
+                aria-label={language === 'ug' ? 'ماقالىلەردىن ئىزدەش' : 'Search articles'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={language === 'ug' ? 'ماقالىلەردىن ئىزدەش...' : 'Search articles...'}
@@ -267,10 +274,11 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                 filteredArticles.map((art) => {
                   const isSelected = selectedArticle?.id === art.id;
                   return (
-                    <div
+                    <button type="button"
                       key={art.id}
-                      onClick={() => { cancelAnalysis(); setSelectedArticle(art); }}
-                      className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                      aria-pressed={isSelected}
+                      onClick={() => { cancelAnalysis(); setSelectedArticleId(art.id); }}
+                      className={`block w-full text-start p-3 rounded-xl border transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-cyan-50/80 dark:bg-cyan-950/30 border-cyan-500/60 shadow-xs'
                           : 'bg-white dark:bg-neutral-800/80 border-neutral-200/80 dark:border-neutral-700/80 hover:border-neutral-300 dark:hover:border-neutral-600'
@@ -294,7 +302,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                         <span>{art.analyzedAt}</span>
                         <span>{art.keyTakeaways.length} {language === 'ug' ? 'نۇقتا' : 'takeaways'}</span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -336,6 +344,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleSaveToKnowledge(selectedArticle)}
+                    disabled={savedVaultId === selectedArticle.id}
                     className="p-2 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                     title="Save to Knowledge Vault"
                   >
@@ -347,10 +356,11 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                     </span>
                   </button>
                   <button
+                    aria-label={language === 'ug' ? 'ماقالىنى ئۆچۈرۈش' : 'Delete article'}
                     onClick={() => {
                       cancelAnalysis();
                       onDeleteArticle(selectedArticle.id);
-                      setSelectedArticle(null);
+                      setSelectedArticleId(null);
                     }}
                     className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg cursor-pointer transition-colors"
                   >
@@ -404,11 +414,12 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                     {selectedArticle.actionItems.map((action, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between p-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200/80 dark:border-neutral-700/80 rounded-xl text-xs"
                       >
-                        <span className="text-neutral-800 dark:text-neutral-200">{action}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere] text-neutral-800 dark:text-neutral-200">{action}</span>
                         <button
                           onClick={() => handlePushTask(action, idx)}
+                          disabled={addedTaskId === `${selectedArticle.id}-${idx}`}
                           className="px-2.5 py-1 bg-teal-600/10 hover:bg-teal-600 text-teal-600 hover:text-white dark:text-teal-400 dark:hover:text-white rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 shrink-0"
                         >
                           {addedTaskId === `${selectedArticle.id}-${idx}` ? (
@@ -454,6 +465,11 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               </div>
 
               {/* Multilingual Translation Tabs */}
+              {selectedArticle.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {selectedArticle.tags.map((tag, idx) => <span key={idx} className="max-w-full [overflow-wrap:anywhere] rounded-lg px-2 py-1 bg-neutral-100 dark:bg-neutral-900/60">{tag}</span>)}
+                </div>
+              )}
               {selectedArticle.translations && (
                 <div className="p-4 rounded-xl bg-neutral-100 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-700 space-y-3">
                   <div className="flex items-center justify-between">
@@ -465,6 +481,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                       {(['ug', 'tr', 'en', 'ar'] as const).map((lang) => (
                         <button
                           key={lang}
+                          aria-pressed={activeLangTab === lang}
                           onClick={() => setActiveLangTab(lang)}
                           className={`px-2 py-0.5 rounded uppercase font-mono ${
                             activeLangTab === lang
@@ -477,7 +494,7 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
                       ))}
                     </div>
                   </div>
-                  <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed italic">
+                  <p dir={activeLangTab === 'ug' || activeLangTab === 'ar' ? 'rtl' : 'ltr'} className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed italic [overflow-wrap:anywhere]">
                     {selectedArticle.translations[activeLangTab] || (language === 'ug' ? 'بۇ تىلدىكى تەرجىمە تېخى يوق.' : 'Translation unavailable in this language.')}
                   </p>
                 </div>
@@ -491,8 +508,8 @@ export const WebReaderView: React.FC<WebReaderViewProps> = ({
               </h3>
               <p className="text-sm text-neutral-500 max-w-sm">
                 {language === 'ug'
-                  ? 'سول تەرەپتىكى تىزىملىكتىن ماقالە تاللاڭ ياكى يۇقىرىدىن يېڭى ئۇلانما كىرگۈزۈڭ.'
-                  : 'Select an article or paste a new URL above.'}
+                  ? 'تىزىملىكتىن ماقالە تاللاڭ ياكى يۇقىرىغا يېڭى ماقالە تېكىستىنى چاپلاڭ.'
+                  : 'Select an article or paste new article text above.'}
               </p>
             </div>
           )}

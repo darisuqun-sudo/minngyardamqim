@@ -1,10 +1,31 @@
+import { validLanguageLesson, validGrammarResult } from './languageTutor';
 const record = (x: unknown): x is Record<string, any> => x !== null && typeof x === 'object' && !Array.isArray(x);
 const text = (x: unknown): x is string => typeof x === 'string' && !!x.trim();
 const strings = (x: unknown) => Array.isArray(x) && x.every(text);
 const rows = (x: unknown, fields: string[], min=0) => Array.isArray(x) && x.length >= min && x.every(row => record(row)&&fields.every(f=>text(row[f])));
 const number = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+const boundedText = (x:unknown,max:number): x is string => text(x) && x.length<=max;
+const realDate = (x:unknown):x is string => {
+  if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;
+  const date=new Date(x+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===x;
+};
+export function validStandupRequest(input:unknown):boolean {
+  if(!record(input))return false;
+  const lists=['completedTasks','pendingTasks','habitsDone','eventsDone'].map(k=>input[k]);
+  if(!lists.every(list=>Array.isArray(list)&&list.length<=250&&list.every(x=>boundedText(x,2000))))return false;
+  const total=lists.reduce((n,list)=>n+list.reduce((len:number,x:string)=>len+x.length,0),0);
+  return total<=32000 && ['great','good','neutral','tired','stressed'].includes(input.mood) &&
+    Number.isInteger(input.energyLevel) && input.energyLevel>=1 && input.energyLevel<=5 &&
+    typeof input.userNotes==='string' && input.userNotes.length<=4000;
+}
 export function validMindNode(x: unknown, depth=0): boolean {
-  return depth<12 && record(x) && text(x.id)&&text(x.label) && (x.children === undefined || (Array.isArray(x.children)&&x.children.length<=100&&x.children.every(c=>validMindNode(c,depth+1))));
+  let total = 0;
+  const visit=(node:unknown,level:number):boolean=>{
+    if(++total>200 || level>=12 || !record(node) || !boundedText(node.id,200) || !boundedText(node.label,250))return false;
+    return node.children===undefined || (Array.isArray(node.children) && node.children.length<=100 && node.children.every(c=>visit(c,level+1)));
+  };
+  return visit(x,depth);
 }
 export const validTime = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 export function validToolResult(name: string, value: unknown): boolean {
@@ -12,20 +33,21 @@ export function validToolResult(name: string, value: unknown): boolean {
   const v = value;
   switch(name) {
     case 'generate-okr-breakdown':
-      return text(v.title)&&text(v.objective)&&typeof v.dueDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.dueDate)&&Array.isArray(v.keyResults)&&v.keyResults.length>0&&v.keyResults.every(k=>record(k)&&text(k.title)&&number(k.targetValue)&&k.targetValue>0&&text(k.unit)&&rows(k.milestones,['title'],1));
+      return boundedText(v.title,250)&&boundedText(v.objective,2000)&&realDate(v.dueDate)&&Array.isArray(v.keyResults)&&v.keyResults.length>0&&v.keyResults.length<=12&&v.keyResults.every(k=>record(k)&&boundedText(k.title,250)&&number(k.targetValue)&&k.targetValue>0&&boundedText(k.unit,60)&&Array.isArray(k.milestones)&&k.milestones.length>=1&&k.milestones.length<=24&&k.milestones.every(m=>record(m)&&boundedText(m.title,250)))&&(typeof v.aiStrategicAdvice!=='string'||v.aiStrategicAdvice.length<=6000);
     case 'generate-flashcards':
       return text(v.deckTitle)&&rows(v.cards,['front','back'],1)&&Array.isArray(v.quizzes)&&v.quizzes.every(q=>record(q)&&text(q.question)&&strings(q.options)&&q.options.length>=2&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<q.options.length&&text(q.explanation));
     case 'process-voice-memo':
       return text(v.title)&&text(v.transcript)&&text(v.summary)&&strings(v.actionItems)&&strings(v.tags)&&['idea','meeting','task','learning','personal'].includes(v.category);
     case 'generate-mindmap': return validMindNode(v.root);
+    case 'generate-standup': return boundedText(v.reportMarkdown,32000)&&typeof v.motivationalQuote==='string'&&v.motivationalQuote.length<=1000;
     case 'code/generate': return text(v.code)&&text(v.title)&&text(v.explanation)&&text(v.timeComplexity)&&text(v.spaceComplexity)&&strings(v.bestPractices);
     case 'code/debug': return text(v.fixedCode)&&text(v.rootCause)&&strings(v.changesSummary)&&strings(v.preventionTips);
     case 'code/explain': return text(v.summary)&&rows(v.lineByLine,['section','explanation'])&&strings(v.dataStructuresAndPatterns)&&strings(v.suggestedImprovements)&&text(v.timeAndSpaceComplexity);
     case 'code/convert': return text(v.convertedCode)&&text(v.explanation)&&strings(v.caveatsAndDifferences);
     case 'code/sql-builder': return text(v.schemaSql)&&text(v.erdSummary)&&rows(v.sampleQueries,['queryTitle','sql'])&&strings(v.performanceTips);
     case 'code/regex': return text(v.pattern)&&typeof v.flags==='string'&&text(v.explanation)&&rows(v.tokenBreakdown,['token','meaning'])&&strings(v.sampleMatches)&&strings(v.sampleNonMatches);
-    case 'language-tutor/generate-lesson': return text(v.topicTitle)&&rows(v.dailyWords,['id','word','phonetic','translation','partOfSpeech','exampleSentence','exampleTranslation'],1)&&record(v.dialogue)&&text(v.dialogue.title)&&text(v.dialogue.scenario)&&rows(v.dialogue.turns,['role','speakerName','text','translation'],1)&&record(v.grammarTip)&&['title','rule','goodExample','badExample','explanation'].every(k=>text(v.grammarTip[k]));
-    case 'language-tutor/check-grammar': return text(v.correctedText)&&typeof v.hasErrors==='boolean'&&number(v.score)&&v.score>=0&&v.score<=100&&rows(v.explanations,['errorSnippet','correction','reason','category'])&&strings(v.tips);
+    case 'language-tutor/generate-lesson': return validLanguageLesson(v);
+    case 'language-tutor/check-grammar': return validGrammarResult(v);
     case 'contract/generate': return text(v.title)&&text(v.documentMarkdown)&&text(v.summary)&&strings(v.legalTips);
     case 'run-prompt-template': case 'ai-tool': return text(v.result);
     case 'generate-plan': return text(v.planMarkdown)||text(v.plan);

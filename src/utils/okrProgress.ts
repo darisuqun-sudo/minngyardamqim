@@ -1,4 +1,6 @@
 import type { OKRGoal, OKRKeyResult } from '../types';
+import { validTaskDate } from './taskManagement';
+import { localDay } from './workspaceDates';
 
 /** Earlier records tracked only milestone completion. Preserve their progress until an actual value is recorded. */
 export function hasMeasurement(kr: OKRKeyResult): boolean {
@@ -6,13 +8,16 @@ export function hasMeasurement(kr: OKRKeyResult): boolean {
 }
 export function measuredProgress(currentValue: number, targetValue: number): number {
   if (!Number.isFinite(currentValue) || !Number.isFinite(targetValue) || currentValue < 0 || targetValue <= 0) return 0;
-  return Math.min(100, Math.floor(currentValue / targetValue * 100));
+  if (currentValue >= targetValue) return 100;
+  const ratio = currentValue / targetValue * 100;
+  return Math.min(99, Math.floor(ratio + Number.EPSILON * Math.max(1, ratio) * 4));
 }
 export function keyResultProgress(kr: OKRKeyResult): number {
   return hasMeasurement(kr) ? measuredProgress(kr.currentValue, kr.targetValue) : Math.max(0, Math.min(100, Number.isFinite(kr.progressPercentage) ? kr.progressPercentage : 0));
 }
-export function goalStatus(goal: OKRGoal): OKRGoal['status'] {
+export function goalStatus(goal: OKRGoal, today=localDay()): OKRGoal['status'] {
   if (goal.keyResults.length && goal.keyResults.every(kr => keyResultProgress(kr) >= 100)) return 'completed';
+  if (validTaskDate(goal.dueDate) && goal.dueDate < today) return 'behind';
   return goal.status === 'completed' ? 'on-track' : goal.status;
 }
 export function withKeyResults(goal: OKRGoal, keyResults: OKRKeyResult[]): OKRGoal {

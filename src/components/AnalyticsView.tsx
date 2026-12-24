@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { summarizeAnalyticsRecords } from '../utils/analyticsRecords';
 import {
   TrendingUp,
@@ -64,8 +64,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const [aiReport, setAiReport] = useState<AnalyticsReport | null>(null);
 
   const [auditError, setAuditError] = useState(false);
+  const [includeFinance, setIncludeFinance] = useState(false);
+  const activeAudit = useRef<AbortController | null>(null);
   const { startDate, endDate, totalTasks, completedTasks, taskCompletionRate, totalHabits, avgHabitStreak,
-    recordedHabitDays, habitConsistency, estimatedTaskMinutes, categoryCounts, velocityData,
+    recordedHabitDays, expectedHabitDays, habitConsistency, estimatedTaskMinutes, categoryCounts, velocityData,
     totalIncome, totalExpense, standupCount, productivityScore } =
       summarizeAnalyticsRecords(tasks, habits, transactions, standupRecords, period);
 
@@ -76,37 +78,46 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     color: pieColors[idx % pieColors.length],
   }));
 
-  const handleGenerateAiAudit = async () => {
-    setIsLoadingAi(true);
+  const metrics = {
+    totalTasks, completedTasks, taskCompletionRate, estimatedTaskMinutes,
+    recordedHabitDays, expectedHabitDays, focusTimeMeasured: false,
+    totalHabits, avgHabitStreak, habitConsistency, standupCount,
+    ...(includeFinance ? { totalIncome, totalExpense } : {}),
+  };
+  const snapshotKey = JSON.stringify({ period, language, startDate, endDate, metrics, categoryCounts, includeFinance });
+  useLayoutEffect(() => {
+    activeAudit.current?.abort();
+    activeAudit.current = null;
+    setIsLoadingAi(false);
     setAuditError(false);
     setAiReport(null);
+    return () => { activeAudit.current?.abort(); activeAudit.current = null; };
+  }, [snapshotKey]);
+
+  const handleGenerateAiAudit = async () => {
+    if (activeAudit.current) return;
+    const controller = new AbortController();
+    activeAudit.current = controller;
+    const isCurrent = () => activeAudit.current === controller && !controller.signal.aborted;
+    setIsLoadingAi(true);
+    setAuditError(false);
     try {
       const res = await fetch('/api/generate-analytics-insights', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           period,
           language,
-          metrics: {
-            totalTasks,
-            completedTasks,
-            taskCompletionRate,
-            estimatedTaskMinutes,
-            recordedHabitDays,
-            focusTimeMeasured: false,
-            totalHabits,
-            avgHabitStreak,
-            habitConsistency,
-            totalIncome,
-            totalExpense,
-            standupCount,
-          },
+          includeFinance,
+          metrics,
         }),
       });
 
       if (!res.ok) throw new Error('Failed to generate insights');
       const data = await res.json();
-      if (typeof data.productivityScore !== 'number' || !Number.isFinite(data.productivityScore) || data.productivityScore < 0 || data.productivityScore > 100
+      if (!isCurrent()) return;
+      if (!data || 'error' in data || typeof data.productivityScore !== 'number' || !Number.isFinite(data.productivityScore) || data.productivityScore < 0 || data.productivityScore > 100
         || typeof data.insightsMarkdown !== 'string' || !data.insightsMarkdown.trim()
         || ![data.strengths, data.opportunities, data.recommendations].every(list => Array.isArray(list) && list.every((item: unknown) => typeof item === 'string'))) {
         throw new Error('Invalid AI report');
@@ -132,9 +143,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
       setAiReport(newReport);
     } catch {
-      setAuditError(true);
+      if (isCurrent()) setAuditError(true);
     } finally {
-      setIsLoadingAi(false);
+      if (isCurrent()) { activeAudit.current = null; setIsLoadingAi(false); }
     }
   };
 
@@ -164,13 +175,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {/* Period Selector */}
             <div className="flex items-center p-1 bg-white/80 dark:bg-neutral-800/80 border border-neutral-200 dark:border-neutral-700 rounded-xl">
               <button
                 id="analytics-period-week-btn"
-                onClick={() => { setPeriod('week'); setAiReport(null); setAuditError(false); }}
-                disabled={isLoadingAi}
+                onClick={() => setPeriod('week')}
+                aria-pressed={period === 'week'}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   period === 'week'
                     ? 'bg-indigo-600 text-white shadow-xs'
@@ -181,8 +192,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               </button>
               <button
                 id="analytics-period-month-btn"
-                onClick={() => { setPeriod('month'); setAiReport(null); setAuditError(false); }}
-                disabled={isLoadingAi}
+                onClick={() => setPeriod('month')}
+                aria-pressed={period === 'month'}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   period === 'month'
                     ? 'bg-indigo-600 text-white shadow-xs'
@@ -205,6 +216,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </button>
           </div>
         </div>
+        <div className="mt-4 text-xs text-neutral-700 dark:text-neutral-200 space-y-2">
+          <p>{language === 'ug' ? 'AI تەھلىلى ئۈچۈن پەقەت جەمئىي سانلىق كۆرسەتكۈچلەر Google Gemini غا يوللىنىدۇ؛ ۋەزىپە ياكى خاتىرىلەرنىڭ تېكىستى يوللانمايدۇ. مالىيە سانلىرى سۈكۈتتىكى ھالەتتە يوللانمايدۇ.' : 'The AI audit sends summary counts to Google Gemini, not task titles or notes. Financial totals are excluded by default.'}{' '}
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="underline">{language === 'ug' ? 'مەخپىيەتلىك' : 'Privacy'}</a>
+          </p>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={includeFinance} onChange={e => setIncludeFinance(e.target.checked)} className="accent-indigo-600" />
+            {language === 'ug' ? 'جەمئىي كىرىم ۋە چىقىم سوممىسىنىمۇ AI تەھلىلىگە قوشۇش' : 'Include total income and expense in the AI audit'}
+          </label>
+        </div>
       </div>
 
       {auditError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{language === 'ug' ? 'AI دوكلاتى ئېلىنمىدى. تۆۋەندىكى سانلار پەقەت ساقلانغان ئەمەلىي خاتىرىلەردىن ھېسابلاندى.' : 'AI report unavailable. The metrics below are calculated from saved records only.'}</p>}
@@ -222,10 +242,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-100 font-mono">
-              {productivityScore}
+              {totalTasks || expectedHabitDays ? productivityScore : '—'}
             </span>
 
           </div>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">{language === 'ug'
+            ? 'ۋەزىپە ۋە ئادەت نىسبىتىنىڭ ئوتتۇرىچە كۆرسەتكۈچى؛ ئەمەلىي ئۈنۈم ئۆلچىمى ئەمەس.'
+            : 'Average of available task and habit completion rates; not a measured productivity score.'}</p>
           <div className="w-full bg-neutral-100 dark:bg-neutral-700 rounded-full h-1.5 mt-3 overflow-hidden">
             <div
               className="bg-gradient-to-r from-indigo-500 to-purple-500 h-1.5 rounded-full transition-all duration-500"
@@ -271,7 +294,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-            {language === 'ug' ? 'ۋەزىپىگە كىرگۈزۈلگەن مۆلچەر؛ ئەمەلىي ۋاقىت ئەمەس' : 'Recorded estimates, not measured time'}
+            {language === 'ug' ? 'تاماملانغان ۋەزىپىلەرنىڭ مۆلچەرى؛ ئەمەلىي ۋاقىت ئەمەس' : 'Completed-task estimates, not measured time'}
           </p>
         </div>
 
@@ -294,7 +317,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2">
-            {language === 'ug' ? 'بارلىق ئادەت-كۈنلەر ئىچىدىكى خاتىرىلەنگەن نىسبەت' : 'Share of all habit-days with recorded completion'}
+            {language === 'ug' ? 'بەلگىلەنگەن ئادەت كۈنلىرى ئىچىدىكى خاتىرىلەنگەن نىسبەت (خىزمەت كۈنلۈك ئادەتتە ھەپتە ئاخىرى ھېسابلانمايدۇ)' : 'Share of expected habit-days completed (weekday habits exclude weekends)'}
           </p>
         </div>
       </div>
@@ -303,7 +326,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Chart: Task & Focus Velocity (8 cols) */}
         <div className="lg:col-span-8 bg-white dark:bg-neutral-800/90 border border-neutral-200/80 dark:border-neutral-700/80 rounded-2xl p-6 shadow-xs">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between mb-6 gap-2">
             <div>
               <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">
                 {language === 'ug' ? '📈 قۇرۇلغان ۋەزىپىلەر' : 'Tasks by creation date'}
@@ -329,7 +352,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               <BarChart data={velocityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="day" tick={{ fontSize: 12 }} stroke="#888888" />
-                <YAxis tick={{ fontSize: 12 }} stroke="#888888" />
+                <YAxis tick={{ fontSize: 12 }} stroke="#888888" allowDecimals={false} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'rgba(23, 23, 23, 0.95)',
@@ -401,7 +424,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       {/* AI Strategic SWOT & Recommendations Report */}
       {aiReport && (
         <div className="bg-white dark:bg-neutral-800/90 border border-indigo-500/30 dark:border-indigo-500/40 rounded-2xl p-6 shadow-md space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-neutral-200 dark:border-neutral-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-neutral-200 dark:border-neutral-700">
             <div className="flex items-center gap-2.5">
               <span className="p-2 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
                 <Sparkles className="w-5 h-5" />
@@ -483,7 +506,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
           {/* Markdown In-depth analysis */}
           {aiReport.insightsMarkdown && (
-            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/40 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300 font-sans whitespace-pre-wrap">
+            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/40 rounded-xl border border-neutral-200 dark:border-neutral-700 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300 font-sans whitespace-pre-wrap [overflow-wrap:anywhere]">
               {aiReport.insightsMarkdown}
             </div>
           )}

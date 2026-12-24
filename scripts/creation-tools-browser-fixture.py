@@ -29,7 +29,7 @@ raster = 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
 def lesson(language):
     return {'topicTitle': language+' lesson', 'dailyWords': [
         dict(id='w'+str(i),word=language+'-'+name,phonetic=name,translation=meaning,partOfSpeech='noun',exampleSentence=name+' example',exampleTranslation=meaning+' example') for i,(name,meaning) in enumerate([('alpha','one'),('beta','two'),('gamma','three')])
-    ],'dialogue':{'title':'Dialogue '+language,'scenario':'Greetings','turns':[{'role':'speakerA','speakerName':'A','text':'Hello','translation':'Greetings'}]},'grammarTip':{'title':'Tip','rule':'Rule','goodExample':'Good','badExample':'Bad','explanation':'Explanation'}}
+    ],'dialogue':{'title':'Dialogue '+language,'scenario':'Greetings','turns':[{'role':'speakerA','speakerName':'A','text':'Hello','translation':'Greetings'},{'role':'speakerB','speakerName':'B','text':'Hi','translation':'Hello'}]},'grammarTip':{'title':'Tip','rule':'Rule','goodExample':'Good','badExample':'Bad','explanation':'Explanation'}}
 
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/tmp/chromium'),args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'])
@@ -55,7 +55,7 @@ with sync_playwright() as p:
             return r.fulfill(json={'success':True,'provider':'cloudflare-flux','imageUrl':raster,'prompt':request['prompt'],'style':request['style'],'revisedPrompt':'English prompt','requestedAspectRatio':request['aspectRatio']})
         if path=='/api/image/enhance-prompt': return r.fulfill(json={'enhancedPromptEn':'Enhanced prompt','enhancedPromptUg':'ئۇيغۇرچە','suggestedTags':['art']})
         if path=='/api/language-tutor/generate-lesson': return r.fulfill(json=lesson(request['targetLanguage']))
-        if path=='/api/language-tutor/check-grammar': return r.fulfill(json={'correctedText':'Correct sentence','hasErrors':True,'score':75,'explanations':[],'tips':[]})
+        if path=='/api/language-tutor/check-grammar': return r.fulfill(json={'correctedText':'Correct sentence','hasErrors':True,'score':75,'explanations':[{'errorSnippet':'Test','correction':'Correct','reason':'Fixture explanation','category':'Grammar'}],'tips':['Keep practicing']})
         if path=='/api/contract/generate': return r.fulfill(json={'title':'Fixture document','documentMarkdown':'Initial contract content','summary':'Local fixture','legalTips':['Review before use']})
         if path=='/api/run-prompt-template': return r.fulfill(json={'result':'Fixture prompt output'})
         if path=='/api/transcribe-voice':
@@ -139,16 +139,53 @@ with sync_playwright() as p:
             page.get_by_text(f'{i}. "tr-{word}" means:',exact=True).locator('..').get_by_role('button',name=label,exact=True).click()
         button(page,'Submit Quiz').click()
         expect(page.get_by_text('3 / 3',exact=True)).to_be_visible(timeout=4000)
+        # A failed retry preserves the generated lesson and completed quiz.
+        fail.add('/api/language-tutor/generate-lesson')
+        button(page,'Generate Lesson').click()
+        expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
+        expect(page.get_by_text('3 / 3',exact=True)).to_be_visible()
+        fail.clear()
+        button(page,'Retake Quiz').click()
+        expect(button(page,'Submit Quiz')).to_be_disabled()
+        button(page,'Vocabulary & Audio').click()
+        # Deliberate custom topic; blank is disabled; no call on edit.
+        before=len(calls)
+        topic=page.get_by_label('Custom lesson topic')
+        topic.fill('')
+        expect(button(page,'Generate Lesson')).to_be_disabled()
+        topic.fill('Learning at the library')
+        assert len(calls)==before
+        button(page,'Generate Lesson').click()
+        expect(page.get_by_text('tr-alpha',exact=True)).to_be_visible()
+        assert any(path.endswith('generate-lesson') and req.get('topic')=='Learning at the library' for path,req in calls)
         button(page,'Grammar Audit & Explainer').click()
         page.locator('main textarea').fill('Test sentence')
         button(page,'Check Grammar').click()
         expect(page.get_by_text('Correct sentence',exact=True)).to_be_visible()
+        expect(page.get_by_text('Keep practicing',exact=True)).to_be_visible()
         button(page,'English').click()
         assert page.get_by_text('Correct sentence',exact=True).count()==0
         fail.add('/api/language-tutor/check-grammar')
         button(page,'Check Grammar').click()
         expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
-        fail.clear();c.close(); print('PASS #7 deliberate generate/stale language/quiz/grammar/error',flush=True)
+        fail.clear();c.close()
+        for ui, label, expected_dir in [('ug','دەرس تەييارلاش','rtl'),('ar','إنشاء درس','rtl'),('tr','Ders oluştur','ltr')]:
+            c,page=new_page(f"localStorage.setItem('app_lang','{ui}');")
+            page.set_viewport_size({'width':320,'height':760})
+            calls.clear(); goto(page,'languageTutor')
+            expect(button(page,label)).to_be_visible()
+            topic=page.locator('#language-tutor-topic')
+            expect(topic).to_be_visible()
+            assert topic.evaluate("(e)=>e.getBoundingClientRect().width")<=320
+            # Scope layout to the tool rather than scrollable tabs; application
+            # may intentionally scroll horizontal tab lists.
+            assert page.locator('main').evaluate("(e)=>e.firstElementChild?e.scrollWidth<=e.clientWidth+2:true")
+            button(page,label).click()
+            expect(page.get_by_text('en-alpha',exact=True)).to_be_visible()
+            assert any(path.endswith('generate-lesson') and req.get('userLang')==ui for path,req in calls)
+            assert page.locator('#language-tutor-topic').evaluate("(e)=>e.closest('div[dir]')?.dir")==expected_dir
+            c.close()
+        print('PASS #7 deliberate generate/stale language/quiz/retake/failed retry/custom topic/grammar tips/error/320px UG AR TR locale',flush=True)
 
     if '8' in selected:
 
@@ -156,6 +193,14 @@ with sync_playwright() as p:
         # untrusted document/title as text, never markup.
         c,page=new_page()
         goto(page,'contractBuilder')
+        title=page.locator('#contract-title')
+        initial=title.input_value()
+        title.fill(' ')
+        expect(button(page,'Generate Official Document')).to_be_disabled()
+        title.fill('Personalized contract draft')
+        button(page,'Non-Disclosure Agreement').click()
+        button(page,'Employment Agreement').click()
+        expect(title).to_have_value('Personalized contract draft')
         button(page,'Generate Official Document').click()
         expect(page.get_by_text('Initial contract content',exact=True)).to_be_visible()
         page.get_by_title('Toggle Markdown Editing').click()
@@ -174,42 +219,91 @@ with sync_playwright() as p:
         assert page.evaluate('window.__printed')==edited
         assert page.evaluate('window.__printedImages')==0
         assert not page.evaluate('Boolean(window.__injected)')
+        # The prior edited output survives parameter changes and async stale responses.
+        held['/api/contract/generate']=True
+        button(page,'Generate Official Document').click()
+        expect(button(page,'Drafting Legal Contract...')).to_be_visible()
+        title.fill('Changed document parameters')
+        expect(page.locator('[data-contract-previous]')).to_be_visible()
+        expect(page.get_by_text(edited,exact=True)).to_be_visible()
+        if '/api/contract/generate' in pending:
+            release('/api/contract/generate',{'title':'Stale','documentMarkdown':'STALE CONTRACT','summary':'Old','legalTips':[]})
+        expect(page.get_by_text('STALE CONTRACT',exact=True)).to_have_count(0)
         fail.add('/api/contract/generate')
         button(page,'Generate Official Document').click()
         expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
-        fail.clear();c.close();print('PASS #8 generation/edit/preview/download/print markup safety/error',flush=True)
+        expect(page.get_by_text(edited,exact=True)).to_be_visible()
+        fail.clear();c.close();print('PASS #8 bounded input/category drafts/generation/edit/preview/download/print markup safety/stale response/error',flush=True)
 
     if '9' in selected:
 
         # #9 literal prompt substitution, stale results, note transfer and failure.
         c,page=new_page()
         goto(page,'promptlab')
+        expect(button(page,'Run',True)).to_be_disabled()
+        expect(page.locator('[data-prompt-missing]')).to_be_visible()
         page.get_by_placeholder('TypeScript, Python, Go, Rust...').fill('literal {{code}}')
         page.locator('main textarea').fill('$& $$ {{language}}')
-        button(page,'ئىجرا قىلىش (Run)').click()
+        button(page,'Run',True).click()
         expect(page.get_by_text('Fixture prompt output',exact=True)).to_be_visible()
         payload=next(data for path,data in reversed(calls) if path=='/api/run-prompt-template')
         assert 'literal {{code}}' in payload['filledPrompt'] and '$& $$ {{language}}' in payload['filledPrompt'],payload
+        # A variable change invalidates output and aborts the exact request
+        # even when the template ID itself did not change.
         held['/api/run-prompt-template']=True
-        button(page,'ئىجرا قىلىش (Run)').click()
+        button(page,'Run',True).click()
+        expect(button(page,'Running…',True)).to_be_visible()
+        page.locator('main textarea').fill('Changed variable')
+        if '/api/run-prompt-template' in pending: release('/api/run-prompt-template',{'result':'Stale variable output'})
+        expect(page.get_by_text('Stale variable output',exact=True)).to_have_count(0)
+        expect(page.get_by_text('Fixture prompt output',exact=True)).to_have_count(0)
+        held['/api/run-prompt-template']=True
+        button(page,'Run',True).click()
         page.get_by_role('button',name='Business Email Polisher').click()
         if '/api/run-prompt-template' in pending: release('/api/run-prompt-template',{'result':'Old template output'})
         assert page.get_by_text('Old template output',exact=True).count()==0
         assert page.get_by_text('Fixture prompt output',exact=True).count()==0
         page.locator('main textarea').fill('New email')
-        button(page,'ئىجرا قىلىش (Run)').click()
+        button(page,'Run',True).click()
         expect(page.get_by_text('Fixture prompt output',exact=True)).to_be_visible()
         fail.add('/api/run-prompt-template')
-        button(page,'ئىجرا قىلىش (Run)').click()
+        button(page,'Run',True).click()
         expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
         assert page.get_by_text('Fixture prompt output',exact=True).count()==0
         fail.clear()
-        button(page,'ئىجرا قىلىش (Run)').click()
+        button(page,'Run',True).click()
         expect(page.get_by_text('Fixture prompt output',exact=True)).to_be_visible()
-        button(page,'خاتىرىگە ساقلاش').click()
+        button(page,'Save to Notes',True).click()
         expect(page).to_have_url(origin+'/#/tools/productivity')
         assert any(n['content']=='Fixture prompt output' for n in json.loads(page.evaluate("localStorage.getItem('app_notes')")))
-        c.close(); print('PASS #9 literal substitutions/template switch/stale output/error/note transfer',flush=True)
+        # Custom placeholders are validated and saved; prototype-named
+        # variable remains an ordinary literal field (not inherited property).
+        goto(page,'promptlab')
+        button(page,'Create Template').click()
+        page.locator('#newTitle').fill('Custom audit template')
+        page.locator('#newUserPrompt').fill('Inspect {{constructor}}')
+        expect(button(page,'Save',True)).to_be_disabled()
+        expect(page.locator('[data-template-missing]')).to_be_visible()
+        page.get_by_role('textbox',name='Variable',exact=True).fill('constructor')
+        page.get_by_role('textbox',name='Label',exact=True).fill('Literal variable')
+        button(page,'Add',True).click()
+        expect(button(page,'Save',True)).to_be_enabled()
+        button(page,'Save',True).click()
+        expect(button(page,'Run',True)).to_be_disabled()
+        page.locator('#prompt-var-constructor').fill('safe literal')
+        button(page,'Run',True).click()
+        expect(page.get_by_text('Fixture prompt output',exact=True)).to_be_visible()
+        assert next(data for path,data in reversed(calls) if path=='/api/run-prompt-template')['filledPrompt']=='Inspect safe literal'
+        page.reload(wait_until='domcontentloaded')
+        expect(button(page,'Custom audit template')).to_be_visible()
+        button(page,'Coding',True).click()
+        expect(button(page,'Custom audit template')).to_have_count(0)
+        expect(page.get_by_text('Fixture prompt output',exact=True)).to_have_count(0)
+        page.evaluate("localStorage.setItem('app_prompt_templates',JSON.stringify([{id:'malformed',variables:[]},...JSON.parse(localStorage.getItem('app_prompt_templates'))]))")
+        page.reload(wait_until='domcontentloaded')
+        expect(page.locator('[data-stored-prompt-warning]')).to_be_visible()
+        assert json.loads(page.evaluate("localStorage.getItem('app_prompt_templates')"))[0]['id']=='malformed'
+        c.close(); print('PASS #9 literal substitutions/template and variable switch/stale output/error/note transfer/custom validation and persistence',flush=True)
 
     if '10' in selected:
 
@@ -277,14 +371,38 @@ with sync_playwright() as p:
         page.locator('#finish-voice-recording-btn').click()
         expect(page.get_by_role('alert')).to_contain_text('AI transcription failed')
         assert page.evaluate('window.__stopped')==7
+        # Failed transcription retains the exact captured audio in memory;
+        # retry is deliberate and neither creates a fake transcript nor records again.
+        expect(page.locator('[data-unsaved-audio]')).to_be_visible()
+        expect(page.locator('#start-voice-recording-btn')).to_be_disabled()
+        with page.expect_download() as d: button(page,'Download captured audio',True).click()
+        assert Path(d.value.path()).read_bytes()==b'final audio chunk'
         fail.clear()
+        button(page,'Retry transcription',True).click()
+        expect(page.locator('[data-unsaved-audio]')).to_have_count(0)
+        expect(page.get_by_text('Recorded test words',exact=True)).to_be_visible()
+        assert page.evaluate('window.__stopped')==7
         fail.add('/api/process-voice-memo')
         expect(note_input).to_have_value('Manual note survives')
-        button(page,'Process',True).click()
+        button(page,'Process with AI',True).click()
         expect(page.get_by_role('alert')).to_contain_text('AI result unavailable')
         expect(page.get_by_text('Original text saved; AI summary unavailable.',exact=True).last).to_be_visible()
         expect(page.get_by_text('Manual note survives',exact=True).last).to_be_visible()
-        fail.clear();c.close(); print('PASS #10 final audio chunk, track release on finish/cancel/navigation, denied/missing mic, recording error, no speech, transcription failure, manual fallback',flush=True)
+        fail.clear()
+        before_ai=len([x for x in calls if x[0]=='/api/process-voice-memo'])
+        note_input.fill('Private offline memo')
+        button(page,'Save without AI',True).click()
+        expect(page.get_by_text('Original text saved without AI analysis.',exact=True).last).to_be_visible()
+        assert len([x for x in calls if x[0]=='/api/process-voice-memo'])==before_ai
+        page.reload(wait_until='domcontentloaded')
+        expect(page.get_by_text('Private offline memo',exact=True).last).to_be_visible()
+        assert any(m['transcript']=='Private offline memo' and m['analysisStatus']=='local' for m in json.loads(page.evaluate("localStorage.getItem('app_voice_memos')")))
+        page.evaluate("localStorage.setItem('app_voice_memos',JSON.stringify([{id:'malformed',tags:[],actionItems:[]},...JSON.parse(localStorage.getItem('app_voice_memos'))]))")
+        page.reload(wait_until='domcontentloaded')
+        expect(page.locator('[data-stored-memo-warning]')).to_be_visible()
+        expect(page.get_by_text('Private offline memo',exact=True).last).to_be_visible()
+        assert json.loads(page.evaluate("localStorage.getItem('app_voice_memos')"))[0]['id']=='malformed'
+        c.close(); print('PASS #10 final audio chunk, track release on finish/cancel/navigation, denied/missing mic, recording error, no speech, retained/retried transcription failure, manual AI fallback and provider-free local save/reload',flush=True)
 
     browser.close()
     assert not errors, errors
