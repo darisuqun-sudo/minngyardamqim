@@ -28,13 +28,13 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
       id: 'dark',
       label: t.themeDark,
       desc: {ug:'يۇمشاق قاراڭغۇ كۆرۈنۈش',en:'Balanced dark appearance',tr:'Dengeli koyu görünüm',ar:'مظهر داكن متوازن'}[lang],
-      bg: 'bg-slate-900 border-slate-700 text-slate-100',
+      bg: 'bg-[#152420] border-[#334a41] text-[#ecf7ef]',
     },
     {
       id: 'midnight',
       label: t.themeMidnight,
-      desc: {ug:'قېنىق كۆك رەڭلىك كۆرۈنۈش',en:'Deep indigo palette',tr:'Koyu lacivert palet',ar:'لوحة ألوان نيليّة داكنة'}[lang],
-      bg: 'bg-[#0b0f19] border-indigo-900 text-indigo-100',
+      desc: {ug:'قېنىق كۆك رەڭلىك كۆرۈنۈش',en:'Deep navy with blue accents',tr:'Koyu lacivert palet',ar:'لوحة ألوان نيليّة داكنة'}[lang],
+      bg: 'bg-[#080d1b] border-[#26344d] text-[#f1f5ff]',
     },
     {
       id: 'oled',
@@ -89,6 +89,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
             return (
               <button
                 key={th.id}
+                data-theme-choice={th.id}
                 aria-pressed={isSelected}
                 onClick={() => onSelectTheme(th.id)}
                 className={`p-4 rounded-2xl border text-start transition-all ${th.bg} ${
