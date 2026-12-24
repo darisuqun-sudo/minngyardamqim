@@ -73,7 +73,7 @@ try:
    if returning:expect(page.locator('#practice')).to_have_value('my previous practice')
    else:
     page.locator('#practice').fill('My first fixture exercise')
-    page.wait_for_function("JSON.parse(localStorage.getItem('ai-ustaz-pilot-v1')).drafts[0]==='My first fixture exercise'")
+    page.wait_for_function("()=>(JSON.parse(localStorage.getItem('ai-ustaz-pilot-v1')).drafts[0]==='My first fixture exercise')")
    assert not writes,writes
    assert not external,external
    assert not errors,errors

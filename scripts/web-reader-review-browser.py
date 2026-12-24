@@ -16,7 +16,8 @@ from playwright.sync_api import sync_playwright, expect
 dist = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'dist').resolve()
 
 
-class Static(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Static(ReleaseHeaderHandler):
     def log_message(self, *args):
         pass
 
@@ -133,7 +134,7 @@ try:
         assert not records(), 'stale response unexpectedly persisted'
         release(1, article('Current title', readingTimeMin='5'))
         page.get_by_role('heading', name='Current title').last.wait_for()
-        page.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_web_articles') || '[]').length === 1")
+        page.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_web_articles') || '[]').length === 1)")
         current = records()[0]
         assert current['readingTimeMin'] == 5
         assert current['url'] == 'https://example.invalid/new'
@@ -142,7 +143,7 @@ try:
         # Exported knowledge size is a rounded UTF-8 byte size, not a hardcoded
         # number, and exported reading time is labeled approximate.
         page.get_by_title('Save to Knowledge Vault').click()
-        page.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_knowledge_docs') || '[]').length === 1")
+        page.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_knowledge_docs') || '[]').length === 1)")
         doc = records('app_knowledge_docs')[0]
         assert doc['sizeKb'] == round(len(doc['content'].encode('utf-8')) / 1024, 1), doc['sizeKb']
         assert 'تەخمىنىي ئوقۇش ۋاقتى' in doc['content']
@@ -175,7 +176,7 @@ try:
         begin(4)
         release(4, article('Estimate title', readingTimeMin=0, actionItems=None, tags=[]))
         page.get_by_role('heading', name='Estimate title').last.wait_for()
-        page.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_web_articles') || '[]').length === 2")
+        page.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_web_articles') || '[]').length === 2)")
         assert records()[0]['readingTimeMin'] == 3
         assert records()[0]['actionItems'] == []
         assert records()[0]['keyTakeaways'] == ['Synthetic insight']

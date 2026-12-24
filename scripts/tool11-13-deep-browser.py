@@ -4,7 +4,8 @@ from datetime import date
 from playwright.sync_api import sync_playwright, expect
 
 dist = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'dist').resolve()
-class Static(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Static(ReleaseHeaderHandler):
     def log_message(self, *_args): pass
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Static, directory=str(dist)))
 threading.Thread(target=server.serve_forever, daemon=True).start()

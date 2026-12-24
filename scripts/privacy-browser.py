@@ -73,7 +73,7 @@ try:
             expect(send).to_be_disabled()
             consent.check()
             send.click()
-            page.wait_for_function("document.body.innerText.includes('Synthetic answer')")
+            page.wait_for_function("()=>(document.body.innerText.includes('Synthetic answer'))")
             assert len(calls) == 1 and len(calls[0]['messages'][-1]['attachments']) == 2
             expect(consent).to_have_count(0)
             draft.fill('No attachment')

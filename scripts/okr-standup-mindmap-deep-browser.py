@@ -6,7 +6,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DIST=pathlib.Path(os.getenv('INTIL_AUDIT_DIST', ROOT/'dist'))
 CHROMIUM=os.getenv('CHROMIUM_PATH','/tmp/chromium')
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class QuietHandler(ReleaseHeaderHandler):
     def log_message(self,*args): pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(QuietHandler,directory=str(DIST)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -191,7 +192,7 @@ with sync_playwright() as p:
     assert len(store('app_mind_maps'))==2
     # Whole map/branch deletion explicit. Existing unrelated map remains.
     page.get_by_role('button',name='Delete node').click();page.get_by_role('button',name='Confirm delete node').click()
-    page.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_mind_maps')).find(x=>x.title==='Manual tree').root.children.length===0")
+    page.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_mind_maps')).find(x=>x.title==='Manual tree').root.children.length===0)")
     page.reload();assert len(store('app_mind_maps'))==2
     print('PASS #16 manual map and descriptions, parent rerender edit retention, normalized collapsed search, export, stale topic/map requests, unique IDs, deletion/reload',flush=True)
     assert not errors,errors

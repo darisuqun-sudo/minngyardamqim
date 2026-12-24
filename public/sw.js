@@ -1,6 +1,8 @@
-const CACHE_NAME = 'minngyardamqim-shell-v10';
+const CACHE_NAME = 'minngyardamqim-shell-v11';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
+const RUNNER = '/assets/isolated-runner-v1.html';
+const RUNNER_POLICY = "default-src 'none'; script-src 'sha256-Jh8ppWhRvkMFBe5a/05WiapEcl9ntiRupVVkoOusiEY=' 'unsafe-eval'; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; script-src-attr 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 const STATIC_PATHS = ['/manifest.json', '/icon.svg', '/assets/fonts/ukij-ekran-20110217.ttf', '/assets/assistant-brand-book-03.webp'];
 const STATIC_TYPES = new Set(['script', 'style', 'image', 'font']);
 
@@ -40,12 +42,33 @@ async function cacheShell(cache, response, signal) {
   return true;
 }
 
+async function isRunnerResponse(response) {
+  if(!response?.ok||response.redirected||!response.headers.get('content-type')?.includes('text/html')||
+     /\b(?:private|no-store)\b/i.test(response.headers.get('cache-control')??''))return false;
+  const csp=response.headers.get('content-security-policy')??'';
+  return csp===RUNNER_POLICY&&
+    (await response.clone().text()).includes('<meta name="intil-isolated-runner" content="v1">');
+}
+async function runnerNavigation(request) {
+  try {
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(RUNNER);
+    if(await isRunnerResponse(cached))return cached;
+    const response=await fetch(request,{cache:'reload'});
+    if(!await isRunnerResponse(response))return Response.error();
+    await cache.put(RUNNER,response.clone());
+    return response;
+  } catch{return Response.error();}
+}
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const response = await fetch(SHELL, { cache: 'reload' });
     if (!await cacheShell(cache, response)) throw new Error('The app shell was unavailable');
     await cache.addAll(STATIC_PATHS);
+    const runner=await fetch(RUNNER,{cache:'reload'});
+    if(!await isRunnerResponse(runner))throw Error('Isolated runner was unavailable');
+    await cache.put(RUNNER,runner);
     await self.skipWaiting();
   })());
 });
@@ -110,7 +133,9 @@ self.addEventListener('fetch', (event) => {
     || request.headers.has('authorization') || request.headers.has('range')) return;
 
   if (request.mode === 'navigate') {
-    if (url.pathname === SHELL || url.pathname === '/index.html') {
+    if (url.pathname === RUNNER) {
+      event.respondWith(runnerNavigation(request));
+    } else if (url.pathname === SHELL || url.pathname === '/index.html') {
       event.respondWith(publicNavigation(request));
     }
     return;

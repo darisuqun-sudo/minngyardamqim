@@ -23,6 +23,7 @@ try:
     if url.startswith('https://www.youtube-nocookie.com/'):seen.append(url);return r.fulfill(content_type='text/html',body='<html><body>Fixture video only</body></html>')
     if not url.startswith(origin+'/'):seen.append(url);return r.abort()
     if r.request.method!='GET':writes.append(path);return r.abort()
+    if path=='/assets/csp-fixture.js':return r.fulfill(content_type='text/javascript',body="window.__approvedScript=true;try{new Function('window.__unsafeEval=true')()}catch(e){window.__evalBlocked=true}")
     if path in ('/api/account/session','/api/account/vault'):return r.fulfill(json={'configured':False,'account':None})
     if path=='/api/site-config':return r.fulfill(json={'announcement':''})
     if path=='/api/health':return r.fulfill(json={'status':'ok','hasApiKey':False})
@@ -51,10 +52,16 @@ try:
       window.__violations=[];
       document.addEventListener('securitypolicyviolation',e=>{if(e.disposition==='enforce')window.__violations.push(e.effectiveDirective)});
       fetch('https://blocked.invalid/probe').catch(()=>{});
+      const inline=document.createElement('script');inline.textContent='window.__unsafeInline=true';document.body.append(inline);
+      const remote=document.createElement('script');remote.src='https://blocked.invalid/script.js';document.body.append(remote);
+      const handler=document.createElement('button');handler.setAttribute('onclick','window.__unsafeHandler=true');document.body.append(handler);handler.click();
+      const allowed=document.createElement('script');allowed.src='/assets/csp-fixture.js';document.body.append(allowed);
       const frame=document.createElement('iframe');frame.src='https://blocked.invalid/frame';frame.name='fixture-frame';document.body.append(frame);
       const form=document.createElement('form');form.action='https://blocked.invalid/form';form.target='fixture-frame';document.body.append(form);form.submit();
     }""")
-    pg.wait_for_function("['connect-src','frame-src','form-action'].every(x=>window.__violations.includes(x))")
+    pg.wait_for_function("()=>(['connect-src','frame-src','form-action'].every(x=>window.__violations.includes(x)))")
+    pg.wait_for_function("()=>(['script-src-elem','script-src-attr','script-src'].every(x=>window.__violations.includes(x))&&window.__approvedScript&&window.__evalBlocked)")
+    assert pg.evaluate('!window.__unsafeInline&&!window.__unsafeHandler&&!window.__unsafeEval')
     assert not any('blocked.invalid' in url for url in seen),seen
     # Approved embed and GitHub service origin still work, no real external traffic.
     assert pg.evaluate("fetch('https://api.github.com/fixture').then(r=>r.json()).then(r=>r.fixture)") is True

@@ -3,7 +3,8 @@ import functools,http.server,json,os,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-class Quiet(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -49,7 +50,7 @@ try:
     p.get_by_role('button',name='Agenda',exact=True).click()
     p.get_by_role('button',name='Personal',exact=True).click()
     p.locator('[data-calendar-task="t1"]').get_by_role('button',name='Schedule',exact=True).click()
-    p.wait_for_function("JSON.parse(localStorage.getItem('app_calendar_events')).some(e=>e.sourceTaskId==='t1')")
+    p.wait_for_function("()=>(JSON.parse(localStorage.getItem('app_calendar_events')).some(e=>e.sourceTaskId==='t1'))")
     scheduled=next(e for e in storage(p) if e.get('sourceTaskId')=='t1');assert (scheduled['startTime'],scheduled['endTime'])==('11:30','12:30')
     expect(p.locator('[data-calendar-task="t1"]').get_by_role('button')).to_be_disabled()
     p.get_by_role('button',name='All',exact=True).click()
@@ -80,7 +81,7 @@ try:
     assert all(set(e)=={'startTime','endTime'} for e in requests[-1]['busy'])
     assert 'Existing secret appointment note' not in json.dumps(requests[-1])
     proposal.get_by_role('button',name='Add proposed events').click()
-    p.wait_for_function("JSON.parse(localStorage.getItem('app_calendar_events')).some(e=>e.sourceTaskId==='t2')")
+    p.wait_for_function("()=>(JSON.parse(localStorage.getItem('app_calendar_events')).some(e=>e.sourceTaskId==='t2'))")
     expect(p.locator('[data-calendar-task="t2"]').get_by_role('button')).to_be_disabled()
     # Stale date request aborted; never applies even if response arrives.
     mode['value']='stale';p.locator('#ai-optimize-schedule-btn').click()

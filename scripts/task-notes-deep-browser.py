@@ -4,7 +4,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-class Quiet(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -125,7 +126,7 @@ try:
             pg.locator('[data-new-note]').click()
             expect(pg.locator('textarea')).to_be_visible()
             pg.locator('textarea').fill('ئۇيغۇرچە خاتىرە ۋە English sample')
-            pg.wait_for_function('JSON.parse(localStorage.getItem("app_notes")||"[]").some(n=>n.content.includes("English sample"))')
+            pg.wait_for_function("()=>(JSON.parse(localStorage.getItem(\"app_notes\")||\"[]\").some(n=>n.content.includes(\"English sample\")))")
             assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(locale,width)
             ctx.close();print(f'PASS tool 1 responsive {locale}/{width}',flush=True)
         browser.close()

@@ -3,7 +3,8 @@ import functools, http.server, json, os, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
-class Quiet(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -31,7 +32,7 @@ try:
         assert 'createServer' in code and '127.0.0.1' in code
         with page.expect_download() as d:page.get_by_role('button',name='Download file',exact=True).click()
         file=d.value;assert file.suggested_filename=='server.ts';assert Path(file.path()).read_text().strip()==code.strip()
-        page.get_by_role('button',name='Copy',exact=True).click();page.wait_for_function('Boolean(window.finishCopy)')
+        page.get_by_role('button',name='Copy',exact=True).click();page.wait_for_function("()=>(Boolean(window.finishCopy))")
         assert page.evaluate('window.copiedContent').strip()==code.strip()
         page.locator('[data-project-id="proj-2"]').click();page.evaluate('window.failCopy(new Error("late clipboard rejection"))')
         page.wait_for_timeout(100);expect(page.get_by_text('Code was not copied',exact=False)).to_have_count(0)

@@ -20,7 +20,10 @@ assert.doesNotMatch(html, /id="startup-fallback"/);
 const handlers = new Map();
 const deleted = [];
 const records = new Map();
-const shellKey = 'minngyardamqim-shell-v10';
+const runnerPath='/assets/isolated-runner-v1.html';
+const runnerHtml=await readFile('dist'+runnerPath,'utf8');
+const runnerCsp=JSON.parse(await readFile('vercel.json','utf8')).headers.find(r=>r.source===runnerPath).headers.find(h=>h.key==='Content-Security-Policy').value;
+const shellKey = 'minngyardamqim-shell-v11';
 let offline = false;
 let version = 'first';
 let missingAsset = false;
@@ -44,10 +47,10 @@ function mockFetch(request,options={}) {
   const isShell = path === '/' || path === '/index.html';
   const body = isShell
     ? (version === 'built' ? html : '<script src="/assets/' + version + '.js"></script><link href="/assets/' + version + '.css">')
-    : path;
+    : path===runnerPath?runnerHtml:path;
   const response = new Response(body, {
     status:isShell&&gatewayFailure?503:200,
-    headers: { 'content-type': isShell || (misroutedAsset && path === '/assets/new.js') ? 'text/html; charset=utf-8' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'application/octet-stream', 'cache-control': cacheControl },
+    headers: { 'content-security-policy':path===runnerPath?runnerCsp:'', 'content-type': isShell || path===runnerPath || (misroutedAsset && path === '/assets/new.js') ? 'text/html; charset=utf-8' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'application/octet-stream', 'cache-control': cacheControl },
   });
   Object.defineProperty(response, 'type', { value: 'basic' });
   return Promise.resolve(response);
@@ -105,6 +108,7 @@ for (const asset of builtAssets) {
   await access('dist' + asset);
   assert.ok(records.has(asset));
 }
+assert.ok(records.has(runnerPath));
 assert.equal(activated, true);
 await event('activate');
 assert.deepEqual(deleted.sort(), ['minngyardamqim-shell-obsolete', 'minngyardamqim-v1']);
@@ -112,6 +116,7 @@ assert.equal(claimed, true);
 
 offline = true;
 assert.equal(await (await event('fetch', request('/'))).text(), html);
+assert.equal(await (await event('fetch', request(runnerPath))).text(),runnerHtml);
 let calls = networkCalls;
 assert.equal(await (await event('fetch', request(builtAssets[0], { mode: 'same-origin', destination: 'script' }))).text(), builtAssets[0]);
 assert.equal(networkCalls, calls);

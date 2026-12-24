@@ -95,10 +95,10 @@ with sync_playwright() as p:
     eval("window.__micError='NotFoundError'");mic.click();err('Microphone unavailable')
     eval("window.__micError=null;window.__recorderError=true");mic.click();err('Voice recording failed');assert eval('window.__stopped')==1
     eval('window.__recorderError=false;window.__holdMic=true');mic.click()
-    page.wait_for_function('window.__micWaiting!==null')
+    page.wait_for_function("()=>(window.__micWaiting!==null)")
     page.get_by_role('button',name='Cancel',exact=True).click()
     eval('window.__holdMic=false;window.__micWaiting()')
-    page.wait_for_function('window.__stopped===2');assert requests()==0
+    page.wait_for_function("()=>(window.__stopped===2)");assert requests()==0
     # End waits for final chunk, releases tracks, preserves typed text, no autosend.
     mic.click();page.get_by_role('button',name='Done').click();finish(1)
     assert eval('window.__stopped')==3 and len(chat)==0
@@ -166,7 +166,7 @@ with sync_playwright() as p:
     finish(7);respond(6,200,{'transcript':'Live automatic words'})
     expect(dialog.get_by_text('Live automatic words',exact=True)).to_be_visible()
     expect(dialog.get_by_text('Mock answer only',exact=True)).to_be_visible()
-    page.wait_for_function("document.querySelector('[data-voice-modal-mic]').getAttribute('aria-label')==='Finish recording'")
+    page.wait_for_function("()=>(document.querySelector('[data-voice-modal-mic]').getAttribute('aria-label')==='Finish recording')")
     assert len(chat)==3 and chat[-1]['messages'][-1]['content']=='Live automatic words'
     assert len(tts)>=2 and all(req.get('voice')=='Algieba' for req in tts),'chat and voice modal use the selected male preset'
     stops=eval('window.__stopped');dialog.get_by_role('button',name='End Call').click()
@@ -208,7 +208,7 @@ with sync_playwright() as p:
     assert len(tts)==n+1 and eval("window.__lastAudio.src.startsWith('blob:')")
     eval('window.__blocked=false')
     ready.click();expect(ready).to_have_count(0)
-    page.wait_for_function('window.__playAttempts===2')
+    page.wait_for_function("()=>(window.__playAttempts===2)")
     assert len(tts)==n+1,'manual playback must reuse the already downloaded response'
     expect(page.get_by_role('button',name='Stop speaking')).to_have_count(0)
     # Another blocked autoplay can be cancelled by leaving the chat session.

@@ -16,6 +16,13 @@ def setup(browser,lang='en',width=1440):
     def route(r):
         if not r.request.url.startswith(origin+'/'):
             leaks.append(r.request.url);return r.abort()
+        if r.request.url==origin+'/assets/isolated-runner-v1.html' and mode.get('runner_unsandboxed'):
+            # Deliberately omit the sandbox header. The real parent must refuse
+            # a same-origin ready message and never send any snippet.
+            return r.fulfill(content_type='text/html',body="""<script>
+                addEventListener('message',()=>{parent.__unsandboxedReceived=true});
+                parent.postMessage({kind:'minng-runner-ready'},location.origin);
+            </script>""")
         if r.request.url.startswith(origin+'/api/code/'):
             endpoint=r.request.url.split('/api/code/')[1];payload=r.request.post_data_json;calls.append((endpoint,payload))
             if endpoint=='generate':
@@ -58,7 +65,7 @@ try:
     p.get_by_title('Open in runner').click();expect(p.locator('main textarea')).to_have_value('console.log(7);')
     p.locator('[data-runner-run]').click();expect(p.get_by_text('7',exact=True)).to_be_visible()
     p.get_by_role('button',name='Save to Notes').click()
-    p.wait_for_function("JSON.parse(localStorage.getItem('app_notes')||'[]').some(n=>n.content==='console.log(7);')")
+    p.wait_for_function("()=>(JSON.parse(localStorage.getItem('app_notes')||'[]').some(n=>n.content==='console.log(7);'))")
     # Real isolated execution: bounded infinite loop, local page remains responsive.
     editor=p.locator('main textarea');editor.fill('while(true){}');p.locator('[data-runner-run]').click()
     expect(p.get_by_text('Execution timed out',exact=False)).to_be_visible(timeout=9000)
@@ -69,6 +76,18 @@ try:
     p.locator('[data-runner-run]').click();expect(p.get_by_text('blocked',exact=True)).to_be_visible()
     expect(p.get_by_text('undefined',exact=True)).to_be_visible()
     assert not any('invalid.example' in url for url in leaks),leaks
+    editor.fill('console.log(typeof document); try { indexedDB.open("runner-fixture"); console.log("unexpected storage") } catch(e) { console.log("opaque storage") } return fetch('+json.dumps(origin+'/api/runner-fixture')+').then(()=> "unexpected network").catch(()=> "blocked same origin");')
+    p.locator('[data-runner-run]').click();expect(p.get_by_text('blocked same origin',exact=True)).to_be_visible()
+    expect(p.get_by_text('opaque storage',exact=True)).to_be_visible()
+    assert not p.locator('iframe[src="/assets/isolated-runner-v1.html"]').count()
+    mode['runner_unsandboxed']=True
+    editor.fill('console.log("must not reach unsandboxed document");')
+    p.locator('[data-runner-run]').click()
+    expect(p.get_by_text('Execution timed out or the sandbox did not respond.',exact=False)).to_be_visible(timeout=9000)
+    assert not p.evaluate('Boolean(window.__unsandboxedReceived)')
+    mode['runner_unsandboxed']=False
+
+
     # Python is explicitly local-only; the JS draft persists across language switching.
     p.get_by_role('button',name='🐍 Python').click();expect(p.locator('[data-runner-run]')).to_be_disabled()
     expect(p.locator('[data-python-local-only]')).to_be_visible()

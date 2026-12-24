@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import {readFileSync} from 'node:fs';
 import {defineConfig, type Plugin} from 'vite';
 
 // These routes used to be part of the offline app shell. Keep their chunks in
@@ -43,9 +44,21 @@ function offlineShellRoutes(): Plugin {
   };
 }
 
+// Mirror the isolated runner's mandatory response sandbox in local Vite dev/preview.
+function isolatedRunnerHeaders():Plugin {
+  const config=JSON.parse(readFileSync(path.resolve(__dirname,'vercel.json'),'utf8'));
+  const runner=config.headers.find((rule:{source:string})=>rule.source==='/assets/isolated-runner-v1.html');
+  if(!runner)throw Error('Missing isolated runner HTTP policy');
+  const apply=(req:any,res:any,next:()=>void)=>{
+    if(req.url?.split('?')[0]===runner.source)for(const header of runner.headers)res.setHeader(header.key,header.value);
+    next();
+  };
+  return {name:'isolated-runner-headers',configureServer(server){server.middlewares.use(apply)},configurePreviewServer(server){server.middlewares.use(apply)}};
+}
+
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), offlineShellRoutes()],
+    plugins: [react(), tailwindcss(), offlineShellRoutes(), isolatedRunnerHeaders()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

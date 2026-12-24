@@ -20,7 +20,8 @@ parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
 parser.add_argument('--screenshots', type=Path)
 args = parser.parse_args()
 
-class Handler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Handler(ReleaseHeaderHandler):
     def log_message(self, *_args):
         pass
 

@@ -3,7 +3,8 @@ import functools,http.server,json,os,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-class Quiet(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
     def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -82,7 +83,7 @@ try:
     form.get_by_label('Document Title').fill('Revised fixture')
     form.get_by_label('Content',exact=True).fill('Updated content only')
     form.get_by_role('button',name='Save document').click()
-    p.wait_for_function("JSON.parse(localStorage.getItem('app_knowledge_docs')).some(d=>d.id==='alpha'&&d.title==='Revised fixture'&&!d.summary)")
+    p.wait_for_function("()=>(JSON.parse(localStorage.getItem('app_knowledge_docs')).some(d=>d.id==='alpha'&&d.title==='Revised fixture'&&!d.summary))")
     p.get_by_title('Copy Content').click();expect(p.get_by_text('Action failed. Try again.')).to_be_visible()
     # Import stays local even with provider failure; no request until explicit analysis.
     before=len(requests);p.get_by_role('button',name='Add Document or Text').click()
