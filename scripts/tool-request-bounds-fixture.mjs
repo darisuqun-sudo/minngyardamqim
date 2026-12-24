@@ -24,6 +24,10 @@ assert.ok(!validMoodRequest({mood:'calm',moodLevel:0,reflectionText:'Hi'}));
 assert.ok(validMoodRequest({mood:'calm',moodLevel:4,reflectionText:'Hi',gratitudeNotes:['A']}));
 const card={deckTitle:'Set',cards:[{front:'Q',back:'A'}],quizzes:[{question:'Q?',options:['A','B'],correctIndex:0,explanation:'Reason'}]};
 assert.ok(validToolResult('generate-flashcards',card));
+// Optional malformed hint values are discarded by the client, not a reason
+// to discard otherwise valid cards. Only bound usable string hints here.
+assert.ok(validToolResult('generate-flashcards',{...card,cards:[{...card.cards[0],hint:{malformed:true}}]}));
+assert.ok(!validToolResult('generate-flashcards',{...card,cards:[{...card.cards[0],hint:'x'.repeat(501)}]}));
 assert.ok(!validToolResult('generate-flashcards',{...card,cards:Array(13).fill(card.cards[0])}));
 assert.ok(!validToolResult('generate-flashcards',{...card,quizzes:[{...card.quizzes[0],options:['A',' a ']}]}));
 // Actual Express route, fake provider (never an external API call).

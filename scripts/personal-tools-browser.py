@@ -125,6 +125,8 @@ with sync_playwright() as p:
     page.get_by_placeholder('e.g. Next.js 15 Server Actions, Clean Architecture...').fill('Test quiz')
     click(page,'Generate')
     expect(page.get_by_role('button',name='Mock quiz deck 1')).to_be_visible()
+    generated=next(d for d in records(page,'app_flashcard_decks') if d['title']=='Mock quiz deck')
+    assert generated['cards'][0].get('hint') is None and generated['cards'][0]['difficulty']=='medium'
     click(page,'🎯 Quiz Mode');page.get_by_role('button',name='4',exact=True).click();click(page,'Submit Answer')
     expect(page.get_by_text('Score: 1 / 1',exact=True)).to_be_visible()
     click(page,'Restart quiz')

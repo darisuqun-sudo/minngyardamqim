@@ -24,7 +24,7 @@ Base: `8e3fd329929611173344d0bc4dfb680e4e7ec13d`. This is a candidate for review
 | 14 OKR | Manual offline creation, measured decimal progress, overdue status, idempotent milestone tasks, confirmed delete, stale AI cancellation. |
 | 15 Daily Standup | Local non-AI report, versioned same-day history, bounded and cancellable request. |
 | 16 Mind Map | Reliable manual edits and descriptions, bounded and validated trees, unique IDs, normalized collapsed search, export and safe delete. |
-| 17 Flashcards | Canceled and superseded AI generation cannot create decks, input/result count and text bounds, distinct quiz options, quiz isolation/retake, persistence and guarded deletion. |
+| 17 Flashcards | Canceled and superseded AI generation cannot create decks, input/result count and text bounds, distinct quiz options, discard malformed optional hints while preserving valid cards, quiz isolation/retake, persistence and guarded deletion. |
 | 18 Habits & Finance | Exact cents including sums above safe cent integer range, private aggregate-only advice, server-side projection strips individual details even for legacy clients, editable monthly budget goals, prior/future month exclusion, stale requests, delete confirmation. |
 | 19 Focus Tools | Timer pause/resume timing, correct notes tied to source input, stale result rejection, bounded quick-tool requests, labeled controls. Timer is page-scoped. |
 | 20 Mindfulness | Local journal lifecycle, audio cleanup, failure handling, bounded optional reflection requests and no implicit private journal AI send. |
@@ -36,6 +36,7 @@ Base: `8e3fd329929611173344d0bc4dfb680e4e7ec13d`. This is a candidate for review
 
 - The previous per-tool checks for 1–6 are kept in the release suite, and all 23 routes tested as part of responsive regression.
 - Integrated local verification: TypeScript and Vercel build; 45 release fixture commands (58 PASS markers); 24 browser suites, including 69 tool-route/viewport checks. The final manual Drive-link change is additionally covered by its focused browser regression.
+- GitHub CI caught a regression where a malformed optional flashcard hint could reject an otherwise valid deck. The client already discarded such hints; the shared validator now preserves that behavior while bounding valid string hints. Unit and browser tests explicitly cover this case.
 - Dedicated tests for 7–23 cover normal interaction, failure, stale results, persistent records, guards, and populated small-screen RTL.
 - Production dependency audit was performed using the repository lockfile; no known vulnerabilities were reported by npm at check time. This is not a penetration-test certification or proof of perfect security.
 - No new paid services or credentials; user/guest isolation and admin-only backup separation remain unchanged.
