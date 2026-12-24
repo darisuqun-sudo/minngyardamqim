@@ -1,7 +1,7 @@
-const CACHE_NAME = 'minngyardamqim-shell-v7';
+const CACHE_NAME = 'minngyardamqim-shell-v8';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
-const STATIC_PATHS = ['/manifest.json', '/icon.svg'];
+const STATIC_PATHS = ['/manifest.json', '/icon.svg', '/assets/fonts/ukij-ekran-20110217.ttf', '/assets/assistant-brand-book-03.webp'];
 const STATIC_TYPES = new Set(['script', 'style', 'image', 'font']);
 
 function readShellAssets(html) {
@@ -17,7 +17,7 @@ function isUsableBundle(path, response) {
   return true;
 }
 
-async function cacheShell(cache, response) {
+async function cacheShell(cache, response, signal) {
   if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('text/html')
     || /\b(?:private|no-store)\b/i.test(response.headers.get('cache-control') ?? '')) {
     return false;
@@ -27,7 +27,7 @@ async function cacheShell(cache, response) {
   if (!assets.length) return false;
   const missing = (await Promise.all(assets.map(async (path) => await cache.match(path) ? null : path))).filter(Boolean);
   const files = await Promise.all(missing.map(async (path) => {
-    const file = await fetch(path, { cache: 'reload' });
+    const file = await fetch(path, { cache: 'reload', signal });
     if (!file.ok || file.redirected || !isUsableBundle(path, file)
       || /\b(?:private|no-store)\b/i.test(file.headers.get('cache-control') ?? '')) {
       throw new Error('The app shell bundle was unavailable');
@@ -35,6 +35,7 @@ async function cacheShell(cache, response) {
     return [path, file];
   }));
   await Promise.all(files.map(([path, file]) => cache.put(path, file)));
+  if(signal?.aborted)throw Error('Shell update timed out');
   await cache.put(SHELL, response.clone());
   return true;
 }
@@ -61,19 +62,23 @@ self.addEventListener('activate', (event) => {
 async function publicNavigation(request) {
   let cache;
   try { cache = await caches.open(CACHE_NAME); } catch { return fetch(request, { cache: 'no-cache' }); }
+  const fallback=await cache.match(SHELL).catch(()=>undefined);
+  // Only a previously complete shell may be used for a slow update. Never
+  // abort a first visit that has no cached fallback, and never cache private responses.
+  const controller=typeof AbortController==='function'?new AbortController():undefined;
+  const timeout=fallback&&controller?setTimeout(()=>controller.abort(),6000):undefined;
   try {
-    const response = await fetch(request, { cache: 'no-cache' });
+    const response = await fetch(request, { cache: 'no-cache', signal:controller?.signal });
+    if (fallback && (response.status===429||response.status>=500)) return fallback;
     try {
-      await cacheShell(cache, response);
+      await cacheShell(cache, response, controller?.signal);
     } catch {
-      // Keep the previous complete page if this deployment's bundles are unavailable.
-      // First visits still get the online page and its non-JS fallback.
-      return (await cache.match(SHELL)) ?? response;
+      return fallback ?? response;
     }
     return response;
   } catch {
-    return (await cache.match(SHELL)) ?? Response.error();
-  }
+    return fallback ?? Response.error();
+  } finally { if(timeout!==undefined)clearTimeout(timeout); }
 }
 
 async function publicAsset(request) {

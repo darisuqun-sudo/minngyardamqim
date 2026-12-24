@@ -22,3 +22,11 @@ export function sendProviderError(res: import('express').Response, error: unknow
   const { status } = providerErrorDetails(error);
   return res.status(status === 429 ? 429 : 502).json({ error: message });
 }
+
+/** Distinguish an observed provider/server deadline from unavailable capacity. */
+export function chatProviderFailure(error:unknown,deadlineAborted:boolean) {
+  const {status:providerStatus}=providerErrorDetails(error);
+  if(providerStatus===429)return {status:429,code:"CHAT_MODEL_QUOTA",providerStatus};
+  if(deadlineAborted||providerStatus===504)return {status:504,code:"CHAT_TIMEOUT",providerStatus};
+  return {status:503,code:"CHAT_MODEL_UNAVAILABLE",providerStatus};
+}

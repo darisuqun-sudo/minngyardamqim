@@ -1122,3 +1122,7 @@ html[lang="ug"] .chat-turn-body, html[lang="ug"] .chat-answer { font-size:1.075r
 .studio-roadmap-stats span{font-size:.82rem;color:var(--workspace-muted);overflow-wrap:anywhere}
 .studio-level-progress{display:flex;align-items:center;gap:.5rem;flex:1 1 100%;min-width:0}
 .studio-level-progress progress{width:100%;height:.65rem;accent-color:var(--workspace-accent)}
+
+.workspace-offline-notice{margin:.4rem auto;max-width:72rem;padding:.45rem .8rem;color:var(--workspace-ink);background:var(--workspace-soft);border:1px solid var(--workspace-border);border-radius:.6rem;font-size:.82rem;overflow-wrap:anywhere;}
+.chat-error-text{padding:.6rem .8rem;border-inline-start:3px solid #c77937;background:var(--workspace-soft);border-radius:.6rem;color:var(--workspace-ink);white-space:pre-wrap;overflow-wrap:anywhere;}
+.chat-error-label{font-size:.75rem;color:var(--workspace-muted)}

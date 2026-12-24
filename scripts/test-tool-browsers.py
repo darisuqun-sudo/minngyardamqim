@@ -40,6 +40,7 @@ SCRIPTS = [
     "midnight-theme-browser.py",
     "unified-discovery-browser.py",
     "learning-roadmap-browser.py",
+    "chat-reliability-browser.py",
 ]
 
 def main():

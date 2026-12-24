@@ -55,6 +55,36 @@ const messages = {
     tr: 'Site kısa sürede çok fazla istek aldı.',
     ar: 'تلقى الموقع طلبات كثيرة في وقت قصير.',
   },
+  CHAT_OFFLINE: {
+    ug:'ئىنتېرنېت ئۇلىنىشى يوق. ئۇچۇرىڭىز سۆھبەتتە قالدى؛ Gemini غا يوللانمىدى. تورغا ئۇلانغاندىن كېيىن قولدا قايتا سىناڭ.',
+    en:'You are offline. The message remains in your chat; no request was sent to Gemini. Reconnect and retry manually.',
+    tr:'Çevrimdışısınız. Mesaj sohbetinizde kaldı; Gemini’ye gönderilmedi. Bağlanıp elle tekrar deneyin.',
+    ar:'أنت غير متصل. بقيت الرسالة في المحادثة ولم تُرسل إلى Gemini. أعد الاتصال وحاول يدويًا.',
+  },
+  CHAT_TIMEOUT:{
+    ug:'AI جاۋابىنى كۈتۈش ۋاقتى توشتى. جاۋاب دەلىللەنمىدى؛ ئاپتوماتىك قايتا يوللانمايدۇ.',
+    en:'The AI request timed out. No answer was confirmed; the request will not automatically retry.',
+    tr:'Yapay zekâ isteği zaman aşımına uğradı. Yanıt doğrulanmadı; otomatik tekrar denenmeyecek.',
+    ar:'انتهت مهلة الطلب. لم يُؤكَّد جواب، ولن يُعاد الطلب تلقائيًا.',
+  },
+  CHAT_NETWORK_ERROR:{
+    ug:'تور بېكىتىگە ئۇلىنىش ئۈزۈلدى. جاۋاب دەلىللەنمىدى؛ ئۇلىنىشنى تەكشۈرۈپ قايتا سىناڭ.',
+    en:'The connection to the website failed. No answer was confirmed. Check your connection and retry manually.',
+    tr:'Site bağlantısı başarısız. Yanıt doğrulanmadı. Bağlantıyı kontrol edip elle tekrar deneyin.',
+    ar:'تعذّر الاتصال بالموقع. لم يُؤكَّد جواب. تحقّق من الاتصال وحاول يدويًا.',
+  },
+  CHAT_SITE_UNAVAILABLE:{
+    ug:'تور بېكىتىنىڭ AI مۇلازىمىتى ۋاقىتلىق ئىشلىمەيۋاتىدۇ. كېيىن قايتا سىناڭ.',
+    en:'The website’s AI service is temporarily unavailable. Retry manually later.',
+    tr:'Sitenin yapay zekâ hizmeti geçici olarak kullanılamıyor. Daha sonra elle tekrar deneyin.',
+    ar:'خدمة الذكاء الاصطناعي بالموقع غير متاحة مؤقتًا. حاول يدويًا لاحقًا.',
+  },
+  CHAT_RESPONSE_INVALID:{
+    ug:'AI مۇلازىمىتى ئىشلەتكىلى بولىدىغان جاۋاب قايتۇرمىدى. قايتا سىناڭ.',
+    en:'The AI service did not return a usable answer. Retry manually.',
+    tr:'Yapay zekâ hizmeti kullanılabilir bir yanıt vermedi. Elle tekrar deneyin.',
+    ar:'لم تُرجع خدمة الذكاء الاصطناعي جوابًا صالحًا للاستخدام. حاول يدويًا.',
+  },
   UNKNOWN: {
     ug: 'AI جاۋابىنى ئېلىش مۇمكىن بولمىدى. قولدا قايتا سىناپ بېقىڭ.',
     en: 'An AI answer could not be retrieved. Please retry manually.',
@@ -76,7 +106,7 @@ export function chatFailureText(lang: AppLanguage, code?: unknown, retryAfter?: 
   const key = typeof code === 'string' && Object.prototype.hasOwnProperty.call(messages, code)
     ? code as keyof typeof messages : 'UNKNOWN';
   let text: string = messages[key][lang];
-  if ((key === 'CHAT_MODEL_QUOTA' || key === 'CHAT_MODEL_UNAVAILABLE') &&
+  if ((key === 'CHAT_MODEL_QUOTA' || key === 'CHAT_MODEL_UNAVAILABLE' || key === 'CHAT_TIMEOUT') &&
       typeof providerStatus === 'number' && Number.isInteger(providerStatus) && providerStatus >= 400 && providerStatus <= 599) {
     text += ` (HTTP ${providerStatus})`;
   }
@@ -97,4 +127,11 @@ export function chatFailureText(lang: AppLanguage, code?: unknown, retryAfter?: 
     }[lang]);
   }
   return text;
+}
+
+/** Distinguish the website gateway from a verified provider error. Never expose raw response bodies. */
+export function chatHttpFailureText(lang:AppLanguage,status:number,code:unknown,retryAfter?:string|null,providerStatus?:unknown):string {
+ if(typeof code==='string'&&Object.prototype.hasOwnProperty.call(messages,code))return chatFailureText(lang,code,retryAfter,providerStatus);
+ const fallback=status===429?'SITE_RATE_LIMIT':status===504?'CHAT_TIMEOUT':status>=500?'CHAT_SITE_UNAVAILABLE':'UNKNOWN';
+ return chatFailureText(lang,fallback,retryAfter);
 }

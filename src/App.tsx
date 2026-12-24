@@ -1,6 +1,7 @@
 import { upgradeProjectTemplates } from './data/projectTemplates';
 import { chatRequestBody } from './utils/chatRequest';
 import { chatFailureText } from './utils/chatFailure';
+import { requestChatReply } from './utils/chatTransport';
 import { DEFAULT_GEMINI_MODEL_ID, isSelectableChatModel, normalizeSavedChatModel } from './data/geminiModels';
 import { accountStorage, vault, restoreWorkspaceBackup, type BackupRestoreOutcome } from './accountVault';
 import { localDay, recordedHabitStreak } from './utils/workspaceDates';
@@ -62,15 +63,15 @@ import { isChatMessage, recoverChatSessions, workspaceLanguage, workspaceTheme }
 import { parseLocalBackup } from './localWorkspaceBackup';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { AiResources } from './components/AiResources';
-import { VoiceAssistantModal } from './components/VoiceAssistantModal';
-import { MorningBriefingModal } from './components/MorningBriefingModal';
-import { GoogleDriveModal } from './components/GoogleDriveModal';
 import { Footer } from './components/Footer';
 
 import { VisitorAccountControl } from "./components/VisitorAccountControl";
 
 import { isSiteTabEnabled, type PublicSiteConfig } from "./siteConfig";
 
+const VoiceAssistantModal = lazy(() => import('./components/VoiceAssistantModal').then(module => ({default:module.VoiceAssistantModal})));
+const MorningBriefingModal = lazy(() => import('./components/MorningBriefingModal').then(module => ({default:module.MorningBriefingModal})));
+const GoogleDriveModal = lazy(() => import('./components/GoogleDriveModal').then(module => ({default:module.GoogleDriveModal})));
 const CommandPaletteModal = lazy(() => import('./components/CommandPaletteModal').then(module => ({default:module.CommandPaletteModal})));
 const BlueprintView = lazy(() => import('./components/BlueprintView').then((module) => ({ default: module.BlueprintView })));
 const AssistantChatView = lazy(() => import('./components/AssistantChatView').then((module) => ({ default: module.AssistantChatView })));
@@ -113,6 +114,16 @@ function emptyBriefing(): MorningBriefing {
 
 export default function App() {
   return /^\/yusuf\/?$/.test(window.location.pathname) ? <Suspense fallback={<p dir="rtl" lang="ug" role="status">باشقۇرۇش بېتى يۈكلىنىۋاتىدۇ…</p>}><SupabaseAdminView /></Suspense> : <WorkspaceApp />;
+}
+
+function OfflineNotice({lang}:{lang:AppLanguage}){
+  const [offline,setOffline]=useState(()=>typeof navigator!=='undefined'&&navigator.onLine===false);
+  useEffect(()=>{const update=()=>setOffline(navigator.onLine===false);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
+  if(!offline)return null;
+  return <p className="workspace-offline-notice" role="status" data-workspace-offline>{({ug:'تورسىز ھالەت · ساقلانغان دەرس ۋە يەرلىك قوراللارنى ئىشلىتىڭ. AI ۋە ھېساباتنى دەلىللەش ئۈچۈن تور كېرەك.',en:'Offline · Use cached lessons and local tools. AI and account verification require a connection.',tr:'Çevrimdışı · Önbellekteki dersleri ve yerel araçları kullanın. AI ve hesap doğrulaması bağlantı gerektirir.',ar:'غير متصل · استخدم الدروس المحفوظة والأدوات المحلية. يتطلب AI والتحقق من الحساب اتصالًا.'}[lang])}</p>;
+}
+function ModalLoading({lang,onClose}:{lang:AppLanguage;onClose:()=>void}){
+ return <div className="discovery-backdrop" onClick={onClose}><div className="discovery-dialog" role="status"><div className="discovery-heading"><span>{({ug:'يۈكلىنىۋاتىدۇ…',en:'Loading…',tr:'Yükleniyor…',ar:'جارٍ التحميل…'}[lang])}</span><button onClick={onClose}>{({ug:'تاقاش',en:'Close',tr:'Kapat',ar:'إغلاق'}[lang])}</button></div></div></div>;
 }
 
 function WorkspaceApp() {
@@ -208,6 +219,9 @@ function WorkspaceApp() {
   };
   const [selectedPillarId, setSelectedPillarId] = useState<string>('frontend-ui');
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState<boolean>(false);
+  const [voiceOpened,setVoiceOpened]=useState(false);
+  const [briefingOpened,setBriefingOpened]=useState(false);
+  const [driveOpened,setDriveOpened]=useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
   const [isGoogleDriveModalOpen, setIsGoogleDriveModalOpen] = useState<boolean>(false);
 
@@ -264,6 +278,7 @@ function WorkspaceApp() {
     m => !(m.role === 'model' && /^msg-welcome(?:-\d+)?$/.test(m.id ?? '')),
   ), [activeChatSession.messages]);
   const [isLoadingChat, setIsLoadingChat] = useState<boolean>(false);
+  const chatInFlight=useRef(false);
 
   // Selected Gemini Model (Persisted)
   const [selectedGeminiModel, setSelectedGeminiModel] = useState<string>(() => {
@@ -741,6 +756,8 @@ function WorkspaceApp() {
     attachments?: ChatAttachment[],
     modelId?: string
   ) => {
+    if(chatInFlight.current)return undefined;
+    chatInFlight.current=true;
     const chosenModel = modelId || selectedGeminiModel;
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
@@ -788,23 +805,10 @@ function WorkspaceApp() {
 
       const body = chatRequestBody(historyContext,personaId,chosenModel);
       if(!body){failureText=chatFailureText(lang,'CHAT_INPUT_INVALID');throw Error('Chat request too large');}
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      });
-
-      if (!res.ok) {
-        const failure = await res.json().catch(() => ({}));
-        failureText = chatFailureText(lang, failure?.code, res.headers.get('retry-after'), failure?.providerStatus);
-        throw new Error('Chat response unavailable');
-      }
-      const data = await res.json();
-      if (typeof data.reply !== 'string' || !data.reply.trim() || typeof data.modelUsed !== 'string') {
-        throw new Error('Invalid AI response');
-      }
-      const replyContent = data.reply;
-      const modelUsed = data.modelUsed;
+      const result=await requestChatReply(body,lang);
+      if(result.ok===false){failureText=result.message;throw Error('Chat response unavailable');}
+      const replyContent=result.reply;
+      const modelUsed=result.modelUsed;
 
       const aiMsg: ChatMessage = {
         id: `msg-ai-${Date.now()}`,
@@ -849,6 +853,7 @@ function WorkspaceApp() {
 
       return undefined;
     } finally {
+      chatInFlight.current=false;
       setIsLoadingChat(false);
     }
   };
@@ -1145,12 +1150,13 @@ function WorkspaceApp() {
         setLang={setLang}
         themeMode={themeMode}
         setThemeMode={setThemeMode}
-        onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
+        onOpenVoiceModal={() => (setVoiceOpened(true),setIsVoiceModalOpen(true))}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         inlineNavigation={inlineChatNav ? workspaceNavigation : undefined}
       />
 
       {!inlineChatNav && workspaceNavigation}
+      {activeTab!=='assistant'&&<OfflineNotice lang={lang}/>}
       <div className="studio-route-body flex flex-1">
         <main id="workspace-main" tabIndex={-1} className="studio-app-main min-w-0 flex-1 px-4 sm:px-6 lg:px-8 pt-6">
           {activeTab !== 'assistant' && siteConfig?.announcement && <p className="mb-4 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/50" dir="auto">
@@ -1275,7 +1281,7 @@ function WorkspaceApp() {
             onTogglePinSession={handleTogglePinSession}
             onClearAllSessions={handleClearAllSessions}
             isLoading={isLoadingChat}
-            onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
+            onOpenVoiceModal={() => (setVoiceOpened(true),setIsVoiceModalOpen(true))}
           />
         )}
 
@@ -1354,7 +1360,7 @@ function WorkspaceApp() {
         {activeTab === 'cloudSync' && (
           <CloudSyncView
             lang={lang}
-            onOpenGoogleDriveModal={() => setIsGoogleDriveModalOpen(true)}
+            onOpenGoogleDriveModal={() => (setDriveOpened(true),setIsGoogleDriveModalOpen(true))}
             onResetDefaults={handleResetDefaults}
           />
         )}
@@ -1387,7 +1393,7 @@ function WorkspaceApp() {
             habits={habits}
             standupHistory={standupHistory}
             onSaveStandup={handleSaveStandupRecord}
-            onOpenMorningBriefing={()=>setIsMorningBriefingOpen(true)}
+            onOpenMorningBriefing={()=>(setBriefingOpened(true),setIsMorningBriefingOpen(true))}
           />
         )}
 
@@ -1478,7 +1484,7 @@ function WorkspaceApp() {
         activeTab={activeTab}
         modules={siteConfig?.modules}
         setActiveTab={setActiveTab}
-        onOpenVoiceModal={() => setIsVoiceModalOpen(true)}
+        onOpenVoiceModal={() => (setVoiceOpened(true),setIsVoiceModalOpen(true))}
         tasks={tasks}
         notes={notes}
         events={events}
@@ -1488,6 +1494,7 @@ function WorkspaceApp() {
       </Suspense></ModuleErrorBoundary>}
 
       {/* Realtime Voice Assistant Modal */}
+      {voiceOpened && <ModuleErrorBoundary uyghur={lang==='ug'}><Suspense fallback={isVoiceModalOpen?<ModalLoading lang={lang} onClose={()=>setIsVoiceModalOpen(false)}/>:null}>
       <VoiceAssistantModal
         lang={lang}
         isOpen={isVoiceModalOpen}
@@ -1496,8 +1503,10 @@ function WorkspaceApp() {
           return await handleSendMessage(text, 'universal');
         }}
       />
+      </Suspense></ModuleErrorBoundary>}
 
       {/* Daily Morning Briefing Modal */}
+      {briefingOpened && <ModuleErrorBoundary uyghur={lang==='ug'}><Suspense fallback={isMorningBriefingOpen?<ModalLoading lang={lang} onClose={()=>setIsMorningBriefingOpen(false)}/>:null}>
       <MorningBriefingModal
         isOpen={isMorningBriefingOpen}
         onClose={() => setIsMorningBriefingOpen(false)}
@@ -1512,8 +1521,10 @@ function WorkspaceApp() {
         language={lang}
         isRTL={lang === 'ug' || lang === 'ar'}
       />
+      </Suspense></ModuleErrorBoundary>}
 
       {/* Google Drive Integration Modal */}
+      {driveOpened && <ModuleErrorBoundary uyghur={lang==='ug'}><Suspense fallback={isGoogleDriveModalOpen?<ModalLoading lang={lang} onClose={()=>setIsGoogleDriveModalOpen(false)}/>:null}>
       <GoogleDriveModal
         isOpen={isGoogleDriveModalOpen}
         onClose={() => setIsGoogleDriveModalOpen(false)}
@@ -1523,6 +1534,7 @@ function WorkspaceApp() {
         }}
         lang={lang}
       />
+      </Suspense></ModuleErrorBoundary>}
 
       {/* Footer */}
       {activeTab !== 'assistant' && <Footer
