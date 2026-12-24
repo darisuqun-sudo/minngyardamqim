@@ -41,6 +41,7 @@ SCRIPTS = [
     "unified-discovery-browser.py",
     "learning-roadmap-browser.py",
     "chat-reliability-browser.py",
+    "getting-started-browser.py",
 ]
 
 def main():
