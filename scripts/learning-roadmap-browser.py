@@ -109,6 +109,25 @@ try:
     assert page.locator('#learner-stats bdi').all_text_contents()==['32 / 32','0 / 32','0 / 32']
     expect(page.locator('#learner-actions .learner-action').first).to_contain_text('32 دەرس تاماملاندى')
     page.locator('#learner-actions .learner-action').first.locator('button').click();assert stored()==original
+   if width<720:
+    # In-page lesson menu replaces Android's native oversized select dialog.
+    original=stored();menu=page.locator('#lesson-picker');summary=menu.locator('summary')
+    expect(summary).to_be_visible();summary.focus();summary.press('Enter')
+    expect(menu).to_have_attribute('open','')
+    expect(menu.locator('[data-lesson-choice]')).to_have_count(32)
+    assert menu.locator('.lesson-picker-list h3').all_text_contents()==['باشلانغۇچ','ئوتتۇرا','ئالىي']
+    assert stored()==original,'opening menu must not change study location'
+    first=menu.locator('[data-lesson-choice="1"]')
+    expect(first).to_be_visible()
+    assert first.evaluate("el=>getComputedStyle(el).fontFamily.includes('UKIJ Ekran Web')")
+    assert first.evaluate("el=>getComputedStyle(el).fontSize")=='16px'
+    assert first.locator('bdi').evaluate('el=>getComputedStyle(el).direction')=='ltr'
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    menu.locator('[data-lesson-choice="9"]').click()
+    expect(menu).not_to_have_attribute('open','')
+    assert stored()['active']==8 and stored()['drafts']==original['drafts']
+    expect(page.locator('#lesson h2')).to_contain_text('Python')
+    page.reload();assert stored()['active']==8
    assert not writes,writes
    assert not external,external
    ctx.close();print(f'PASS learning roadmap {width}px {theme}: actual scoped progress, filters, reviews, independent projects, preview and resume; no network writes',flush=True)

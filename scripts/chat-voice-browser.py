@@ -55,7 +55,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/tmp/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote'])
     ctx=browser.new_context(viewport={'width':390,'height':900},service_workers='block')
     ctx.add_init_script(seed)
-    chat=[];tts=[];errors=[]
+    chat=[];tts=[];errors=[];tts_mode='offline'
     def route(r):
         src=urlsplit(r.request.url)
         if not r.request.url.startswith(origin+'/'):return r.abort()
@@ -68,6 +68,8 @@ with sync_playwright() as p:
             return r.fulfill(json={'reply':'Mock answer only','modelUsed':'fixture'})
         if src.path=='/api/text-to-speech':
             tts.append(r.request.post_data_json)
+            if tts_mode=='success':return r.fulfill(json={'audioBase64':base64.b64encode(b'fixture audio bytes').decode(),'mimeType':'audio/wav','voice':'Algieba'})
+            if tts_mode=='quota':return r.fulfill(status=429,json={'error':'fixture quota'})
             return r.fulfill(status=503,json={'error':'fixture offline'})
         return r.fulfill(status=503,json={'error':'fixture offline'})
     ctx.route('**/*',route)
@@ -187,9 +189,48 @@ with sync_playwright() as p:
     expect(modalMic).to_be_enabled()
     dialog.get_by_role('button',name='End Call').click()
     assert len(chat)==4 and chat[-1]['messages'][-1]['content']=='Second take'
+    # Reproduce a real mobile autoplay rejection after a successful provider response.
+    # Do not synthesize sound: this mock only checks the browser playback lifecycle.
+    tts_mode='success'
+    eval("""()=>{window.__blocked=true;window.__playAttempts=0;
+      window.Audio=class {
+        constructor(src){this.src=src;this.currentTime=0;window.__lastAudio=this;}
+        pause(){clearTimeout(this.timer)}
+        play(){window.__playAttempts++;if(window.__blocked)return Promise.reject(new DOMException('Tap required','NotAllowedError'));this.timer=setTimeout(()=>this.onended?.(),80);return Promise.resolve();}
+      };}""")
+    draft.fill('Autoplay fixture question')
+    page.get_by_role('button',name='Send',exact=True).click()
+    expect(page.get_by_text('Mock answer only',exact=True).last).to_be_visible()
+    n=len(tts)
+    page.get_by_role('button',name='Read message aloud').last.click()
+    ready=page.get_by_role('button',name='Audio ready — tap to play')
+    expect(ready).to_be_visible()
+    assert len(tts)==n+1 and eval("window.__lastAudio.src.startsWith('blob:')")
+    eval('window.__blocked=false')
+    ready.click();expect(ready).to_have_count(0)
+    page.wait_for_function('window.__playAttempts===2')
+    assert len(tts)==n+1,'manual playback must reuse the already downloaded response'
+    expect(page.get_by_role('button',name='Stop speaking')).to_have_count(0)
+    # Another blocked autoplay can be cancelled by leaving the chat session.
+    eval('window.__blocked=true');page.get_by_role('button',name='Read message aloud').last.click()
+    expect(ready).to_be_visible()
+    page.locator('#header-new-chat-btn').click();expect(ready).to_have_count(0)
+    assert eval("window.__lastAudio.src===''"),'old session audio released'
+    page.locator('details.chat-more summary').click();page.get_by_title('Live Voice Mode').click()
+    dialog.get_by_role('button',name='Push-to-Talk').click()
+    modalMic.click();expect(modalMic).to_have_attribute('aria-label','Finish recording')
+    modalMic.click();finish(10);respond(9,200,{'transcript':'Mobile audio fixture'})
+    expect(modalDraft).to_have_value('Mobile audio fixture')
+    n=len(tts);dialog.get_by_role('button',name='Send transcript').click()
+    modalReady=dialog.get_by_role('button',name='Audio ready — tap to play')
+    expect(modalReady).to_be_visible();assert len(tts)==n+1
+    eval('window.__blocked=false');modalReady.click();expect(modalReady).to_have_count(0)
+    expect(modalMic).to_be_enabled();assert len(tts)==n+1
+    dialog.get_by_role('button',name='End Call').click()
+    print('PASS mobile autoplay rejection in chat and voice dialog: fetched WAV retained, one-tap replay, no duplicate provider call, session cancellation')
     assert not errors,errors
     print('PASS chat voice: permission/device/start errors, late permission cleanup, codec-bearing recorder raw final chunk, editable draft and real chat entry, silent/error distinction, stale session abort, voice dialog mute, push-to-talk edit/send, close guard and hands-free speech/pause with reply/playback/resume.')
-    ctx.close()
+    ctx.close();tts_mode='offline'
     for width,height in [(320,568),(390,844),(1440,900)]:
         ug=browser.new_context(viewport={'width':width,'height':height},service_workers='block')
         ug.add_init_script(seed.replace("app_lang','en", "app_lang','ug"))

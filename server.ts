@@ -1069,6 +1069,7 @@ If no intelligible speech can be heard output exactly [NO_SPEECH].`;
 // Resilient Text-To-Speech Endpoint (TTS: Text -> Natural Spoken Audio)
 // Generates natural voice playback for Uyghur and other languages using Gemini TTS
 app.post("/api/text-to-speech", async (req, res) => {
+  let speechDeadline:AbortSignal|undefined;
   try {
     const { text, language, voice } = req.body ?? {};
     if (!text || typeof text !== "string" || !text.trim() || text.length > 64000 || (voice!==undefined && !["Algieba","Iapetus","Kore"].includes(voice))) {
@@ -1100,13 +1101,14 @@ app.post("/api/text-to-speech", async (req, res) => {
     }
 
     const selectedVoice = voice ?? "Kore";
+    speechDeadline=AbortSignal.timeout(20000);
 
     const ttsResponse = await withTimeout(ai.models.generateContent({
       model: "gemini-3.8-flash-tts",
       contents: [{ parts: [{ text: cleanText }] }],
       config: {
         responseModalities: ["AUDIO"],
-        abortSignal: AbortSignal.timeout(20000),
+        abortSignal: speechDeadline,
         httpOptions: {retryOptions:{attempts:1}},
         speechConfig: {
           voiceConfig: {
@@ -1131,7 +1133,10 @@ app.post("/api/text-to-speech", async (req, res) => {
     });
   } catch (error: any) {
     console.error("Error in /api/text-to-speech:", providerErrorDetails(error));
-    return sendProviderError(res, error, "Failed to generate speech");
+    const {status}=providerErrorDetails(error);
+    if(status===429)return res.status(429).json({error:"Voice service limit reached",code:"TTS_RATE_LIMIT"});
+    if(speechDeadline?.aborted||status===504||error?.message==="Speech synthesis timed out")return res.status(504).json({error:"Voice service timed out",code:"TTS_TIMEOUT"});
+    return res.status(502).json({error:"Voice service unavailable",code:"TTS_UNAVAILABLE"});
   }
 });
 

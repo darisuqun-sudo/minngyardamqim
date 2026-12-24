@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minngyardamqim-shell-v9';
+const CACHE_NAME = 'minngyardamqim-shell-v10';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
 const STATIC_PATHS = ['/manifest.json', '/icon.svg', '/assets/fonts/ukij-ekran-20110217.ttf', '/assets/assistant-brand-book-03.webp'];

@@ -56,15 +56,21 @@
  font-size:clamp(.875rem,2.6vw,1rem);line-height:1.45;text-align:center;overflow-wrap:anywhere;
 }
 .transfer-review>summary{font-size:clamp(.875rem,3.1vw,1rem)}
+@font-face{font-family:"UKIJ Ekran Web";src:url("/assets/fonts/ukij-ekran-20110217.ttf") format("truetype");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
 .lesson-picker { display:none }
-.lesson-picker label { display:block;font-weight:700 }
-.lesson-picker-row { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:stretch }
-.lesson-picker select {
- inline-size:100%;min-inline-size:0;min-block-size:44px;padding:.35rem .5rem;
- font:inherit;font-size:16px;color:#163566;background:#f4f7fd;border:1px solid #94a6c6;border-radius:.7rem;
-}
-.lesson-picker select:focus-visible { outline:3px solid #175ac3;outline-offset:3px }
-.lesson-picker-row button,#resume { min-block-size:44px }
+.lesson-picker summary,.lesson-picker button{font-family:"UKIJ Ekran Web","Noto Sans Arabic","Segoe UI",sans-serif;font-size:1rem;font-weight:400;line-height:1.65}
+.lesson-picker summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.5rem;align-items:center;min-height:44px;padding:.55rem .7rem;border:1px solid #94a6c6;border-radius:.7rem;background:#f4f7fd;color:#163566;overflow-wrap:anywhere;list-style:none}
+.lesson-picker summary::-webkit-details-marker{display:none}
+.lesson-picker summary:focus-visible{outline:3px solid #175ac3;outline-offset:3px}
+.lesson-picker .lesson-picker-label{font-size:.8rem;color:#445778;display:block}
+.lesson-picker summary::after{content:"⌄";font-family:system-ui,sans-serif}
+.lesson-picker[open] summary::after{content:"⌃"}
+.lesson-picker-list{max-height:min(55vh,28rem);overflow-y:auto;overscroll-behavior:contain;padding:.35rem;margin-block:.35rem;border:1px solid #d3e0f3;border-radius:.7rem;background:white}
+.lesson-picker-list h3{font-size:.86rem;color:#445778;padding:.35rem .4rem;margin:0}
+.lesson-picker-list button{display:grid;grid-template-columns:2.1rem minmax(0,1fr) auto;gap:.45rem;align-items:center;width:100%;min-height:44px;padding:.4rem .5rem;overflow-wrap:anywhere;margin-block:.25rem;background:white;border-color:#d3e0f3;text-align:start}
+.lesson-picker-list button[aria-current]{background:#dbeafb;border-color:#2b66ad}
+.lesson-picker-number{font-family:system-ui,sans-serif;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+#resume {min-block-size:44px}
 @media(max-width:720px) {
  #lesson-list #nav { display:none }
  #lesson-list #course-guide { display:none }
@@ -156,13 +162,10 @@
 </section>
 <div class="layout">
 <aside id="lesson-list" class="panel"><h2>دەرس تىزىملىكى</h2><label for="progress">تاماملانغان دەرسلەر</label><progress id="progress" value="0" max="32"></progress><p id="status" class="muted" role="status"></p><p class="muted" id="course-guide">خالىغان دەرسنى ئاچالايسىز. يېڭى ئۆگەنگۈچىلەرگە 1-دەرستىن تەرتىپ بويىچە باشلاشنى تەۋسىيە قىلىمىز.</p><nav id="nav" class="lessons" aria-label="دەرس تاللاش" aria-describedby="course-guide"></nav>
-<div class="lesson-picker">
-  <label for="lesson-select">دەرس تاللاش</label>
-  <div class="lesson-picker-row">
-    <select id="lesson-select"></select>
-    <button type="button" id="lesson-select-open">ئېچىش</button>
-  </div>
-</div>
+<details class="lesson-picker" id="lesson-picker">
+  <summary id="lesson-picker-summary"><span class="lesson-picker-label">دەرس تاللاش</span><span id="lesson-picker-current"></span></summary>
+  <div id="lesson-picker-list" class="lesson-picker-list" aria-label="دەرسلەر"></div>
+</details>
 <button type="button" id="resume">كەلگەن يېرىمدىن باشلايمەن</button><details class="soft" id="course-transfer-panel" hidden><summary>ئۆگىنىش ئىلگىرىلىشىنى يۆتكەش</summary><div id="course-transfer"></div></details><p class="foot" id="sync-note">ئىلگىرىلىشىڭىز مۇشۇ كۆرگۈچتە ساقلىنىدۇ. كىرگۈزگەن يازمىڭىز تورغا يوللانمايدۇ.</p></aside>
 <article class="panel" id="lesson" aria-label="دەرس"></article>
 </div>
@@ -2770,16 +2773,22 @@ function updateNav(){
    b.type='button';if([8,16,24,28].includes(i))b.className='lab-start';if(i===16)b.id='intermediate-start';if(i===24)b.id='engineering-start';if(i===28)b.id='research-start';if(i===state.active)b.setAttribute('aria-current','step');
    b.onclick=()=>selectLesson(i);nav.append(b);
  });
- const picker=by('lesson-select');clearChildren(picker);
+ const picker=by('lesson-picker-list');clearChildren(picker);
+ const current=by('lesson-picker-current');clearChildren(current);
+ const number=make('bdi',String(state.active+1)+' · ');number.dir='ltr';
+ current.append(number,make('span',lessons[state.active].title));
  for(const [label,start,end] of [['باشلانغۇچ',0,16],['ئوتتۇرا',16,24],['ئالىي',24,32]]){
-   const group=make('optgroup');group.label=label;
+   const group=make('section');group.append(make('h3',label));
    for(let i=start;i<end;i++){
-     const option=make('option',(i+1)+'. '+lessons[i].title+(state.done.includes(i)?' ✓':''));
-     option.value=String(i);group.append(option);
+     const option=make('button');option.type='button';option.dataset.lessonChoice=String(i+1);
+     const ordinal=make('bdi',String(i+1),'lesson-picker-number');ordinal.dir='ltr';
+     option.append(ordinal,make('span',lessons[i].title),make('span',state.done.includes(i)?'✓':''));
+     if(i===state.active)option.setAttribute('aria-current','step');
+     option.onclick=()=>{by('lesson-picker').open=false;selectLesson(i)};
+     group.append(option);
    }
    picker.append(group);
  }
- picker.value=String(state.active);
  by('progress').max=lessons.length;by('progress').value=state.done.length;
  by('status').textContent=lessons.length+' دىن '+state.done.length+' دەرس تاماملاندى';
  renderRoadmap();
@@ -3278,7 +3287,7 @@ function render(focus){
 }
 function startCourse(){
  if(courseVault){state=load();studyBookmark=state.active;}
-by('lesson-select-open').onclick=()=>selectLesson(Number(by('lesson-select').value));
+
 if(typeof window.matchMedia==='function'){
  const levelStarts={'#intermediate-start':16,'#engineering-start':24,'#research-start':28};
  for(const link of document.querySelectorAll('.level-link[href^="#"]')){
