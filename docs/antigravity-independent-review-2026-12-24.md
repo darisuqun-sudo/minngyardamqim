@@ -1,0 +1,27 @@
+# Independent review reconciliation (2026-12-24)
+
+Reviewed the owner's Antigravity report against the exact published tree from commit `99b4597a4b959d9cac4157884baa39330bf2931f`. The report had **3 High, 9 Medium, 7 Low** observations. Severity is the reviewer's rating, not proof of compromise. Antigravity's Playwright run was unavailable; our browser fixtures use Chromium and synthetic records/provider replies only.
+
+| Finding | Disposition |
+|---|---|
+| H1 Canvas | Confirmed active unpinned external libraries, dynamically executed script and error markup inside an opaque-origin sandbox (not proof of parent account compromise). Replaced with the established inert HTML/CSS preview with explicit no-script sandbox, no network, no automatic React/Vue execution; source downloadable, JavaScript Worker runner retained. Remote Markdown images in canvas disabled. |
+| H2 request sizes | Confirmed. 512 KiB general body cap, 4 MiB for chat and audio; dedicated account/admin parsers unchanged. Six coding requests bounded and typed, code encoded as data, calendar uses exact date/time/task schema, document/article limits and morning briefing projection, TTS text and voice allowlist. No real requests to AI during tests. |
+| H3 model selection | Confirmed for tools, not for chat (chat was already exact). Tools now use the actual free default unless explicitly selected; nonselectable IDs rejected; one SDK attempt with abort signal; explicit selected version shown in plan/quick-tool API metadata. No switch to paid models on provider failure. |
+| M1 old admin screen | Removed unreachable client-only PIN screen. Actual server-authenticated admin and old account data unchanged. |
+| M2 public CSP | Existing enforced protections remain. Staged a stricter CSP Report-Only header without an external reporting destination to observe compatibility, not enforce it. Enforcement needs route-specific testing, especially JS Worker execution, offline course, fonts, attachment preview and export. Canvas now has its own restrictive enforced CSP and sandbox. |
+| M3 OTP throttling | Added purpose-separated HMAC address buckets for confirmation/reset, existing per-IP and mail throttling retained. Mocked provider boundary regression. |
+| M4 key custody | Clarified that browser records are locally encrypted using a server-supplied authenticated account key, not zero-knowledge E2EE. No key or namespace change; no migration or password reset. True E2EE migration needs recovery/compatibility design and explicit approval. |
+| M5 non-Vercel trust proxy | Vercel direct deployment already has explicit proxy trust. Do not trust forwarded client headers in another deployment without confirmed proxy topology. No insecure universal trust switch. |
+| M6 quota starvation | Shared 1000/day cap is intentional free-only ceiling, with separate distributed client-minute limits. Per-client daily additional ceiling needs a compatible atomic DB migration and testing; not changed without database approval. No budget or billing change. |
+| M7 chat input | Bounded messages/attachments/text/binary, MIME and canonical base64 checks, client strips duplicated data URLs and sends recent bounded context. Metadata-only/excerpt disclosure, oversized composer draft retained. |
+| M8 admin digest | Digest is derived from configured password at runtime, also used in session HMAC; not a persisted unsalted password database. Changing it would invalidate existing sessions. No claim it's a stored password hash; a planned password KDF/session-key separation is preferable to a silent migration. |
+| M9 duplicate select caret | Explicitly remove native and CSS background caret; preserve one custom caret. Real browser computed-style test. |
+| L1 branding | Consistent existing owner-used name on title/header/footer/chat/manifest/privacy/admin. |
+| L2 wording | Use Uyghur conjunction in localized tool labels; retain English/code syntax. |
+| L3 build size | Existing 669 kB (~217 kB gzip) main bundle warning is real but not a functional failure; separate performance work should measure total transfer and parse, not manipulate warning threshold or blindly split vendor chunks. |
+| L4 legacy vault assets | Preserve v1/v2 compatibility for cached old HTML/offline sessions. Not active in current index. This is not an active code vulnerability and deletion could disrupt recovery. |
+| L5 cancellation/TTS | Tool requests use abort signal and one attempt; TTS rejects empty cleaned text and unknown voices, chosen Algieba retained. Existing TTS/audio abort paths remain; abort does not guarantee remote provider has ceased work. |
+| L6 layout/date | Four featured cards form a balanced desktop grid, two on smaller screens; native date control LTR with existing accessible localized label. Browser/OS owns native date display. |
+| L7 transient vault request | A canceled/retried read followed by success is not evidence of data loss or an access-control issue. Preserve existing retry/race protection. |
+
+No Supabase migrations, production settings, credentials, private records, social posts or paid AI calls. The exact prior implementation of 23 tools and 32 lessons remains the baseline. Real provider availability, production email delivery, physical devices and printer behavior are not established by isolated fixtures. The exact previously requested 3.8 Flash live probe returned 503; this update does not fabricate provider availability.

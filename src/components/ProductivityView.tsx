@@ -413,7 +413,7 @@ export const ProductivityView: React.FC<ProductivityViewProps> = ({
               </div>
 
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">{c.due}
-                <input id="task-due-date" aria-label={c.due} type="date" value={newTaskDue} onChange={e=>setNewTaskDue(e.target.value)} className="mt-1 block max-w-full w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                <input id="task-due-date" aria-label={c.due} dir="ltr" type="date" value={newTaskDue} onChange={e=>setNewTaskDue(e.target.value)} className="mt-1 block max-w-full w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
               </label>
               {taskInputError&&<p role="alert" className="text-xs text-red-700">{c.invalid}</p>}
               <button

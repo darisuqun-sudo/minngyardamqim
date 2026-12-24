@@ -149,7 +149,7 @@ with sync_playwright() as p:
     goto(page,'flashcards')
     click(page,'AI كارتىسى ھاسىللاش');expect(page.get_by_role('dialog')).to_be_visible();no_overflow(page);click(page,'بىكار قىلىش')
     goto(page,'financeAndHabits')
-    click(page,'💰 پۇل-مۇئامىلە & خامچوت');click(page,'كىرىم/چىقىم قوشۇش')
+    click(page,'💰 پۇل-مۇئامىلە ۋە خامچوت');click(page,'كىرىم/چىقىم قوشۇش')
     expect(page.get_by_label('سومما ($)')).to_be_visible()
     expect(page.get_by_role('dialog')).to_be_visible();no_overflow(page)
     print('PASS 320px Uyghur RTL route and form/modal checks',flush=True)

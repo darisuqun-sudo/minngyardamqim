@@ -330,7 +330,7 @@ export function SupabaseAdminView() {
   return <main className="admin-center" dir="rtl" lang="ug">
     <header className="admin-top">
       <div>
-        <a className="admin-home" href="/">«مىڭ ياردەمچىم» <ArrowUpLeft size={16} aria-hidden="true" /></a>
+        <a className="admin-home" href="/">«مىنىڭ ياردەمچىم» <ArrowUpLeft size={16} aria-hidden="true" /></a>
         <h1>تور بېكەت باشقۇرۇش مەركىزى</h1>
       </div>
       {signedIn && <button className="admin-secondary" disabled={busy} onClick={() => void run(async () => {

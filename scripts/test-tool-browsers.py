@@ -35,6 +35,7 @@ SCRIPTS = [
     "okr-standup-mindmap-deep-browser.py",
     "flashcard-finance-focus-deep-browser.py",
     "private-tools-deep-browser.py",
+    "antigravity-canvas-browser.py",
 ]
 
 def main():

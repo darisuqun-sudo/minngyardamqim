@@ -264,7 +264,7 @@ result;`,
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-                <span>{lang === 'ug' ? 'پىروگرامما & كود مەركىزى' : 'Coding & Developer Studio'}</span>
+                <span>{lang === 'ug' ? 'پىروگرامما ۋە كود مەركىزى' : 'Coding & Developer Studio'}</span>
                 <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   Polyglot AI
                 </span>

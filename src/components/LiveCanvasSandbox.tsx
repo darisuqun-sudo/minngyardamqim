@@ -1,3 +1,4 @@
+import { staticHtmlPreview } from '../utils/codingStudioSafety';
 import { runIsolatedJavaScript } from '../utils/isolatedRunner';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -68,32 +69,7 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
     id: 'default',
     title: lang === 'ug' ? 'نەق مەيدان لايىھە تاختىسى' : 'Live Interactive Canvas',
     language: 'html',
-    code: `<!DOCTYPE html>
-<html>
-<head>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @keyframes pulse-slow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
-    .animate-pulse-slow { animation: pulse-slow 3s infinite ease-in-out; }
-  </style>
-</head>
-<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white min-h-screen flex items-center justify-center p-6 font-sans">
-  <div class="max-w-md w-full p-8 rounded-3xl bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl text-center space-y-6 animate-pulse-slow">
-    <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/40 text-2xl font-bold">
-      ✨
-    </div>
-    <div class="space-y-2">
-      <h2 class="text-2xl font-black tracking-tight text-white">Live Canvas Workspace</h2>
-      <p class="text-xs text-indigo-200 leading-relaxed">
-        سۈنئىي ئىدراك ئىشلەپچىقارغان كودلارنى، لايىھەلەرنى ۋە پۈتۈكلەرنى بۇ يەردە نەق مەيداندا ئىجرا قىلىپ سىناڭ!
-      </p>
-    </div>
-    <button onclick="alert('⚡ خىزمەت تاختىسى مۇۋەپپەقىيەتلىك ئىشلىدى!')" class="w-full py-3.5 px-6 rounded-2xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 transition-all text-white font-bold text-sm shadow-lg shadow-indigo-500/30 cursor-pointer">
-      سىناپ كۆرۈش (Click Me)
-    </button>
-  </div>
-</body>
-</html>`,
+    code: `<!doctype html><html><head><style>body{font:16px sans-serif;background:#eef2ff;color:#172554;padding:32px}main{max-width:480px;margin:40px auto;padding:24px;background:white;border-radius:16px;text-align:center}h2{color:#4338ca}</style></head><body><main><h2>Live Canvas Workspace</h2><p>HTML / CSS preview</p><p>Scripts and network access are disabled.</p></main></body></html>`,
     type: 'web',
     updatedAt: new Date().toLocaleTimeString(),
   };
@@ -107,119 +83,22 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
     return 'code';
   })();
 
-  // Build the sandboxed HTML code for iframe
-  const generateSandboxHtml = (code: string, language: string) => {
-    const isReact = ['react', 'jsx', 'tsx'].includes(language.toLowerCase());
-
-    if (isReact) {
-      // Wrap React component with Babel Standalone and Tailwind CSS
-      return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <style>
-    body { margin: 0; padding: 1rem; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  </style>
-</head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-  <div id="root"></div>
-  <script type="text/babel">
-    window.onerror = function(msg, url, line) {
-      window.parent.postMessage({ type: 'CONSOLE_LOG', log: '❌ Error: ' + msg + ' (Line ' + line + ')' }, '*');
-    };
-    const originalLog = console.log;
-    console.log = function(...args) {
-      window.parent.postMessage({ type: 'CONSOLE_LOG', log: args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') }, '*');
-      originalLog.apply(console, args);
-    };
-
-    try {
-      ${code}
-      if (typeof App !== 'undefined') {
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
-      } else if (typeof Component !== 'undefined') {
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<Component />);
-      }
-    } catch(err) {
-      document.getElementById('root').innerHTML = '<div style="color:red;padding:1rem;font-family:monospace;"><b>Runtime Error:</b> ' + err.message + '</div>';
-      console.error(err);
-    }
-  </script>
-</body>
-</html>`;
-    }
-
-    if (['html', 'htm', 'svg'].includes(language.toLowerCase())) {
-      if (!code.includes('<html') && !code.includes('<!DOCTYPE')) {
-        return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body { margin: 0; padding: 1rem; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-  </style>
-</head>
-<body class="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-  <script>
-    window.onerror = function(msg, url, line) {
-      window.parent.postMessage({ type: 'CONSOLE_LOG', log: '❌ Error: ' + msg + ' (Line ' + line + ')' }, '*');
-    };
-    const originalLog = console.log;
-    console.log = function(...args) {
-      window.parent.postMessage({ type: 'CONSOLE_LOG', log: args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') }, '*');
-      originalLog.apply(console, args);
-    };
-  </script>
-  ${code}
-</body>
-</html>`;
-      }
-      return code;
-    }
-
-    return `<!DOCTYPE html><html><body class="p-4 font-mono text-sm bg-slate-900 text-slate-100"><pre>${escapeHtml(
-      code
-    )}</pre></body></html>`;
+  // Reconstruct inert HTML using the same tested preview boundary as Coding Studio.
+  // Framework/source code is preserved for download or local execution, never auto-run.
+  const staticWeb = ['html','htm'].includes(doc.language.toLowerCase());
+  const previewNotice = {
+    ug:'HTML/CSS كۆرۈنۈشىلا؛ JavaScript ۋە تورغا ئۇلىنىش چەكلەنگەن. React/Vue كودىنى چۈشۈرۈپ يەرلىكتە سىناڭ.',
+    en:'Static HTML/CSS only; scripts and network access are disabled. Download React/Vue source to test locally.',
+    tr:'Yalnızca statik HTML/CSS; betikler ve ağ erişimi kapalı. React/Vue kodunu yerelde deneyin.',
+    ar:'معاينة HTML/CSS ثابتة فقط، دون تشغيل النصوص البرمجية أو الاتصال بالشبكة. نزّل كود React/Vue لاختباره محليًا.'
+  }[lang];
+  const [previewError,setPreviewError]=useState('');
+  const reloadSandbox=()=>{
+    if(!iframeRef.current||!staticWeb)return;
+    try{iframeRef.current.srcdoc=staticHtmlPreview(doc.code);setPreviewError('');}
+    catch{iframeRef.current.srcdoc='';setPreviewError(lang==='ug'?'كۆرۈنۈش 64,000 ھەرپ بىلەن چەكلىنىدۇ. ھۆججەتنى چۈشۈرۈڭ.':'Preview is limited to 64,000 characters. Download source.');}
   };
-
-  const escapeHtml = (text: string) => {
-    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  };
-
-  const reloadSandbox = () => {
-    if (iframeRef.current) {
-      setLogs([]);
-      const iframe = iframeRef.current;
-      iframe.srcdoc = generateSandboxHtml(doc.code, doc.language);
-    }
-  };
-
-  useEffect(() => {
-    reloadSandbox();
-  }, [doc.code, doc.language]);
-
-  useEffect(() => {
-    const handleMessage = (e: MessageEvent) => {
-      if (e.source === iframeRef.current?.contentWindow && e.origin === 'null'
-        && e.data?.type === 'CONSOLE_LOG' && typeof e.data.log === 'string') {
-        setLogs((prev) => [
-          ...prev.slice(-99),
-          `[${new Date().toLocaleTimeString()}] ${e.data.log.slice(0, 2000)}`,
-        ]);
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
+  useEffect(()=>{reloadSandbox();},[doc.code,doc.language,activeTab]);
 
   const handleExecuteCode = async () => {
     setIsExecuting(true);
@@ -243,9 +122,7 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(doc.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    void navigator.clipboard.writeText(doc.code).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);}).catch(()=>setCopied(false));
   };
 
   const handleDownload = () => {
@@ -507,12 +384,9 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
                   </div>
                 )}
 
-                <iframe
-                  ref={iframeRef}
-                  title="Canvas Web Sandbox"
-                  sandbox="allow-scripts allow-modals"
-                  className="w-full flex-1 border-none bg-white"
-                />
+                <p className="p-2 text-xs text-slate-600 dark:text-slate-300" data-canvas-static-notice>{previewNotice}</p>
+                {previewError && <p role="alert" className="p-2 text-red-600">{previewError}</p>}
+                {staticWeb ? <iframe ref={iframeRef} title="Canvas Web Sandbox" sandbox="" referrerPolicy="no-referrer" className="w-full flex-1 border-none bg-white" /> : <pre className="p-4 text-xs overflow-auto whitespace-pre-wrap">{doc.code}</pre>}
 
                 {/* Mobile Device Home Bar */}
                 {deviceMode === 'mobile' && !isLandscape && (
@@ -524,7 +398,7 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
             ) : detectedType === 'markdown' ? (
               <div className="w-full h-full max-w-4xl mx-auto bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 dark:border-slate-800 overflow-y-auto">
                 <div className="prose dark:prose-invert max-w-none text-slate-900 dark:text-slate-100">
-                  <ReactMarkdown>{doc.code}</ReactMarkdown>
+                  <ReactMarkdown components={{img:({alt})=><span>{alt || "Image"}</span>}}>{doc.code}</ReactMarkdown>
                 </div>
               </div>
             ) : (
@@ -626,7 +500,7 @@ export const LiveCanvasSandbox: React.FC<LiveCanvasSandboxProps> = ({
             <div className="flex-1 p-4 overflow-y-auto space-y-1.5">
               {logs.length === 0 ? (
                 <div className="h-full flex items-center justify-center text-slate-600">
-                  No runtime logs recorded yet. Interactive events will appear here.
+                  Static previews do not execute scripts. Use the separate local JavaScript runner to test logic.
                 </div>
               ) : (
                 logs.map((log, index) => (

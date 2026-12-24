@@ -1,6 +1,12 @@
 import type { AppLanguage } from '../types';
 
 const messages = {
+  CHAT_INPUT_INVALID: {
+    ug: 'ئۇچۇر ياكى قوشۇمچە ھۆججەت بەك چوڭ ياكى فورماتى ماس كەلمەيدۇ. قىسمەن بۆلۈپ قايتا سىناڭ.',
+    en: 'The message or attachments exceed the supported limits or formats. Split them into smaller requests.',
+    tr: 'Mesaj veya ekler desteklenen sınırı ya da biçimi aşıyor. Daha küçük isteklere bölün.',
+    ar: 'تتجاوز الرسالة أو المرفقات الحجم أو التنسيق المدعوم. قسّمها إلى طلبات أصغر.',
+  },
   CHAT_MODEL_DISABLED: {
     ug: 'تاللىغان مودېل ھەقسىز تېكىستلىك سۆھبەتكە ئېچىلمىغان. باشقا مودېلنى ئۆزىڭىز تاللاڭ.',
     en: 'The selected model is not enabled for free text chat. Choose another model manually.',
