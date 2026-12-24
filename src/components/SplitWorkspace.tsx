@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Bot, House, Layers, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, House, Layers, Search, X } from 'lucide-react';
+import { directoryCopy, normalizeToolSearch, toolDescriptions } from '../data/toolDirectoryCopy';
 import { privacyCopy } from '../data/privacyCopy';
 import type { AppLanguage, NavTab } from '../types';
-import { workspaceHash } from '../workspaceRoutes';
+import { toolPages, workspaceHash } from '../workspaceRoutes';
 import { getNavigationGroups, navigationLabels } from './SiteNavigation';
 import type { PublicSiteConfig } from '../siteConfig';
 
@@ -34,23 +35,54 @@ export function ThreePageNavigation({lang, active, navigate, account}: {lang: Ap
 }
 
 export function ToolDirectory({lang,modules,navigate}:{lang:AppLanguage;modules?:PublicSiteConfig['modules']; navigate:(tab:NavTab)=>void}) {
-  const c=splitCopy[lang];
+  const c=splitCopy[lang], copy=directoryCopy[lang];
   const [query,setQuery]=useState('');
-  const filter=query.trim().toLowerCase();
-  const groups=getNavigationGroups(lang,modules).map(group=>group.filter(item=>item.id!=='dashboard'&&item.id!=='assistant'&&item.label.toLowerCase().includes(filter)));
-  return <div className="split-page">
-    <header className="split-page-heading"><div><h1>{c.tools}</h1><p>{c.toolsDesc}</p></div>
-      <label className="split-search">
-        <input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={c.search}/>
-        {!query && <span className="split-search-hint" aria-hidden="true"><Search size={18}/><span>{c.search}</span></span>}
-      </label>
+  const [selected,setSelected]=useState<number | null>(null);
+  const filter=normalizeToolSearch(query);
+  const validTools=new Set<NavTab>(toolPages);
+  const groups=getNavigationGroups(lang,modules).map(group=>group.filter(item=>validTools.has(item.id)).map(item=>({
+    ...item, description:toolDescriptions[item.id as typeof toolPages[number]][lang],
+  })));
+  const matching=groups.map((group,i)=>group.filter(item=>normalizeToolSearch([item.label,item.description,item.id,navigationLabels[lang].groups[i]].join(' ')).includes(filter)));
+  const visible=matching.map((group,i)=>selected===null||selected===i?group:[]);
+  const total=groups.reduce((sum,group)=>sum+group.length,0);
+  const count=visible.reduce((sum,group)=>sum+group.length,0);
+  const allCount=matching.reduce((sum,group)=>sum+group.length,0);
+  const Arrow=lang==='ug'||lang==='ar'?ArrowLeft:ArrowRight;
+  return <div className="split-page tool-catalog">
+    <header className="split-page-heading tool-catalog-heading">
+      <div><div className="tool-catalog-eyebrow"><Layers size={18} aria-hidden="true"/><bdi>{total}</bdi> {copy.count}</div>
+        <h1>{c.tools}</h1><p>{c.toolsDesc}</p></div>
+      <div className="tool-catalog-search" role="search">
+        <Search size={20} aria-hidden="true"/>
+        <input type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={c.search} placeholder={c.search}/>
+        {query && <button type="button" aria-label={copy.clear} onClick={()=>setQuery('')}><X size={18} aria-hidden="true"/></button>}
+      </div>
     </header>
-    <p className="text-xs text-[var(--workspace-muted)] leading-relaxed" id="tools-privacy-notice">{privacyCopy[lang].tools} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacyCopy[lang].title}</a></p>
-    {groups.every(items=>!items.length) && <p className="split-empty" role="status">{c.none}</p>}
-    {groups.map((items,i)=>items.length>0 && <section key={i} className="split-directory-group" aria-labelledby={`split-category-${i}`}>
-      <h2 id={`split-category-${i}`}>{navigationLabels[lang].groups[i]}</h2>
-      <div className="split-directory">{items.map(({id,label,icon:Icon})=><a href={workspaceHash(id)} key={id}
-        onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(id);}}}><span><Icon size={20} aria-hidden="true"/></span>{label}</a>)}</div>
-    </section>)}
+    <p className="tool-catalog-privacy text-xs leading-relaxed" id="tools-privacy-notice">{privacyCopy[lang].tools} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacyCopy[lang].title}</a></p>
+    <div className="tool-catalog-layout">
+      <aside className="tool-catalog-categories" aria-label={copy.browse}>
+        <h2>{copy.browse}</h2>
+        <div className="tool-catalog-filters" role="group" aria-label={copy.browse}>
+          <button type="button" aria-pressed={selected===null} onClick={()=>setSelected(null)}><span>{copy.all}</span><bdi>{allCount}</bdi></button>
+          {groups.map((group,i)=>group.length>0&&<button key={i} type="button" data-tool-category={i} aria-pressed={selected===i} onClick={()=>setSelected(i)}>
+            <span>{navigationLabels[lang].groups[i]}</span><bdi>{matching[i].length}</bdi>
+          </button>)}
+        </div>
+      </aside>
+      <div className="tool-catalog-results">
+        <p className="tool-catalog-count" role="status" aria-live="polite"><bdi>{count}</bdi> {copy.count}</p>
+        {count===0 && <div className="tool-catalog-empty"><Search size={26} aria-hidden="true"/><p>{c.none}</p><button type="button" onClick={()=>{setQuery('');setSelected(null);}}>{copy.reset}</button></div>}
+        {visible.map((items,i)=>items.length>0 && <section key={i} className="split-directory-group" aria-labelledby={`split-category-${i}`}>
+          <h2 id={`split-category-${i}`}>{navigationLabels[lang].groups[i]}</h2>
+          <div className="tool-catalog-grid">{items.map(({id,label,description,icon:Icon})=><a href={workspaceHash(id)} key={id} data-tool-card={id} data-tone={toolPages.indexOf(id as typeof toolPages[number])%6}
+            className="tool-catalog-card" onClick={e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(id);}}}>
+              <span className="tool-catalog-icon"><Icon size={25} aria-hidden="true"/></span>
+              <h3>{label}</h3><p>{description}</p>
+              <span className="tool-catalog-action">{copy.open}<span><Arrow size={18} aria-hidden="true"/></span></span>
+            </a>)}</div>
+        </section>)}
+      </div>
+    </div>
   </div>;
 }
