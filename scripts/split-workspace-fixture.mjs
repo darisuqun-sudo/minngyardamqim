@@ -44,5 +44,11 @@ for(const lang of ['ug','en','tr','ar']) {
  const tools=renderToStaticMarkup(createElement(ToolDirectory,{lang,navigate:noop,modules:{imageStudio:false}}));
  assert.doesNotMatch(tools, /#\/tools\/imageStudio/);
  assert.match(tools, /#\/tools\/projects/);
+ const allTools=renderToStaticMarkup(createElement(ToolDirectory,{lang,navigate:noop}));
+ assert.equal((allTools.match(/data-tool-card=/g)||[]).length,23);
+ assert.equal((tools.match(/data-tool-card=/g)||[]).length,22);
+ for(const tool of toolPages) assert.equal((allTools.match(new RegExp('data-tool-card="'+tool+'"','g'))||[]).length,1);
+ assert.match(allTools,/id="tools-privacy-notice"/);
+ assert.equal((allTools.match(/data-tool-category=/g)||[]).length,4);
 }
 console.log('PASS: 3 top-level pages, all tool aliases/links, focused chat layout, preserved tool routes and module visibility in 4 languages.');

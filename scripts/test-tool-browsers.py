@@ -36,6 +36,7 @@ SCRIPTS = [
     "flashcard-finance-focus-deep-browser.py",
     "private-tools-deep-browser.py",
     "antigravity-canvas-browser.py",
+    "tool-catalog-browser.py",
 ]
 
 def main():
