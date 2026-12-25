@@ -9,3 +9,29 @@ coverage/
 
 .vercel/
 .runtime/
+
+# Local credentials and private key material must never enter Git.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+*.kdbx
+.envrc
+.npmrc
+.pypirc
+.netrc
+.git-credentials
+.ssh/
+.aws/
+.gnupg/
+.kube/
+.credentials/
+.secrets/
+credentials.json
+secrets.json
+token.json
+client_secret*.json
+service-account*.json

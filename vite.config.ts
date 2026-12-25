@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {readFileSync} from 'node:fs';
-import {defineConfig, type Plugin} from 'vite';
+import {defineConfig, loadEnv, type Plugin} from 'vite';
 
 // These routes used to be part of the offline app shell. Keep their chunks in
 // the service worker's atomic shell cache, without module-preloading them on
@@ -56,8 +56,15 @@ function isolatedRunnerHeaders():Plugin {
   return {name:'isolated-runner-headers',configureServer(server){server.middlewares.use(apply)},configurePreviewServer(server){server.middlewares.use(apply)}};
 }
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  // Browser variables must be explicitly public. Never substitute server
+  // credentials into the client bundle; reject misleading secret-like names.
+  const browserEnv=loadEnv(mode,process.cwd(),['VITE_','INTIL_PUBLIC_']);
+  const secretName=/(?:^|_)(?:API_?KEYS?|SECRET_?KEYS?|SECRET|TOKEN|PASSWORD|PRIVATE_KEY|ACCESS_KEY|IDENTITY_KEY|SIGNING_KEY|SERVICE_ROLE_KEY|KEY)(?:$|_)/i;
+  if(Object.entries(browserEnv).some(([name,value])=>value&&secretName.test(name)))throw new Error('Secret-like client environment variable; build blocked.');
   return {
+    envPrefix:'INTIL_PUBLIC_',
+
     plugins: [react(), tailwindcss(), offlineShellRoutes(), isolatedRunnerHeaders()],
     resolve: {
       alias: {
