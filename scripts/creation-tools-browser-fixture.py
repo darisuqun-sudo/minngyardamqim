@@ -3,7 +3,6 @@ Actual React UI with local fixture API; no provider requests or real accounts.
 CHROMIUM_PATH can specify an alternate installed Chromium executable.
 """
 import base64
-import io
 import json
 import os
 import sys
@@ -13,7 +12,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
-from PIL import Image
+from browser_fixture_image import solid_png, inspect_download_png
 
 root = Path(__file__).resolve().parents[1]
 selected=set(sys.argv[1:] or ['6','7','8','9','10'])
@@ -24,9 +23,7 @@ class Quiet(ReleaseHeaderHandler):
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(root/'dist')))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
-b = io.BytesIO()
-Image.new('RGB', (640,480), (40,80,120)).save(b, 'PNG')
-raster = 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+raster = 'data:image/png;base64,' + base64.b64encode(solid_png(640, 480, (40, 80, 120))).decode()
 def lesson(language):
     return {'topicTitle': language+' lesson', 'dailyWords': [
         dict(id='w'+str(i),word=language+'-'+name,phonetic=name,translation=meaning,partOfSpeech='noun',exampleSentence=name+' example',exampleTranslation=meaning+' example') for i,(name,meaning) in enumerate([('alpha','one'),('beta','two'),('gamma','three')])
@@ -94,7 +91,7 @@ with sync_playwright() as p:
         dims=page.locator('main img[alt="blue circle"]').evaluate('(img)=>[img.naturalWidth,img.naturalHeight]')
         assert dims[0]*9==dims[1]*16,dims
         with page.expect_download() as d: button(page,'Download',True).click()
-        assert Image.open(d.value.path()).size==tuple(dims)
+        inspect_download_png(page, d.value.path(), dims)
         page.get_by_title('Save prompt to Notes').click()
         assert any('blue circle' in n['content'] for n in json.loads(page.evaluate("localStorage.getItem('app_notes')")))
         page.reload(wait_until='domcontentloaded')
