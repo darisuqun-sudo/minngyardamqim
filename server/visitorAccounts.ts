@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { Router, json, type Request, type RequestHandler, type Response } from 'express';
 import { normalizeVisitorUsername, normalizeVisitorEmail, validateVisitorCredentials, validateVisitorEmailCredentials, type VisitorAccount } from '../src/visitorAccount';
 import { createSupabaseStore, getSupabaseProjectUrl, type SupabaseStore } from './supabaseStore';
+import { authClientBucketIdentity, isAllowedAuthOrigin } from './authRequestSecurity';
 
 const visitorCookie = 'intil_visitor_session';
 
@@ -29,7 +30,7 @@ function readToken(req: Request) {
 }
 
 function cookieOptions(req: Request) {
-  return { httpOnly: true, secure: req.secure, sameSite: 'lax' as const, path: '/api/account' };
+  return { httpOnly: true, secure: req.secure || process.env.VERCEL === '1' || process.env.VERCEL === 'true' || process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/api/account' };
 }
 
 function hasScopedSession(token: string) {
@@ -98,9 +99,16 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     return { response, result, code: result?.error_code ?? result?.code };
   }
 
+  router.use((req, res, next) => {
+    res.set('Cache-Control','no-store');
+    if (!isAllowedAuthOrigin(req)) return res.status(403).json({ code: 'unavailable' });
+    next();
+  });
+
   router.get('/session', asyncRoute(async (req, res) => {
     const token = readToken(req);
     if (!configured || !token) return res.json({ configured, account: null });
+    if(!hasScopedSession(token)){res.clearCookie(visitorCookie,cookieOptions(req));return res.json({configured,account:null});}
     const { response, result } = await provider('user', req, undefined, token);
     if (!response.ok && response.status !== 401 && response.status !== 403) throw new Error('Session check unavailable');
     const account = response.ok && result ? publicAccount(result) : null;
@@ -108,13 +116,6 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     res.json({ configured, account });
   }));
 
-  router.use((req, res, next) => {
-    const origin = req.get('origin');
-    if (req.get('sec-fetch-site') === 'cross-site' || (origin && origin !== `${req.protocol}://${req.get('host')}`)) {
-      return res.status(403).json({ code: 'unavailable' });
-    }
-    next();
-  });
   // This key opens data encrypted locally in the browser, never server-side
   // workspace contents. Bind it to the verified immutable auth user UUID.
   router.get('/vault', asyncRoute(async (req, res) => {
@@ -122,6 +123,7 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     const token=readToken(req);
     if(!configured&&token)return res.status(503).json({code:'unavailable'});
     if(!configured||!token)return res.json({configured,account:null});
+    if(!hasScopedSession(token)){res.clearCookie(visitorCookie,cookieOptions(req));return res.json({configured,account:null});}
     const {response,result}=await provider('user',req,undefined,token);
     if(!response.ok && response.status!==401 && response.status!==403)throw Error('Session unavailable');
     const account=response.ok&&result?publicAccount(result):null;
@@ -134,11 +136,14 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
 
   router.use(json({ limit: '2kb' }));
 
+  const identityBucket=(action:string,identifier:string)=>createHmac('sha256',identityKey!).update(`intil:visitor:${action==='login'?'login-account':action==='confirm'||action==='reset'?'verify:'+action:'mail'}:${identifier}`).digest('hex');
   async function admit(req:Request,res:Response,action:string,email?:string){
     // Shared distributed IP throttling; mail sends also use a keyed opaque
     // per-address bucket so one recipient cannot be repeatedly targeted.
-    const buckets=[createHash('sha256').update(`intil:visitor:${action}:${req.ip||'unknown'}`).digest('hex')];
-    if(email)buckets.push(createHmac('sha256',identityKey!).update(`intil:visitor:${action==='confirm'||action==='reset'?'verify:'+action:'mail'}:${email}`).digest('hex'));
+    const ip=authClientBucketIdentity(req);
+    if(!ip){res.status(503).json({code:'unavailable'});return false;}
+    const buckets=[createHash('sha256').update(`intil:visitor:${action}:${ip}`).digest('hex')];
+    if(email)buckets.push(identityBucket(action,email));
     for(const bucket of buckets){
       const retry=await storage.takeLoginAttempt(bucket);
       if(!Number.isSafeInteger(retry)||retry<0)throw Error('Invalid rate guard');
@@ -170,7 +175,7 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     const token=verified.result?.access_token;
     if(verified.response.status===429)return {code:'rate_limited' as const};
     if(verified.response.status>=500)throw Error('Verification unavailable');
-    if(!verified.response.ok||!validToken(token))return {code:'invalid_code' as const};
+    if(!verified.response.ok||!validToken(token)||!hasScopedSession(token))return {code:'invalid_code' as const};
     // Never trust claims from the request or decode an unverified JWT.
     const u=await provider('user',req,undefined,token);
     const user=u.result;
@@ -259,18 +264,22 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     if('code' in credentials)return res.status(400).json({code:credentials.code});
     const identifier='email' in credentials?newEmail(credentials.email):credentials.username;
     if(!identifier)return res.status(400).json({code:'invalid_email'});
-    if(!await admit(req,res,'login'))return;
+    if(!await admit(req,res,'login',identifier))return;
     const email=legacy?providerAddress(identifier):identifier;
     const signedIn=await provider('token?grant_type=password',req,{email,password:credentials.password});
     if(signedIn.response.status===429)return res.status(429).json({code:'rate_limited'});
     if(signedIn.code==='email_not_confirmed')return res.status(401).json({code:'email_unconfirmed'});
     const {user,access_token:token,expires_in:expiresIn}=signedIn.result??{};
     const account=signedIn.response.ok?publicAccount(user):null;
-    if(!account||account.username!==identifier||Boolean(account.email)===legacy||!validToken(token)||typeof expiresIn!=='number'||!Number.isSafeInteger(expiresIn)||expiresIn<=0){
+    if(!account||account.username!==identifier||Boolean(account.email)===legacy||!validToken(token)||!hasScopedSession(token)||typeof expiresIn!=='number'||!Number.isSafeInteger(expiresIn)||expiresIn<=0){
       if(signedIn.response.ok&&validToken(token))await closeOtpSession(req,token);
       if(signedIn.code==='invalid_credentials'||signedIn.response.ok)return res.status(401).json({code:'invalid_credentials'});
       throw Error('Sign-in unavailable');
     }
+    // Clear only the account-specific bucket after verified success. The IP
+    // bucket remains bounded across attempts; an outage must not turn a
+    // completed provider login into another password retry.
+    try{await storage.clearLoginAttempts(identityBucket('login',identifier));}catch{/* expires at the normal 15-minute boundary */}
     res.cookie(visitorCookie,token,{...cookieOptions(req),maxAge:Math.min(expiresIn,3600)*1000});
     return res.json({configured,account});
   }));

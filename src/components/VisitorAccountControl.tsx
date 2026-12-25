@@ -11,7 +11,7 @@ const accountErrors = {
   invalid_username:'Enter a username, or shorten it if it is too long.',
   invalid_email:'Enter a valid email address.',
   missing_password:'Enter your password.',
-  password_too_short:'Use at least 8 characters.',
+  password_too_short:'Use at least 15 characters.',
   password_too_long:'Your password is too long. Shorten it and try again.',
   invalid_credentials:'The username or password is incorrect.',
   invalid_code:'The verification code is invalid or expired.',
@@ -171,7 +171,7 @@ export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sid
               className="min-w-0 flex-1 rounded-xl border border-[var(--workspace-border)] bg-[var(--workspace-soft)] px-3 py-2"/>
             <button type="button" onClick={()=>setShowPassword(show=>!show)} aria-label={label(showPassword?'Hide password':'Show password')} className="workspace-header-action shrink-0 px-2.5">{showPassword?<EyeOff size={16} aria-hidden="true"/>:<Eye size={16} aria-hidden="true"/>}</button>
           </div>
-          {mode!=='login'&&<p className="text-sm text-[var(--workspace-muted)]">{label('Use at least 8 characters.')}</p>}
+          {needsPassword&&mode!=='login'&&<p className="text-sm text-[var(--workspace-muted)]">{label('Use at least 15 characters.')}</p>}
         </div>}
         {error&&<p id="visitor-form-error" role="alert" className="text-sm text-red-700 dark:text-red-300">{errorText}</p>}
         <button type="submit" disabled={pending} className="min-h-10 w-full rounded-xl bg-[#2858bc] px-4 py-2 font-semibold text-white hover:bg-[#214ca6] disabled:opacity-65">{pending?label('Loading…'):primary}</button>

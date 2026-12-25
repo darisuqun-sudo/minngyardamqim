@@ -64,7 +64,7 @@ const interfaceCopy: Record<string, readonly [string, string, string]> = {
   "Use at least 8 characters. Email password reset is unavailable.": ["كەم دېگەندە 8 بەلگە ئىشلىتىڭ. پارولنى ئېلخەت ئارقىلىق قايتا بېكىتىشكە بولمايدۇ.", "En az 8 karakter kullanın. E-postayla parola sıfırlama kullanılamıyor.", "استخدم 8 أحرف على الأقل. إعادة تعيين كلمة المرور بالبريد الإلكتروني غير متاحة."],
   "Enter a username, or shorten it if it is too long.": ["ئىشلەتكۈچى نامىنى يېزىڭ؛ بەك ئۇزۇن بولسا قىسقارتىڭ.", "Bir kullanıcı adı girin; çok uzunsa kısaltın.", "أدخل اسم مستخدم، أو اختصره إن كان طويلًا جدًا."],
   "Enter your password.": ["پارولىڭىزنى كىرگۈزۈڭ.", "Parolanızı girin.", "أدخل كلمة المرور."],
-  "Use at least 8 characters.": ["كەم دېگەندە 8 بەلگە ئىشلىتىڭ.", "En az 8 karakter kullanın.", "استخدم 8 أحرف على الأقل."],
+  "Use at least 15 characters.": ["كەم دېگەندە 15 بەلگە ئىشلىتىڭ.", "En az 15 karakter kullanın.", "استخدم 15 حرفًا على الأقل."],
   "Your password is too long. Shorten it and try again.": ["پارولىڭىز بەك ئۇزۇن. قىسقارتىپ قايتا سىناڭ.", "Parolanız çok uzun. Kısaltıp tekrar deneyin.", "كلمة المرور طويلة جدًا. اختصرها وحاول مجددًا."],
   "Use a valid username and password.": ["ئىشلەتكۈچى نامى ۋە پارولنىڭ شەرتكە ئۇيغۇنلۇقىنى تەكشۈرۈڭ.", "Geçerli bir kullanıcı adı ve parola kullanın.", "استخدم اسم مستخدم وكلمة مرور صالحين."],
   "The username or password is incorrect.": ["ئىشلەتكۈچى نامى ياكى پارول خاتا.", "Kullanıcı adı veya parola yanlış.", "اسم المستخدم أو كلمة المرور غير صحيحة."],

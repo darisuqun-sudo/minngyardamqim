@@ -16,6 +16,7 @@ import publishedResources from '../public/assets/ai-resources/published.json';
 import { readPublishedResources } from '../src/aiResourcesEditorial';
 import { readEditorialBatch,readSavedBatches,readBatchItem,assertNoBatchDuplicates,existingIdentity,batchIdentity,BATCH_LIMIT,type SavedBatch } from '../src/adminEditorialBatch';
 import { writeJsonAtomically } from './jsonFile';
+import { authClientBucketIdentity, isAllowedAuthOrigin } from './authRequestSecurity';
 import type { SupabaseStore } from './supabaseStore';
 import {
   chatModels, defaultSiteConfig, managedModules,
@@ -225,25 +226,20 @@ export function createSiteAdmin(options: {
     next();
   });
   const smallJson = json({ limit: '16kb' });
-  // Larger batch payloads are parsed only inside the authenticated, origin-checked route.
-  router.use((req,res,next)=>['/batches','/backup/preview','/backup/restore'].includes(req.path)&&req.method==='POST'?next():smallJson(req,res,next));
-  router.get('/session', storageRoute(async (req, res) => res.json({ configured: !!adminDigest, authenticated: await authenticated(req) })));
-
-  router.use((req, res, next) => {
-    const origin = req.get('origin');
-    if (req.method !== 'GET' && (req.get('sec-fetch-site') === 'cross-site'
-      || (origin && origin !== `${req.protocol}://${req.get('host')}`))) {
-      return res.status(403).json({ error: 'Request origin is not allowed' });
-    }
+  // Reject cross-origin credentialed requests before parsing bodies or querying storage.
+  router.use((req,res,next)=>{
+    if(!isAllowedAuthOrigin(req))return res.status(403).json({error:'Request origin is not allowed'});
     next();
   });
+  router.get('/session', storageRoute(async (req, res) => res.json({ configured: !!adminDigest, authenticated: await authenticated(req) })));
 
-  router.post('/login', storageRoute(async (req, res) => {
+  router.post('/login', smallJson, storageRoute(async (req, res) => {
     if (!adminDigest) return res.status(503).json({ error: 'Admin access is not configured' });
     const now = Date.now();
     for (const [key, value] of loginAttempts) if (value.until <= now) loginAttempts.delete(key);
     for (const [id, expires] of sessions) if (expires <= now) sessions.delete(id);
-    const ip = req.ip || 'unknown';
+    const ip = authClientBucketIdentity(req);
+    if (!ip) return res.status(503).json({error:'Sign-in temporarily unavailable'});
     const bucket = createHash('sha256').update(ip).digest('hex');
     const attempt = loginAttempts.get(ip) ?? { count: 0, until: now + LOGIN_WINDOW };
     const retryAfter = storage ? await storage.takeLoginAttempt(bucket)
@@ -325,6 +321,11 @@ export function createSiteAdmin(options: {
     if (!await authenticated(req)) return res.status(401).json({ error: 'Administrator session required' });
     next();
   }));
+
+  // Parse protected bodies only after authorization. The three explicitly
+  // larger routes retain their own bounded parsers; machine import has its
+  // own bearer check and parser above (not the 16 KiB admin form limit).
+  router.use((req,res,next)=>['/batches','/backup/preview','/backup/restore'].includes(req.path.toLowerCase().replace(/\/+$/,''))&&req.method==='POST'?next():smallJson(req,res,next));
 
   router.post('/logout', storageRoute(async (req, res) => {
     const id = sessionId(req);

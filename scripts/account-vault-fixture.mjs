@@ -10,7 +10,8 @@ import {normalizeVisitorUsername,validateVisitorCredentials,normalizeVisitorEmai
 offlineFixtureEnv();
 const fakeSecret='a'.repeat(64);
 Object.assign(process.env,{SUPABASE_URL:'http://127.0.0.1:43103',SUPABASE_SECRET_KEY:'sb_secret_local_fixture',VISITOR_IDENTITY_KEY:fakeSecret,VISITOR_VERIFIED_EMAIL_ENABLED:'1'});
-const tokens=['x.a.sig','x.b.sig','x.invalid.sig','x.bad.sig'];
+const fixtureToken=n=>'x.'+Buffer.from(JSON.stringify({session_id:'11111111-1111-4111-8111-'+String(n).padStart(12,'0')})).toString('base64url')+'.sig';
+const tokens=[fixtureToken(1),fixtureToken(2),fixtureToken(3),fixtureToken(4)];
 const username='fixturevisitor';
 const email=createHmac('sha256',fakeSecret).update('intil:visitor:'+username).digest('hex').slice(0,48)+'@visitors.intil.invalid';
 const providerUser=(id)=>({id,role:'authenticated',email,app_metadata:{intil_username:username}});
@@ -27,7 +28,7 @@ for(const email of ['Reader+one@Example.invalid','a@b.co','  reader@example.inva
 for(const email of ['reader','@example.invalid','two@@example.invalid','a@b','a..b@example.invalid','a@-b.co','a b@example.invalid'])assert.equal(normalizeVisitorEmail(email),null);
 assert.equal(validateVisitorCredentials('a','short',true).code,'password_too_short');
 assert.equal(validateVisitorEmailCredentials('reader@example.invalid','short',true).code,'password_too_short');
-const issue=user=>{const token='x.verified'+(++nextToken)+'.sig';extraTokens.set(token,user);return {user,access_token:token,expires_in:3600}};
+const issue=user=>{const token=fixtureToken(100+(++nextToken));extraTokens.set(token,user);return {user,access_token:token,expires_in:3600}};
 globalThis.fetch=async(input,options)=>{
  const url=new URL(String(input));assert.equal(url.origin,'http://127.0.0.1:43103');
  providerCalls++;
@@ -76,7 +77,8 @@ globalThis.fetch=async(input,options)=>{
  const idx=tokens.indexOf(token);
  return idx===0||idx===1?Response.json(users[idx]):idx===2?Response.json({}, {status:401}):Response.json({...users[0],role:'service_role'});
 };
-const app=express();app.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async()=>0}));
+const admitted=[],cleared=[];
+const app=express();app.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async b=>{admitted.push(b);return 0},clearLoginAttempts:async b=>{cleared.push(b)}}));
 const server=app.listen(0,'127.0.0.1');await once(server,'listening');
 let A,B;
 try{
@@ -92,6 +94,18 @@ try{
  assert.equal((await (await get(tokens[2])).json()).account,null);
  assert.equal((await (await get(tokens[3])).json()).account,null);
  const count=providerCalls;
+ const unscoped='x.'+Buffer.from(JSON.stringify({session_id:'00000000-0000-0000-0000-000000000000'})).toString('base64url')+'.sig';
+ for (const endpoint of ['vault','session']){
+   const unscopedReply=await original(url.replace('/vault','/'+endpoint),{headers:{cookie:'intil_visitor_session='+unscoped}});
+   assert.equal((await unscopedReply.json()).account,null);assert.equal(unscopedReply.headers.get('cache-control'),'no-store');
+   assert.match(unscopedReply.headers.get('set-cookie'),/HttpOnly/i);
+   for(const hdr of [{'sec-fetch-site':'same-site'},{'sec-fetch-site':'cross-site'},{origin:'https://not-the-site.invalid'}]){
+      const r=await original(url.replace('/vault','/'+endpoint),{headers:{cookie:'intil_visitor_session='+tokens[0],...hdr}});assert.equal(r.status,403);
+      assert.equal(r.headers.get('cache-control'),'no-store');
+   }
+ }
+ assert.equal(providerCalls,count);
+
  assert.equal((await get(tokens[0],{'sec-fetch-site':'cross-site'})).status,403);assert.equal(providerCalls,count);
  assert.equal((await get(tokens[0],{origin:'https://not-the-site.invalid'})).status,403);
  const post=(route,body)=>original(url.replace('/vault','/'+route),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -121,6 +135,11 @@ try{
  assert.equal((await post('register',{email:unsafe,password:pw})).status,503);
  assert.equal((await post('login',{email:unsafe,password:pw})).status,401);autoConfirm=false;
  const oldLogin=await post('login',{username,password:pw});assert.equal(oldLogin.status,200);assert.equal((await oldLogin.json()).account.username,username);
+ assert.ok(cleared.includes(createHmac('sha256',fakeSecret).update('intil:visitor:login-account:'+username).digest('hex')));
+ assert.ok(admitted.includes(cleared.at(-1)));
+ assert.equal(validateVisitorEmailCredentials(addr,'12345678901234',true).code,'password_too_short');
+ assert.equal(validateVisitorEmailCredentials(addr,'123456789012345',true).password,'123456789012345');
+ assert.equal(validateVisitorEmailCredentials(addr,'old-pass',false).password,'old-pass');
  const oldVault=await original(url,{headers:{cookie:oldLogin.headers.get('set-cookie').split(';')[0]}});assert.deepEqual((await oldVault.json()).vault,A.vault);
  const callsBefore=providerCalls;
  assert.equal((await post('register',{username:'newlegacy',password:pw})).status,400);
@@ -130,7 +149,7 @@ try{
  assert.equal(providerCalls,callsBefore);
  // With SMTP readiness disabled, never initiate a signup or mail operation.
  const previous=process.env.VISITOR_VERIFIED_EMAIL_ENABLED;process.env.VISITOR_VERIFIED_EMAIL_ENABLED='';
- const pausedApp=express();pausedApp.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async()=>0}));
+ const pausedApp=express();pausedApp.use('/api/account',createVisitorAccounts({configured:true,takeLoginAttempt:async()=>0,clearLoginAttempts:async()=>{}}));
  const paused=pausedApp.listen(0,'127.0.0.1');await once(paused,'listening');
  try{
    const before=providerCalls;

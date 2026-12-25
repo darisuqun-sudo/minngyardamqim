@@ -4,7 +4,9 @@
 const visitorUsernameMaxBytes = 512;
 const unsafeUsername = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
 const visibleUsername = /[^\p{White_Space}\p{Cf}\p{M}]/u;
-export const visitorPasswordMin = 8;
+// Password-only sign-in: OWASP recommends 15 characters for new credentials.
+// Existing accounts keep the legacy login path; no forced password change.
+export const visitorPasswordMin = 15;
 // Supabase hashes passwords with bcrypt, which takes at most 72 bytes.
 export const visitorPasswordMaxBytes = 72;
 
