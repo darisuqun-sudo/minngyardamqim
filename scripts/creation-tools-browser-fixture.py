@@ -17,7 +17,8 @@ from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
 selected=set(sys.argv[1:] or ['6','7','8','9','10'])
-class Quiet(SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
     def log_message(self, *args): pass
 
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(root/'dist')))

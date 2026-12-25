@@ -4,7 +4,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-class Handler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Handler(ReleaseHeaderHandler):
  def do_GET(self):
   if self.path.split('?')[0]=='/ustaz/learn':self.path='/assets/ustaz/index.html'
   elif self.path.startswith('/ustaz/progress-transfer.js'):self.path='/assets/ustaz/progress-transfer.js'

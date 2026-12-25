@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="intil-isolated-runner" content="v1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Jh8ppWhRvkMFBe5a/05WiapEcl9ntiRupVVkoOusiEY=' 'unsafe-eval'; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Isolated learning runner</title>
+<script>
+'use strict';
+(() => {
+  // The HTTP CSP also enforces an opaque origin, no network and same-origin ancestors.
+  if (window.parent === window) return;
+  const parentOrigin = new URL(location.href).origin;
+  let worker, url, timer, done = false, started = false;
+  function finish(result) {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+    parent.postMessage({kind:'minng-runner-result',logs:result.logs,output:result.output,error:result.error},parentOrigin);
+  }
+  const fail = error => finish({logs:[],output:'',error});
+  // Static bootstrap: the only intentionally evaluated data is inside a disposable worker.
+  const workerSource = `
+'use strict';
+const logs=[];
+const string=value=>{try{return String(typeof value==='object'?JSON.stringify(value):value).slice(0,8000)}catch{return '[unprintable]'}};
+const capture=(...args)=>{if(logs.length<100)logs.push(args.map(string).join(' ').slice(0,2000))};
+const log=Object.freeze({log:capture,warn:capture,error:capture,info:capture});
+self.onmessage=async event=>{
+  self.onmessage=null;
+  if(typeof event.data!=='string'||event.data.length>64000)return;
+  let output='',error='';
+  try{const value=await new Function('console',event.data)(log);if(value!==undefined)output=string(value)}
+  catch(e){error=string(e?.message??e)}
+  postMessage({logs,output,error})
+};
+`;
+  window.addEventListener('message', event => {
+    if (started || done || event.source !== parent || event.origin !== parentOrigin ||
+        event.data?.kind !== 'minng-runner-start' || typeof event.data.code !== 'string' ||
+        event.data.code.length > 64000) return;
+    started = true;
+    try {
+      url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=e=>{
+        const v=e.data;
+        if(v&&Array.isArray(v.logs)&&v.logs.length<=100&&v.logs.every(x=>typeof x==='string')&&typeof v.output==='string'&&typeof v.error==='string')
+          finish({logs:v.logs.map(x=>x.slice(0,2000)),output:v.output.slice(0,8000),error:v.error.slice(0,2000)});
+      };
+      worker.onerror=()=>fail('JavaScript worker failed.');
+      timer=setTimeout(()=>fail('Execution timed out (4 seconds).'),4000);
+      worker.postMessage(event.data.code);
+    } catch { fail('Sandbox unavailable.'); }
+  });
+  parent.postMessage({kind:'minng-runner-ready'},parentOrigin);
+})();
+</script>
+</html>

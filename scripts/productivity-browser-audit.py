@@ -5,7 +5,8 @@ import asyncio, functools, http.server, json, os, re, threading
 from pathlib import Path
 from playwright.async_api import async_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
-class Handler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Handler(ReleaseHeaderHandler):
     def log_message(self,*args): pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0), functools.partial(Handler,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()

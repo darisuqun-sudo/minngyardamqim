@@ -3,7 +3,8 @@ from playwright.sync_api import sync_playwright
 from datetime import date,timedelta
 import functools,http.server,threading,json,pathlib,sys,os
 dist=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else 'dist').resolve()
-class Static(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Static(ReleaseHeaderHandler):
  def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Static,directory=str(dist)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -66,7 +67,7 @@ with sync_playwright() as p:
  visible('Translation unavailable in this language.')
  pg.get_by_title('Save to Knowledge Vault').click()
  pg.get_by_role('button',name='Push to Tasks',exact=True).click()
- pg.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_knowledge_docs')).length===1")
+ pg.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_knowledge_docs')).length===1)")
  assert any(x['title']=='Review fixture notes' for x in data('app_tasks'))
  assert data('app_knowledge_docs')[0]['sizeKb'] !=2.4
  pg.reload();pg.get_by_role('heading',name='Fixture reader result').last.wait_for()

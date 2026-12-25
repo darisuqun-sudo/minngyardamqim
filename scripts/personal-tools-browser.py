@@ -11,7 +11,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DIST = pathlib.Path(os.getenv('INTIL_AUDIT_DIST', ROOT / 'dist'))
 CHROMIUM = os.getenv('CHROMIUM_PATH', '/tmp/chromium')
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class QuietHandler(ReleaseHeaderHandler):
     def log_message(self, *args): pass
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=str(DIST)))
 threading.Thread(target=server.serve_forever, daemon=True).start()

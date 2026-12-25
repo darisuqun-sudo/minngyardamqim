@@ -81,11 +81,11 @@ def main():
             page = ctx.new_page()
             page.goto(origin + '/#/home')
             page.locator('#overview-dashboard-container').wait_for(timeout=15000)
-            page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=30000)
+            page.wait_for_function("()=>(navigator.serviceWorker.controller !== null)", timeout=30000)
             # Warm the independent lesson worker, without opening any tool route.
             course=ctx.new_page();course.goto(origin+'/ustaz/learn')
             expect(course.locator('#learning-roadmap')).to_be_visible(timeout=15000)
-            course.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/ustaz/sw.js')",timeout=30000)
+            course.wait_for_function("()=>(navigator.serviceWorker.controller?.scriptURL.endsWith('/ustaz/sw.js'))",timeout=30000)
             # No tool route was opened online. Start fresh documents offline.
             ctx.set_offline(True)
             # Chromium builds differ in whether a new offline context document
@@ -109,6 +109,11 @@ def main():
                     expect(offline.locator('[data-chat-error=true]')).to_contain_text('You are offline')
                     expect(offline.locator('[data-chat-error=true] .chat-actual-model')).to_have_count(0)
                 else:expect(offline.locator('[data-workspace-offline]')).to_be_visible()
+                if hash_=='#/tools/codingStudio':
+                    offline.locator('[data-coding-tab="runner"]').click()
+                    offline.locator('main textarea').fill('console.log(6*7);')
+                    offline.locator('[data-runner-run]').click()
+                    expect(offline.get_by_text('42',exact=True)).to_be_visible(timeout=10000)
                 if hash_=='#/tools/productivity':
                     offline.locator('#task-title').fill('Offline fixture task')
                     offline.locator('form').filter(has=offline.locator('#task-title')).locator('button[type=submit]').click()

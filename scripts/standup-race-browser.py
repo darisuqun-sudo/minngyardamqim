@@ -10,7 +10,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DIST = pathlib.Path(os.getenv('INTIL_AUDIT_DIST', ROOT / 'dist'))
 CHROMIUM = os.getenv('CHROMIUM_PATH', '/tmp/chromium')
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class QuietHandler(ReleaseHeaderHandler):
     def log_message(self, *args): pass
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=str(DIST)))
 threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -94,7 +95,7 @@ with sync_playwright() as p:
     assert stored(page)==history
     deliver(1,'Fresh current-day report')
     expect(page.get_by_text('Fresh current-day report',exact=True)).to_be_visible()
-    page.wait_for_function("JSON.parse(window.IntilAccountVault.storage.getItem('app_standup_history'))[0].reportMarkdown==='Fresh current-day report'")
+    page.wait_for_function("()=>(JSON.parse(window.IntilAccountVault.storage.getItem('app_standup_history'))[0].reportMarkdown==='Fresh current-day report')")
     records = stored(page)
     assert len(records)==3 and records[1:]==history
     assert records[0]['date']==page.evaluate('new Date().toLocaleDateString("sv-SE")')

@@ -3,7 +3,8 @@ import threading,os,json
 from pathlib import Path
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
-class Quiet(SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class Quiet(ReleaseHeaderHandler):
  def log_message(self,*args): pass
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=str(Path('dist').resolve())))
 threading.Thread(target=server.serve_forever,daemon=True).start()

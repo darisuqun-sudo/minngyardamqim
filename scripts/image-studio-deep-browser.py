@@ -82,13 +82,13 @@ try:
     assert Image.open(d.value.path()).size==(64,36)
     p.evaluate('()=>{Storage.prototype.setItem=window.originalSet;}')
     p.get_by_role('button',name='Retry save',exact=True).click()
-    p.wait_for_function("JSON.parse(localStorage.getItem('ai_smart_image_history')).length===5")
+    p.wait_for_function("()=>(JSON.parse(localStorage.getItem('ai_smart_image_history')).length===5)")
     p.get_by_role('button',name='Gallery (5)',exact=True).click()
     expect(p.locator('[data-gallery-item]')).to_have_count(5)
     p.get_by_role('searchbox',name='Search image prompts').fill('unsaved fixture');expect(p.locator('[data-gallery-item]')).to_have_count(1)
     before=len(calls);p.get_by_role('button',name='Reuse prompt').click();expect(editor).to_have_value('unsaved fixture')
     assert len(calls)==before
-    p.get_by_title('Save prompt to Notes').click();p.wait_for_function("JSON.parse(localStorage.getItem('app_notes')).some(n=>n.content.includes('unsaved fixture'))")
+    p.get_by_title('Save prompt to Notes').click();p.wait_for_function("()=>(JSON.parse(localStorage.getItem('app_notes')).some(n=>n.content.includes('unsaved fixture')))")
     p.reload();expect(p.locator('main img[alt="unsaved fixture"]')).to_be_visible();assert len(saved(p))==5
     p.get_by_role('button',name='Gallery (5)',exact=True).click()
     # Cancel deletion first; confirm only one image afterwards.

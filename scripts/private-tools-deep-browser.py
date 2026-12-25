@@ -5,7 +5,8 @@ import functools, http.server, json, os, pathlib, threading, urllib.parse
 from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DIST=pathlib.Path(os.getenv('INTIL_AUDIT_DIST', ROOT/'dist'))
-class H(http.server.SimpleHTTPRequestHandler):
+from browser_release_headers import ReleaseHeaderHandler
+class H(ReleaseHeaderHandler):
     def log_message(self,*args): pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(DIST)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -61,7 +62,7 @@ with sync_playwright() as p:
     page.evaluate("""()=>{const real=window.fetch;window.fetch=(u,o)=>String(u).includes('reflect-mood')?new Promise((resolve,reject)=>{window.fixtureResolve=resolve;o.signal?.addEventListener('abort',()=>reject(Error('aborted')),{once:true})}):real(u,o)}""")
     page.get_by_label('Personal reflection').fill('Waiting fixture')
     button(page,'Save & get AI reflection').click()
-    page.wait_for_function('typeof window.fixtureResolve==="function"')
+    page.wait_for_function("()=>(typeof window.fixtureResolve===\"function\")")
     expect(button(page,'Save journal without AI')).to_be_disabled()
     page.evaluate("(row)=>{const s=window.IntilAccountVault.storage;const rows=JSON.parse(s.getItem('app_mindfulness_journal'));s.setItem('app_mindfulness_journal',JSON.stringify([row,...rows]));}",journal_row)
     page.evaluate("""()=>window.fixtureResolve(new Response(JSON.stringify({empathyMessage:'Fixture AI',mindfulQuote:'One day',actionableAdvice:'Rest'}),{status:200,headers:{'Content-Type':'application/json'}}))""")
@@ -69,7 +70,7 @@ with sync_playwright() as p:
     assert [r['reflectionText'] for r in json.loads(saved(page,'app_mindfulness_journal'))]==['Concurrent fixture','Waiting fixture']
     page.get_by_label('Personal reflection').fill('Leaving fixture')
     page.evaluate('window.fixtureResolve=null')
-    button(page,'Save & get AI reflection').click();page.wait_for_function('typeof window.fixtureResolve==="function"')
+    button(page,'Save & get AI reflection').click();page.wait_for_function("()=>(typeof window.fixtureResolve===\"function\")")
     go(page,'settings');expect(page.locator('#settings-sync-container')).to_be_visible()
     go(page,'mindfulness');button(page,'Mood Journal').click()
     assert json.loads(saved(page,'app_mindfulness_journal'))[0]['reflectionText']=='Leaving fixture'
@@ -83,7 +84,7 @@ with sync_playwright() as p:
     assert 'NOT-IN-EXPORT' not in json_text and 'UNRELATED-PRIVATE-TASK' not in json_text and 'SELECTED-DOC' in json_text
     no_overflow(page)
     page.evaluate("""()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>window.fixtureCopy=resolve)}})""")
-    page.locator('#copy-doc-content-btn').click();page.wait_for_function('typeof window.fixtureCopy==="function"')
+    page.locator('#copy-doc-content-btn').click();page.wait_for_function("()=>(typeof window.fixtureCopy===\"function\")")
     button(page,'Plain Text (.txt)').click();page.evaluate('window.fixtureCopy()')
     expect(page.get_by_role('button',name='Copied!')).to_have_count(0)
     with page.expect_download() as d:page.locator('#download-doc-btn').click()
@@ -105,7 +106,7 @@ with sync_playwright() as p:
     # controls must be disabled rather than reading a stale snapshot array.
     page.evaluate("""()=>{const v=window.IntilAccountVault,real=v.flush;v.flush=()=>new Promise(resolve=>window.fixtureFlush=()=>{v.flush=real;resolve(true)})}""")
     page.get_by_title('Delete',exact=True).click();button(page,'Confirm delete snapshot').click()
-    page.wait_for_function('typeof window.fixtureFlush==="function"')
+    page.wait_for_function("()=>(typeof window.fixtureFlush===\"function\")")
     expect(button(page,'Create Backup')).to_be_disabled()
     expect(button(page,'Clear local workspace')).to_be_disabled()
     page.evaluate('window.fixtureFlush()')
