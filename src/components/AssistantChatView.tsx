@@ -1,4 +1,5 @@
 import { canSendChatMessage, CHAT_FILE_BYTES, supportedChatMedia } from '../utils/chatRequest';
+import { boundedAttachmentText, CHAT_ATTACHMENT_COUNT, credentialAttachmentPath, skipProjectEntry } from '../utils/attachmentPolicy';
 import { privacyCopy } from '../data/privacyCopy';
 import { accountStorage } from '../accountVault';
 import React, { useState, useRef, useEffect } from 'react';
@@ -149,6 +150,11 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const [attachmentNotice,setAttachmentNotice]=useState<{protected?:boolean;limited?:boolean}>({});
+  const attachmentReadBusy=useRef(false);
+  const currentAttachmentSession=useRef(activeSessionId);
+  currentAttachmentSession.current=activeSessionId;
+  const warnAttachment=(kind:'protected'|'limited')=>setAttachmentNotice(prev=>({...prev,[kind]:true}));
   const privacy = privacyCopy[lang];
   // Bind approval to the exact file list: adding or removing files requires re-confirmation.
   const attachmentKey = JSON.stringify(attachments.map(file => file.id));
@@ -766,10 +772,23 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
   // File Upload Handlers (Multimodal: Images, Video, Audio, Archives, Code & Docs)
   const handleFiles = async (files: FileList | File[]) => {
-    const fileArray = Array.from(files);
+    if(attachmentReadBusy.current){warnAttachment('limited');return;}
+    attachmentReadBusy.current=true;
+    const session=activeSessionId;
     const newAttachments: ChatAttachment[] = [];
-
-    for (const file of fileArray) {
+    // Inputs are reset by their change handlers; snapshot only the bounded candidate list.
+    const scanTruncated=files.length>500;
+    const candidates=Array.from({length:Math.min(files.length,500)},(_,index)=>files[index]);
+    let limited=false,protectedFile=false;
+    const append=(attachment:ChatAttachment)=>{
+      if(!canSendChatMessage(input,[...attachments,...newAttachments,attachment])){limited=true;return;}
+      newAttachments.push(attachment);
+    };
+    try {
+    // Do not create a giant array or read everything before applying the budget.
+    for(const file of candidates){
+      if(limited||currentAttachmentSession.current!==session||attachments.length+newAttachments.length>=CHAT_ATTACHMENT_COUNT){limited=true;break;}
+      if(credentialAttachmentPath(file.webkitRelativePath||file.name)){protectedFile=true;continue;}
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
       const isImg =
         file.type.startsWith('image/') ||
@@ -825,15 +844,15 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             const reader = new FileReader();
             reader.onload = () => resolve((reader.result as string) || '');
             reader.onerror = () => resolve('');
-            reader.readAsText(file);
+            reader.readAsText(file.slice(0,240_000));
           });
-          newAttachments.push({
+          append({
             id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
             name: file.name,
             type: 'file',
             mimeType,
             size: file.size,
-            textContent,
+            textContent: textContent ? boundedAttachmentText((file.size>240_000?'[Only an excerpt of this attachment is supplied.]\n':'')+textContent) : '[Attachment text is unavailable.]',
           });
           continue;
         } catch {
@@ -851,8 +870,9 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             reader.readAsDataURL(file);
           });
           const base64Data = dataUrl.split(',')[1] || '';
+          if(!base64Data)throw Error('Unreadable file');
 
-          newAttachments.push({
+          append({
             id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
             name: file.name,
             type: attachmentType,
@@ -862,8 +882,8 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             base64Data,
           });
         } catch (err) {
-          console.warn('Cannot read file as dataUrl:', file.name, err);
-          newAttachments.push({
+          console.warn('Cannot read attachment');
+          append({
             id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
             name: file.name,
             type: attachmentType,
@@ -873,7 +893,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         }
       } else {
         // Large file indicator
-        newAttachments.push({
+        append({
           id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           name: file.name,
           type: attachmentType,
@@ -884,7 +904,19 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
       }
     }
 
-    setAttachments((prev) => [...prev, ...newAttachments]);
+    if(currentAttachmentSession.current===session){
+      // A simultaneous attachment action cannot overrun the count or request budget.
+      setAttachments(prev=>{
+        const result=[...prev];
+        for(const attachment of newAttachments){
+          if(result.length<CHAT_ATTACHMENT_COUNT&&canSendChatMessage(input,[...result,attachment]))result.push(attachment);
+        }
+        return result;
+      });
+      if(protectedFile)warnAttachment('protected');
+      if(limited||scanTruncated)warnAttachment('limited');
+    }
+    } finally {attachmentReadBusy.current=false;}
   };
 
   // Folder & Directory Picker (Handles unzipped folders & project directories)
@@ -899,6 +931,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
           mode: 'read',
         });
         if (!dirHandle) return;
+        if(credentialAttachmentPath(dirHandle.name+'/placeholder')){warnAttachment('protected');return;}
 
         const folderName = dirHandle.name;
         if (folderName) {
@@ -911,32 +944,16 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
         }
 
         const collectedFiles: File[] = [];
-        const MAX_FILES = 25;
-
+        const MAX_FILES = CHAT_ATTACHMENT_COUNT;
+        let inspected=0,projectProtected=false,projectLimited=false;
         const scanDir = async (handle: any, currentPath = '', depth = 0) => {
-          if (depth > 4 || collectedFiles.length >= MAX_FILES) return;
+          if (depth > 4 || collectedFiles.length >= MAX_FILES || inspected>=2000){projectLimited=true;return;}
           for await (const entry of handle.values()) {
-            if (collectedFiles.length >= MAX_FILES) break;
-            const name = entry.name;
-            if (
-              name === 'node_modules' ||
-              name === '.git' ||
-              name === 'dist' ||
-              name === 'build' ||
-              name === '.next' ||
-              name === '.vscode' ||
-              name === '.idea' ||
-              name === '.gradle' ||
-              name === '__pycache__' ||
-              name === 'out' ||
-              name === 'target' ||
-              name.endsWith('.jar') ||
-              name.endsWith('.class') ||
-              name.endsWith('.apk') ||
-              name.endsWith('.bin')
-            ) {
-              continue;
-            }
+            if (collectedFiles.length >= MAX_FILES || inspected++>=2000){projectLimited=true;break;}
+            const name=entry.name;
+            const rel=currentPath?`${currentPath}/${name}`:name;
+            if(credentialAttachmentPath(rel+(entry.kind==='directory'?'/placeholder':''))){projectProtected=true;continue;}
+            if(skipProjectEntry(rel))continue;
             if (entry.kind === 'file') {
               try {
                 const file = await entry.getFile();
@@ -948,7 +965,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
                 });
                 collectedFiles.push(file);
               } catch (err) {
-                console.warn('Could not read file from directory:', name, err);
+                console.warn('Could not read directory attachment');
               }
             } else if (entry.kind === 'directory') {
               await scanDir(entry, currentPath ? `${currentPath}/${name}` : name, depth + 1);
@@ -958,13 +975,13 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
         await scanDir(dirHandle);
 
-        if (collectedFiles.length > 0) {
-          await handleFiles(collectedFiles);
-        }
+        if (collectedFiles.length > 0) await handleFiles(collectedFiles);
+        if(projectProtected)warnAttachment('protected');
+        if(projectLimited)warnAttachment('limited');
         return;
       } catch (err: any) {
         if (err?.name === 'AbortError') return; // User cancelled
-        console.warn('showDirectoryPicker error or not supported, trying input fallback:', err);
+        console.warn('Directory picker unavailable, trying file input fallback');
       }
     }
 
@@ -977,7 +994,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
   const handleProjectDirectorySelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const fileList = Array.from(files);
+    const fileList = files;
 
     const first = fileList[0];
     const relPath = (first as any).webkitRelativePath || '';
@@ -995,31 +1012,25 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     }
     handleSelectProject(folderName);
 
-    const relevantFiles = fileList.filter((f) => {
-      const p = ((f as any).webkitRelativePath || f.name).toLowerCase();
-      return (
-        !p.includes('node_modules/') &&
-        !p.includes('.git/') &&
-        !p.includes('dist/') &&
-        !p.includes('build/') &&
-        !p.includes('.next/') &&
-        !p.includes('.gradle/') &&
-        !p.includes('.idea/') &&
-        !p.includes('.vscode/') &&
-        !p.endsWith('.jar') &&
-        !p.endsWith('.class') &&
-        !p.endsWith('.apk')
-      );
-    });
-
-    await handleFiles(relevantFiles.slice(0, 25));
+    const relevantFiles: File[]=[];
+    let protectedFile=false,limited=false;
+    for(let i=0;i<Math.min(fileList.length,2000);i++){
+      const file=fileList[i],path=file.webkitRelativePath||file.name;
+      if(credentialAttachmentPath(path)){protectedFile=true;continue;}
+      if(skipProjectEntry(path))continue;
+      if(relevantFiles.length>=CHAT_ATTACHMENT_COUNT){limited=true;break;}
+      relevantFiles.push(file);
+    }
+    await handleFiles(relevantFiles);
+    if(protectedFile)warnAttachment('protected');
+    if(limited||fileList.length>2000)warnAttachment('limited');
     e.target.value = '';
   };
 
   const handleUniversalFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    const fileList = Array.from(files);
+    const fileList = files;
 
     const first = fileList[0];
     const projName = first.name.replace(/\.[^/.]+$/, '') || first.name;
@@ -1060,6 +1071,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
 
     setInput('');
     setAttachments([]);
+    setAttachmentNotice({});
     if (textareaRef.current) {
       textareaRef.current.style.height = '44px';
     }
@@ -2206,6 +2218,11 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             </label>
           </div>
         )}
+        {(attachmentNotice.protected||attachmentNotice.limited)&&<div role="status" className="px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          {attachmentNotice.protected&&<p>{({ug:'مەخپىي ئاچقۇچ ياكى پارول بولۇشى مۇمكىن ھۆججەتلەر قوشۇلمىدى. ئۇلارنى AI غا يوللىماڭ.',en:'Files likely to contain credentials were not attached. Do not send secrets to AI.',tr:'Kimlik bilgisi içerebilecek dosyalar eklenmedi. Gizli bilgileri yapay zekâya göndermeyin.',ar:'لم تُرفق الملفات التي قد تحتوي على بيانات اعتماد. لا ترسل الأسرار إلى الذكاء الاصطناعي.'})[lang]}</p>}
+          {attachmentNotice.limited&&<p>{({ug:'ھۆججەت سانى ياكى يوللاش ھەجىمى چېكىگە يەتتى. قالغىنىنى ئايرىم يوللاڭ.',en:'Attachment count or request size limit reached. Send remaining files separately.',tr:'Ek sayısı veya istek boyutu sınırına ulaşıldı. Kalan dosyaları ayrı gönderin.',ar:'تم بلوغ حد عدد المرفقات أو حجم الطلب. أرسل الملفات المتبقية منفصلة.'})[lang]}</p>}
+          <button type="button" className="underline" onClick={()=>setAttachmentNotice({})}>{({ug:'تاقاش',en:'Dismiss',tr:'Kapat',ar:'إغلاق'})[lang]}</button>
+        </div>}
         {chatInputError&&<p role="alert" className="px-3 py-2 text-xs text-red-600">{({ug:'ئۇچۇر ياكى قوشۇمچە ھۆججەت بەك چوڭ. كىچىكرەك بۆلۈپ يوللاڭ.',en:'Message or attachments are too large. Split them into smaller requests.',tr:'Mesaj veya ekler çok büyük. Daha küçük parçalara bölün.',ar:'الرسالة أو المرفقات كبيرة جدًا. قسّمها إلى أجزاء أصغر.'})[lang]}</p>}
         {/* Bottom Input Area Styled Exactly Matching User Photo */}
         <div className="chat-composer">
@@ -3039,7 +3056,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
       <GoogleDriveModal
         isOpen={isDriveModalOpen}
         onClose={() => setIsDriveModalOpen(false)}
-        onAttachDriveFile={(att) => setAttachments((prev) => [...prev, att])}
+        onAttachDriveFile={(att) => {if(attachmentReadBusy.current||attachments.length>=CHAT_ATTACHMENT_COUNT||!canSendChatMessage(input,[...attachments,att])){warnAttachment('limited');return;}if(credentialAttachmentPath(att.name)){warnAttachment('protected');return;}setAttachments(prev=>canSendChatMessage(input,[...prev,att])?[...prev,att]:prev);}}
         lang={lang}
       />
 

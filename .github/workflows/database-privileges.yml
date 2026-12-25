@@ -1,0 +1,48 @@
+name: Database privileges
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  storage-privileges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: intil_privilege_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d intil_privilege_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_CONTAINER: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations to an isolated synthetic database
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use the disposable service's own client; no network address or
+          # production secrets are supplied to the test.
+          local_psql() {
+            docker exec -i "$TEST_CONTAINER" psql -X -U postgres -d intil_privilege_test -v ON_ERROR_STOP=1 < "$1"
+          }
+          local_psql supabase/tests/roles-fixture.sql
+          for migration in supabase/migrations/*.sql; do
+            local_psql "$migration"
+          done
+          local_psql supabase/tests/storage-privileges.sql
+          for migration in supabase/migrations/*.sql; do
+            local_psql "$migration"
+          done
+          local_psql supabase/tests/storage-privileges.sql

@@ -1,4 +1,5 @@
 import type { ChatMessage, ChatAttachment } from '../types';
+import { boundedAttachmentText, credentialAttachmentPath } from './attachmentPolicy';
 
 export const CHAT_JSON_BYTES = 4*1024*1024;
 export const CHAT_FILE_BYTES = 2_600_000;
@@ -6,12 +7,13 @@ const mimes = new Set(['image/png','image/jpeg','image/webp','image/heic','image
 export const supportedChatMedia=(mime:unknown):boolean=>typeof mime==='string'&&mimes.has(mime.toLowerCase().split(';')[0].trim());
 
 function projectAttachment(a:ChatAttachment){
+  if(credentialAttachmentPath(a.name))return {name:'[Protected file omitted]',mimeType:'text/plain',type:'file' as const,textContent:'[Credential-like attachment was not supplied.]',base64Data:undefined};
   const name=a.name.slice(0,300);
   const mimeType=a.mimeType.slice(0,120);
   const allowed=!!a.base64Data&&a.base64Data.length<=3_750_000&&supportedChatMedia(mimeType);
   const original=a.textContent||'';
   const textContent=original.length>60000
-    ? '[Only an excerpt of this attachment is supplied.]\n'+original.slice(0,59940)
+    ? boundedAttachmentText(original)
     : original || (!allowed?'[Attachment content is unavailable. Only its file name is supplied.]':undefined);
   return {name,mimeType,type:a.type,textContent,...(allowed?{base64Data:a.base64Data}:{})};
 }
