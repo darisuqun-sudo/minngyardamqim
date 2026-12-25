@@ -1,7 +1,7 @@
 """Tool 6: preview/apply/undo, genuine dimensions, unsaved image recovery, gallery and cancel."""
-import base64,functools,http.server,io,json,os,threading
+import base64,functools,http.server,json,os,threading
 from pathlib import Path
-from PIL import Image
+from browser_fixture_image import solid_png, inspect_download_png
 from playwright.sync_api import sync_playwright,expect
 from browser_release_headers import ReleaseHeaderHandler
 ROOT=Path(__file__).resolve().parents[1]
@@ -10,8 +10,7 @@ class Quiet(ReleaseHeaderHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
-buffer=io.BytesIO();Image.new('RGBA',(64,64),(20,80,200,128)).save(buffer,format='PNG')
-raster='data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode()
+raster='data:image/png;base64,'+base64.b64encode(solid_png(64,64,(20,80,200,128))).decode()
 def setup(browser,lang='en',width=1440):
     ctx=browser.new_context(viewport={'width':width,'height':900},accept_downloads=True,service_workers='block')
     ctx.add_init_script(f"if(window===window.top)localStorage.setItem('app_lang','{lang}')")
@@ -57,7 +56,7 @@ try:
         name='fixture '+ratio.replace(':','x');generate(p,name,ratio)
         expect(p.locator('[data-image-dimensions]')).to_have_text(f'{dims[0]} × {dims[1]} px')
         with p.expect_download() as d:p.get_by_role('button',name='Download',exact=True).click()
-        image=Image.open(d.value.path());assert image.size==dims and image.mode=='RGBA' and image.getpixel((0,0))[3]==128
+        image=inspect_download_png(p,d.value.path(),dims);assert image['color_type']==6 and image['pixel'][3]==128
     assert len(saved(p))==4
     # Provider metadata mismatch cannot add a misleading gallery record.
     mode['value']='mismatch';editor.fill('mismatched result');p.get_by_role('button',name='Render Artwork Now').click()
@@ -79,7 +78,7 @@ try:
     mode['value']='good';generate(p,'unsaved fixture','16:9');assert len(saved(p))==4
     expect(p.get_by_role('button',name='Retry save',exact=True)).to_be_visible()
     with p.expect_download() as d:p.get_by_role('button',name='Download',exact=True).click()
-    assert Image.open(d.value.path()).size==(64,36)
+    inspect_download_png(p,d.value.path(),(64,36))
     p.evaluate('()=>{Storage.prototype.setItem=window.originalSet;}')
     p.get_by_role('button',name='Retry save',exact=True).click()
     p.wait_for_function("()=>(JSON.parse(localStorage.getItem('ai_smart_image_history')).length===5)")
