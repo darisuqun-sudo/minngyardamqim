@@ -15,7 +15,9 @@ function wav(samples) {
   h.writeUInt32LE(48000,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(samples.length,40);
   return Buffer.concat([h,samples]);
 }
-const audio=Buffer.from('mock final voice audio chunk').toString('base64');
+// Tiny synthetic silent containers; the provider response is mocked.
+const audio='GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAIeEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggFATbuMU6uEHFO7a1OsggII7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAWwAAAAAAABZUrmvlrgEAAAAAAABc14EBc8WI4J3P/x+gSV2cgQAitZyDdW5kiIEAhoZBX09QVVNWqoNjLqBWu4QExLQAg4EC4ZGfgQG1iEDXcAAAAAAAYmSBEGOik09wdXNIZWFkAQE4AcBdAAAAAAASVMNn/HNzn2PAgGfImUWjh0VOQ09ERVJEh4xMYXZmNjEuNy4xMDNzc9djwItjxYjgnc//H6BJXWfIokWjh0VOQ09ERVJEh5VMYXZjNjEuMTkuMTAxIGxpYm9wdXNnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjEwODAwMDAwMAAfQ7Z1wueBAKOHgQAAgNj//qOHgQAVgNj//qOHgQApgNj//qOHgQA9gNj//qOHgQBRgNj//qCQoYeBAGUA2P/+daKEAM3+YBxTu2uRu4+zgQC3iveBAfGCAcHwgQM=';
+const mp4Audio='AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAwptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAZAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACNXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAZAAAAAAAAAAAAAAAAQEAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQAAAGQAAAQAAAEAAAAAAa1tZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAF3AAAANYFXEAAAAAAAtaGRscgAAAAAAAAAAc291bgAAAAAAAAAAAAAAAFNvdW5kSGFuZGxlcgAAAAFYbWluZgAAABBzbWhkAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAEcc3RibAAAAGpzdHNkAAAAAAAAAAEAAABabXA0YQAAAAAAAAABAAAAAAAAAAAAAQAQAAAAAF3AAAAAAAA2ZXNkcwAAAAADgICAJQABAASAgIAXQBUAAAAAAQ2IAAAHOgWAgIAFEwhW5QAGgICAAQIAAAAgc3R0cwAAAAAAAAACAAAAAwAABAAAAAABAAABYAAAABxzdHNjAAAAAAAAAAEAAAABAAAABAAAAAEAAAAkc3RzegAAAAAAAAAAAAAABAAAABUAAAAEAAAABAAAAAQAAAAUc3RjbwAAAAAAAAABAAADNgAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAAAEAAAAAQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDMAAAAIZnJlZQAAACltZGF03gIATGF2YzYxLjE5LjEwMQACMEAOARggBwEYIAcBGCAH';
 globalThis.fetch=async (input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.hostname!=='generativelanguage.googleapis.com')throw new Error('Non-fixture provider traffic blocked.');
@@ -33,7 +35,7 @@ globalThis.fetch=async (input,init)=>{
     return Response.json({candidates:[{content:{role:'model',parts:[{inlineData:{mimeType:mode==='tts-raw'?'audio/L16;rate=24000':'audio/wav',data:bytes.toString('base64')}}]},finishReason:'STOP'}]});
   }
   const inline=data.contents.flatMap(c=>c.parts||[]).find(p=>p.inlineData)?.inlineData;
-  assert.equal(inline.data,audio,'provider receives exact base64 bytes, not a data URI');
+  assert.equal(inline.data,mode==='mp4'?mp4Audio:audio,'provider receives exact base64 bytes, not a data URI');
   assert.equal(inline.mimeType,mode==='mp4'?'audio/m4a':'audio/webm');
   calls.push(url.pathname);
   if(mode==='quota')return Response.json({error:{code:429,status:'RESOURCE_EXHAUSTED',message:'fixture quota'}},{status:429});
@@ -61,7 +63,7 @@ try{
   assert.equal(first.transcript,'ئەسسالامۇ ئەلەيكۇم Gemini','real mixed script retained');
   assert.equal(calls.length,1);
   await post({...valid,audioBase64:'data:audio/webm;codecs=opus;base64,'+audio},200);
-  mode='mp4';await post({...valid,mimeType:'audio/mp4'},200);
+  mode='mp4';await post({...valid,audioBase64:mp4Audio,mimeType:'audio/mp4'},200);
   assert.equal(calls.length,3);
   mode='empty';await post(valid,422,'NO_SPEECH');assert.equal(calls.length,4);
   mode='quota';await post(valid,429,'VOICE_RATE_LIMIT');assert.equal(calls.length,5,'no hidden SDK retry or model retry on quota');

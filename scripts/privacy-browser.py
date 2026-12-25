@@ -2,6 +2,7 @@
 import functools
 import http.server
 import os
+import re
 from pathlib import Path
 import threading
 from urllib.parse import urlsplit
@@ -59,7 +60,12 @@ try:
             picker = page.locator('#assistant-chat-container > input[type=file]').first
             send = page.locator('.chat-form button[type=submit]')
             draft.fill('Synthetic file for testing')
-            picker.set_input_files({'name':'fixture-one.txt','mimeType':'text/plain','buffer':b'public example only'})
+            picker.set_input_files([
+                {'name':'.env.local','mimeType':'text/plain','buffer':b'FAKE_TOKEN=SYNTHETIC_SECRET_NEVER_SEND'},
+                {'name':'fixture-one.txt','mimeType':'text/plain','buffer':b'public example only'},
+            ])
+            expect(page.locator('[role=status]').filter(has_text=({'en':'Files likely to contain credentials','ug':'مەخپىي ئاچقۇچ','tr':'Kimlik bilgisi','ar':'الملفات التي قد تحتوي'})[lang])).to_be_visible()
+            assert page.get_by_text('.env.local', exact=True).count() == 0
             consent = page.locator('#chat-attachment-consent')
             expect(consent).to_be_visible()
             expect(consent).not_to_be_checked()
@@ -75,9 +81,38 @@ try:
             send.click()
             page.wait_for_function("()=>(document.body.innerText.includes('Synthetic answer'))")
             assert len(calls) == 1 and len(calls[0]['messages'][-1]['attachments']) == 2
+            assert 'SYNTHETIC_SECRET_NEVER_SEND' not in str(calls)
+            assert '.env.local' not in str(calls)
             expect(consent).to_have_count(0)
             draft.fill('No attachment')
             expect(send).to_be_enabled()
+            if lang == 'en':
+                # Synthetic directory handles exercise the modern scanner before getFile.
+                page.evaluate('''() => {
+                    window.__credentialReads=0; window.__protectedDirReads=0;
+                    window.showDirectoryPicker=async()=>({name:'test-project',async *values(){
+                        yield {name:'.env.production',kind:'file',async getFile(){window.__credentialReads++;return new File(['SYNTHETIC_SECRET_NEVER_SEND'],'.env.production',{type:'text/plain'})}};
+                        yield {name:'.ssh',kind:'directory',async *values(){window.__protectedDirReads++;yield {name:'id_ed25519',kind:'file',async getFile(){window.__credentialReads++;return new File(['SYNTHETIC_SECRET_NEVER_SEND'],'id_ed25519')}}}};
+                        yield {name:'safe.ts',kind:'file',async getFile(){return new File(['export const example=42;'],'safe.ts',{type:'text/plain'})}};
+                    }});
+                }''')
+                page.locator('#chat-attach-plus-btn').click()
+                page.get_by_role('button',name=re.compile(r"^Open Folder")).click()
+                expect(page.get_by_text('safe.ts',exact=True)).to_be_visible()
+                assert page.evaluate('window.__credentialReads===0 && window.__protectedDirReads===0')
+                expect(consent).not_to_be_checked()
+                consent.check();send.click()
+                page.wait_for_function("() => document.querySelectorAll('.chat-turn').length>=4")
+                assert len(calls)==2 and len(calls[-1]['messages'][-1]['attachments'])==1
+                assert calls[-1]['messages'][-1]['attachments'][0]['name']=='safe.ts'
+                assert 'SYNTHETIC_SECRET_NEVER_SEND' not in str(calls)
+                # Repeated direct selections are bounded before transmission.
+                draft.fill('Count limit fixture')
+                picker.set_input_files([{'name':f'file-{i}.txt','mimeType':'text/plain','buffer':b'fixture only'} for i in range(26)])
+                expect(page.get_by_text('Attachment count or request size limit reached.',exact=False)).to_be_visible()
+                expect(page.get_by_text('file-24.txt',exact=True)).to_be_visible()
+                assert page.get_by_text('file-25.txt',exact=True).count()==0
+                assert len(calls)==2
             ctx.close()
             print(f'PASS privacy page, notice and file consent {lang}/{width}')
         browser.close()

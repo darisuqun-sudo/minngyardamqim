@@ -1,4 +1,5 @@
-import { supportedChatMedia } from "../src/utils/chatRequest";
+import { credentialAttachmentPath } from "../src/utils/attachmentPolicy";
+import {validateMediaBase64} from "./mediaValidation";
 export const PUBLIC_JSON_LIMIT = '512kb';
 export const MEDIA_JSON_LIMIT = '4mb';
 const mediaRoutes = new Set(['/api/chat','/api/transcribe-voice','/api/process-voice-memo']);
@@ -60,12 +61,11 @@ export function validChatRequest(v:unknown): boolean {
     if(!Array.isArray(m.attachments)||m.attachments.length>25)return false;
     for(const a of m.attachments){
       if(!record(a)||++totalAttachments>40||!optional(a,'name',300)||!optional(a,'type',32)||!optional(a,'mimeType',120)||!optional(a,'textContent',60000))return false;
+      if(typeof a.name==='string'&&credentialAttachmentPath(a.name))return false;
       totalText+=typeof a.textContent==='string'?a.textContent.length:0;
       if(a.base64Data!==undefined){
-        if(!supportedChatMedia(a.mimeType)||typeof a.base64Data!=='string')return false;
-        const b64=a.base64Data;
-        if(b64.length===0||b64.length>3_750_000||b64.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)||Buffer.from(b64,'base64').toString('base64')!==b64)return false;
-        totalBinary+=b64.length;
+        if(typeof a.base64Data!=='string'||totalBinary+a.base64Data.length>3_750_000||!validateMediaBase64(a.base64Data,a.mimeType))return false;
+        totalBinary+=a.base64Data.length;
       }
     }
   }

@@ -94,6 +94,19 @@ const audio={text:'fixture'};
 try {
   const a=await instance('a'), b=await instance('b');
   const c0=modelCalls;
+  const preflightCount=rpcRequests.length;
+  for(const [header,status] of [
+    [{'sec-fetch-site':'cross-site',origin:'https://other.example'},403],
+    [{'sec-fetch-site':'same-site',origin:'https://sibling.example'},403],
+    [{'content-type':'text/plain'},415],
+    [{'content-encoding':'gzip'},415],
+  ]){
+    const response=await req(a,'chat','POST',chat,header);
+    assert.equal(response.status,status);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+  }
+  assert.equal(rpcRequests.length,preflightCount,'invalid ingress does not consume shared quota');
+  assert.equal(modelCalls,c0);
   for(let i=0;i<durableAiLimits.text;i++) {
     const result=await req(i%2?a:b,'chat','POST',chat,{'x-real-ip':`192.0.2.${i+1}`,'x-vercel-forwarded-for':`192.0.2.${i+1}`});
     assert.equal(result.status,200);assert.match(await result.text(),/سىناق/);

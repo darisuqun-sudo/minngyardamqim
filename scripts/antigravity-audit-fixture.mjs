@@ -48,7 +48,7 @@ try{
  assert.equal(response.modelUsed,'gemini-3.8-flash');assert.equal(calls.at(-1).model,'gemini-3.8-flash');
  await post('/api/ai-tool',{toolType:'summarize',input:'fixture'},200);assert.equal(calls.at(-1).model,'gemini-3.1-flash-lite');
  mode='quota';const q=calls.length;await post('/api/generate-plan',{projectIdea:'fixture',model:'gemini-3.8-flash'},429);assert.equal(calls.length,q+1);
- mode='ok';const png='dGVzdA==';
+ mode='ok';const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0c8AAAAASUVORK5CYII=';
  const a={id:'a',type:'image',name:'fixture.png',size:4,mimeType:'image/png',base64Data:png,dataUrl:'data:image/png;base64,'+png};
  const message={id:'m',role:'user',content:'fixture',timestamp:'now',attachments:[a]};
  const body=chatRequestBody([message],undefined,'gemini-3.1-flash-lite');
