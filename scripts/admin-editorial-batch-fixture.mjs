@@ -103,6 +103,23 @@ try{
  assert.deepEqual(await (await req('/public-news')).json(),before);
  const machineHtml=renderToStaticMarkup(createElement(AdminEditorialBatches,{state:await get(),loadError:false,busy:false,onRefresh:()=>{},onAction:()=>{throw Error('SSR action');}}));
  assert.match(machineHtml,/كونا تەستىقلانمىغان ئارخىپ/);assert.match(machineHtml,/سىناق مەزمۇنى 40/);
+ // A full, valid batch above the old 16 KiB form parser limit must work.
+ const large=batch(['news','book','video'].flatMap(kind=>Array.from({length:6},(_,i)=>item(kind,100+i,{summary:'سىناق مەزمۇنى '.repeat(60).trim(),why:'سىناق '.repeat(50).trim()}))),'batch-20260102-telegram-large');
+ assert.ok(Buffer.byteLength(JSON.stringify(large))>16*1024);
+ assert.equal((await req(machine,'POST',large)).status,401);
+ assert.equal((await req(machine,'POST',large,undefined,auth)).status,200);
+ assert.equal((await req(machine,'POST',large,undefined,auth)).status,200);
+ const tooLarge={...large,items:[item('news',100,{summary:'a'.repeat(200000)})]};
+ assert.equal((await req(machine,'POST',tooLarge)).status,401);
+ assert.equal((await req(machine,'POST',tooLarge,undefined,auth)).status,413);
+ assert.deepEqual(await (await req('/public-news')).json(),before);
+ for(const [path,method,data] of [['/api/admin/session','GET',undefined],['/api/admin/overview','GET',undefined],['/api/admin/backup','GET',undefined],['/api/admin/logout','POST',undefined],['/api/admin/config','PUT',{...defaultSiteConfig}]]){
+   for(const h of [{'sec-fetch-site':'same-site'},{'sec-fetch-site':'cross-site'},{origin:'https://other.invalid'}])
+     assert.equal((await req(path,method,data,cookie,h)).status,403);
+ }
+ assert.equal((await req('/api/admin/config','PUT',{announcement:'a'.repeat(20000)})).status,401);
+ assert.equal((await req('/api/admin/config','PUT',{announcement:'a'.repeat(20000)},cookie)).status,413);
+ console.log('PASS admin authorization before parsing, exact origin and machine 16–192 KiB request boundary');
  delete process.env.TELEGRAM_EDITORIAL_IMPORT_KEY;
  console.log('PASS Telegram machine import: isolated key, production-only, approved-only, CAS, idempotent, no public writes');
  console.log('PASS private authenticated batch routes, strict 30-item validation, normalized duplicate protection, transactional CAS, confirmation, edit invalidation, prior drafts intact and no publication');
