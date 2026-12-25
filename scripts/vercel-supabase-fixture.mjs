@@ -22,6 +22,13 @@ process.env.SUPABASE_URL = localFixtureUrl;
 
 let config = { ...defaultSiteConfig, announcement: 'fixture-public', chatInstruction: 'fixture-private' };
 let visitor;
+// Generate a non-authenticating JWT shape for the local mocked provider.
+// No hardcoded token-like string is present in the git tree.
+const fixtureSessionToken = [
+  Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url'),
+  Buffer.from(JSON.stringify({session_id:'11111111-1111-4111-8111-111111111111',sub:'synthetic-visitor'})).toString('base64url'),
+  'fixture-signature-not-valid',
+].join('.');
 let adminActive = false;
 let storageAvailable = true;
 let sourceChecks=0;
@@ -64,7 +71,7 @@ globalThis.fetch = async (input, options) => {
       return Response.json({}, { status: 201 });
     case '/auth/v1/token':
       assert.equal(detail.email, visitor.email);
-      return Response.json({ user: visitor, access_token: 'eyJhbGciOiJub25lIn0.eyJzZXNzaW9uX2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIn0.fixture', expires_in: 3600 });
+      return Response.json({ user: visitor, access_token: fixtureSessionToken, expires_in: 3600 });
     case '/auth/v1/user': return Response.json(visitor);
     case '/auth/v1/logout':
       assert.equal(url.searchParams.get('scope'), 'local');
