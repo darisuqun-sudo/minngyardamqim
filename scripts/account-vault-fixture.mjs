@@ -161,7 +161,7 @@ try{
  }finally{paused.closeAllConnections();paused.close();process.env.VISITOR_VERIFIED_EMAIL_ENABLED=previous}
  console.log('PASS verified email signup/eight-digit OTP/login/recovery/reset with no cookie before password login, invalid/reused codes, auto-confirm rejection, old UUID and vault preserved.');
 }finally{server.closeAllConnections();server.close();globalThis.fetch=original}
-const source=await readFile('public/assets/account-vault-v4.js','utf8');
+const source=await readFile('public/assets/account-vault-v5.js','utf8');
 const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
 let quota=false,quotaAfter=null,oneShotAfter=null,writes=0;
 async function boot(reply,db=backing,onReload=()=>{}){

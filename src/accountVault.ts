@@ -10,6 +10,9 @@ type Vault={
   account():{username:string}|null;
   flush():Promise<boolean>;
   downloadEncrypted():Promise<void>;
+  canTransfer():boolean;
+  legacyCount():number;
+  transferIntoEmpty(kind:'copy'|'restore',raw?:string):Promise<BackupRestoreOutcome>;
   reload():Promise<boolean>;
   replaceBackupEntries(entries:BackupEntries):Promise<boolean>;
   restoreBackupEntries(entries:BackupEntries):Promise<BackupRestoreOutcome>;

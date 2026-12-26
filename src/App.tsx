@@ -536,26 +536,38 @@ function WorkspaceApp() {
     }
   }, [themeMode]);
 
+  // A first load of an empty signed-in vault must not populate it with UI
+  // defaults before the user chooses whether to restore or copy old records.
+  // Keep the existing guest and populated-account persistence unchanged.
+  const initiallyEmptyAccount=useRef(vault().canTransfer?.()??false);
+  const unpersistedDefaults=useRef(new Map<string,string>());
+  function persistWorkspaceValue(key:string,value:string){
+    if(initiallyEmptyAccount.current&&appStorage.getItem(key)===null){
+      if(!unpersistedDefaults.current.has(key)){unpersistedDefaults.current.set(key,value);return;}
+      if(unpersistedDefaults.current.get(key)===value)return;
+    }
+    appStorage.setItem(key,value);
+  }
   // Persist items
   useEffect(() => {
-    appStorage.setItem('app_chat_sessions', JSON.stringify(chatSessions));
+    persistWorkspaceValue('app_chat_sessions', JSON.stringify(chatSessions));
     if(vault().mode()==='guest')appStorage.setItem('app_chat_messages', JSON.stringify(messages));
   }, [chatSessions, messages]);
 
   useEffect(() => {
-    appStorage.setItem('app_active_session_id', activeSessionId);
+    persistWorkspaceValue('app_active_session_id', activeSessionId);
   }, [activeSessionId]);
 
   useEffect(() => {
-    appStorage.setItem('app_roadmap_phases', JSON.stringify(roadmapPhases));
+    persistWorkspaceValue('app_roadmap_phases', JSON.stringify(roadmapPhases));
   }, [roadmapPhases]);
 
   useEffect(() => {
-    appStorage.setItem('app_tasks', JSON.stringify(tasks));
+    persistWorkspaceValue('app_tasks', JSON.stringify(tasks));
   }, [tasks]);
 
   useEffect(() => {
-    appStorage.setItem('app_notes', JSON.stringify(notes));
+    persistWorkspaceValue('app_notes', JSON.stringify(notes));
   }, [notes]);
 
   // Automatically sync chat conversations to Notebooks / Notes (ھەر قېتىم پاراڭلاشقان پاراڭلارنى يېڭى خاتىرىلەرگە ئاپتوماتىك ساقلاش)
@@ -625,59 +637,59 @@ function WorkspaceApp() {
   }, [chatSessions, lang]);
 
   useEffect(() => {
-    appStorage.setItem('app_calendar_events', JSON.stringify(events));
+    persistWorkspaceValue('app_calendar_events', JSON.stringify(events));
   }, [events]);
 
   useEffect(() => {
-    appStorage.setItem('app_knowledge_docs', JSON.stringify(docs));
+    persistWorkspaceValue('app_knowledge_docs', JSON.stringify(docs));
   }, [docs]);
 
   useEffect(() => {
-    appStorage.setItem('app_project_blueprints', JSON.stringify(blueprints));
+    persistWorkspaceValue('app_project_blueprints', JSON.stringify(blueprints));
   }, [blueprints]);
 
   useEffect(() => {
-    appStorage.setItem('app_habits', JSON.stringify(habits));
+    persistWorkspaceValue('app_habits', JSON.stringify(habits));
   }, [habits]);
 
   useEffect(() => {
-    appStorage.setItem('app_transactions', JSON.stringify(transactions));
+    persistWorkspaceValue('app_transactions', JSON.stringify(transactions));
   }, [transactions]);
 
   useEffect(() => {
-    appStorage.setItem('app_budget_goals', JSON.stringify(budgetGoals));
+    persistWorkspaceValue('app_budget_goals', JSON.stringify(budgetGoals));
   }, [budgetGoals]);
 
   useEffect(() => {
-    appStorage.setItem('app_flashcard_decks', JSON.stringify(flashcardDecks));
+    persistWorkspaceValue('app_flashcard_decks', JSON.stringify(flashcardDecks));
   }, [flashcardDecks]);
 
   useEffect(() => {
-    appStorage.setItem('app_mind_maps', JSON.stringify(mindMaps));
+    persistWorkspaceValue('app_mind_maps', JSON.stringify(mindMaps));
   }, [mindMaps]);
 
   useEffect(() => {
-    appStorage.setItem('app_prompt_templates', JSON.stringify(promptTemplates));
+    persistWorkspaceValue('app_prompt_templates', JSON.stringify(promptTemplates));
   }, [promptTemplates]);
 
   useEffect(() => {
-    appStorage.setItem('app_standup_history', JSON.stringify(standupHistory));
+    persistWorkspaceValue('app_standup_history', JSON.stringify(standupHistory));
   }, [standupHistory]);
 
   useEffect(() => {
-    appStorage.setItem('app_voice_memos', JSON.stringify(voiceMemos));
+    persistWorkspaceValue('app_voice_memos', JSON.stringify(voiceMemos));
   }, [voiceMemos]);
 
   useEffect(() => {
-    appStorage.setItem('app_okr_goals', JSON.stringify(okrGoals));
+    persistWorkspaceValue('app_okr_goals', JSON.stringify(okrGoals));
   }, [okrGoals]);
 
   useEffect(() => {
-    appStorage.setItem('app_web_articles', JSON.stringify(webArticles));
+    persistWorkspaceValue('app_web_articles', JSON.stringify(webArticles));
   }, [webArticles]);
 
   useEffect(() => {
-    appStorage.setItem('app_morning_briefing', JSON.stringify(morningBriefing));
+    persistWorkspaceValue('app_morning_briefing', JSON.stringify(morningBriefing));
   }, [morningBriefing]);
 
   // AI Chat Handlers & Session Management

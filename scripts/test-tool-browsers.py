@@ -44,6 +44,7 @@ SCRIPTS = [
     "getting-started-browser.py",
     "phase6-polish-browser.py",
     "github-export-security-browser.py",
+    "account-welcome-browser.py",
 ]
 
 def main():
