@@ -1,5 +1,5 @@
 import { canSendChatMessage, CHAT_FILE_BYTES, supportedChatMedia } from '../utils/chatRequest';
-import { boundedAttachmentText, CHAT_ATTACHMENT_COUNT, credentialAttachmentPath, skipProjectEntry } from '../utils/attachmentPolicy';
+import { boundedAttachmentText, CHAT_ATTACHMENT_COUNT, credentialAttachmentPath, containsLikelyCredential, skipProjectEntry } from '../utils/attachmentPolicy';
 import { privacyCopy } from '../data/privacyCopy';
 import { accountStorage } from '../accountVault';
 import React, { useState, useRef, useEffect } from 'react';
@@ -781,6 +781,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
     const candidates=Array.from({length:Math.min(files.length,500)},(_,index)=>files[index]);
     let limited=false,protectedFile=false;
     const append=(attachment:ChatAttachment)=>{
+      if(credentialAttachmentPath(attachment.name)||containsLikelyCredential(attachment.name)||containsLikelyCredential(attachment.textContent||'')){protectedFile=true;return;}
       if(!canSendChatMessage(input,[...attachments,...newAttachments,attachment])){limited=true;return;}
       newAttachments.push(attachment);
     };
@@ -3056,7 +3057,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
       <GoogleDriveModal
         isOpen={isDriveModalOpen}
         onClose={() => setIsDriveModalOpen(false)}
-        onAttachDriveFile={(att) => {if(attachmentReadBusy.current||attachments.length>=CHAT_ATTACHMENT_COUNT||!canSendChatMessage(input,[...attachments,att])){warnAttachment('limited');return;}if(credentialAttachmentPath(att.name)){warnAttachment('protected');return;}setAttachments(prev=>canSendChatMessage(input,[...prev,att])?[...prev,att]:prev);}}
+        onAttachDriveFile={(att) => {if(attachmentReadBusy.current||attachments.length>=CHAT_ATTACHMENT_COUNT||!canSendChatMessage(input,[...attachments,att])){warnAttachment('limited');return;}if(credentialAttachmentPath(att.name)||containsLikelyCredential(att.name)||containsLikelyCredential(att.textContent||'')){warnAttachment('protected');return;}setAttachments(prev=>canSendChatMessage(input,[...prev,att])?[...prev,att]:prev);}}
         lang={lang}
       />
 

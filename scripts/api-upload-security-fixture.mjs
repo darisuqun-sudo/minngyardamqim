@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {gzipSync} from 'node:zlib';
 import {offlineFixtureEnv} from './offline-fixture-env.mjs';
-import {credentialAttachmentPath,skipProjectEntry,boundedAttachmentText} from '../src/utils/attachmentPolicy.ts';
+import {credentialAttachmentPath,skipProjectEntry,boundedAttachmentText,containsLikelyCredential} from '../src/utils/attachmentPolicy.ts';
 import {chatRequestBody,canSendChatMessage} from '../src/utils/chatRequest.ts';
 import {matchesMediaSignature,validateAudioInput} from '../server/mediaValidation.ts';
 import {aiRequestCategory} from '../server/durableAiRate.ts';
 import {readFile} from 'node:fs/promises';
 
-for(const name of ['.env','.ENV.local','src/.env.production','project/.aws/config','C:\\repo\\.ssh\\config','api/private.pem','client_secret_prod.json','project/.git/config','id_ed25519','keys/test.p12','.npmrc','token.json'])assert.ok(credentialAttachmentPath(name),name);
+for(const name of ['.env','.envrc','project/.envrc.local','infra/terraform.tfstate.backup','infra/.terraform/config.json','.ENV.local','src/.env.production','project/.aws/config','C:\\repo\\.ssh\\config','api/private.pem','client_secret_prod.json','project/.git/config','id_ed25519','keys/test.p12','.npmrc','token.json'])assert.ok(credentialAttachmentPath(name),name);
 for(const name of ['src/main.ts','readme.md','about.json','photo.png','audio.webm'])assert.equal(credentialAttachmentPath(name),false,name);
 assert.ok(skipProjectEntry('app/node_modules/example.js'));assert.ok(skipProjectEntry('app/.git/config'));assert.equal(skipProjectEntry('app/src/index.ts'),false);
 assert.ok(boundedAttachmentText('x'.repeat(70000)).startsWith('[Only an excerpt'));assert.equal(boundedAttachmentText('x'.repeat(70000)).length,60000);
@@ -16,6 +16,13 @@ const protectedAtt={id:'a',type:'file',name:'.env.local',mimeType:'text/plain',s
 const msg={id:'m',role:'user',content:'fixture',timestamp:'now',attachments:[protectedAtt]};
 const oldBody=chatRequestBody([msg],undefined,'gemini-3.1-flash-lite');
 assert.ok(oldBody);assert.doesNotMatch(oldBody,/SYNTHETIC_SECRET_NEVER_SEND|\.env\.local/);assert.match(oldBody,/Protected file omitted/);
+const providerCanaries=['sk'+'-proj-'+'x'.repeat(80),'sk'+'-ant-'+'x'.repeat(70),'AK'+'IA'+'X'.repeat(16),'xox'+'b-'+'x'.repeat(40),'sk'+'_live_'+'x'.repeat(30)];
+for(const canary of providerCanaries){
+ assert.ok(containsLikelyCredential(canary));
+ const hidden=chatRequestBody([{...msg,attachments:[{...protectedAtt,name:'ordinary.txt',textContent:canary}]}],undefined,'gemini-3.1-flash-lite');
+ assert.ok(hidden&&!hidden.includes(canary));assert.match(hidden,/Protected file omitted/);
+}
+assert.equal(containsLikelyCredential('Use YOUR_API_KEY and sk-example-placeholder in a guide'),false);
 const image='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0c8AAAAASUVORK5CYII=';
 const invalid=Buffer.from('<html>synthetic</html>').toString('base64');
 assert.equal(matchesMediaSignature(Buffer.from(image,'base64'),'image/png'),true);
@@ -61,6 +68,8 @@ try{
     {name:'private.pem',textContent:'SYNTHETIC_SECRET_NEVER_SEND',mimeType:'text/plain'},
     {name:'fake.pdf',mimeType:'application/pdf',base64Data:image},
  ])await post('/api/chat',withAttachment(att),400);
+ for(const canary of providerCanaries)await post('/api/chat',withAttachment({name:'ordinary.txt',textContent:canary,mimeType:'text/plain'}),400);
+ await post('/api/chat',withAttachment({name:'.envrc',textContent:'synthetic config: do not send',mimeType:'text/plain'}),400);
  for(const route of ['/api/transcribe-voice','/api/process-voice-memo']){
   await post(route,{audioBase64:invalid,mimeType:'audio/wav',language:'ug'},400);
   await post(route,{audioBase64:'data:audio/webm;base64,'+audio,mimeType:'audio/wav',language:'ug'},400);

@@ -1,4 +1,4 @@
-import { credentialAttachmentPath } from "../src/utils/attachmentPolicy";
+import { credentialAttachmentPath, containsLikelyCredential } from "../src/utils/attachmentPolicy";
 import {validateMediaBase64} from "./mediaValidation";
 export const PUBLIC_JSON_LIMIT = '512kb';
 export const MEDIA_JSON_LIMIT = '4mb';
@@ -61,7 +61,8 @@ export function validChatRequest(v:unknown): boolean {
     if(!Array.isArray(m.attachments)||m.attachments.length>25)return false;
     for(const a of m.attachments){
       if(!record(a)||++totalAttachments>40||!optional(a,'name',300)||!optional(a,'type',32)||!optional(a,'mimeType',120)||!optional(a,'textContent',60000))return false;
-      if(typeof a.name==='string'&&credentialAttachmentPath(a.name))return false;
+      if(typeof a.name==='string'&&(credentialAttachmentPath(a.name)||containsLikelyCredential(a.name)))return false;
+      if(typeof a.textContent==='string'&&containsLikelyCredential(a.textContent))return false;
       totalText+=typeof a.textContent==='string'?a.textContent.length:0;
       if(a.base64Data!==undefined){
         if(typeof a.base64Data!=='string'||totalBinary+a.base64Data.length>3_750_000||!validateMediaBase64(a.base64Data,a.mimeType))return false;
