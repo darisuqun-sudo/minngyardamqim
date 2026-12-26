@@ -62,10 +62,14 @@ try:
             draft.fill('Synthetic file for testing')
             picker.set_input_files([
                 {'name':'.env.local','mimeType':'text/plain','buffer':b'FAKE_TOKEN=SYNTHETIC_SECRET_NEVER_SEND'},
+                {'name':'.envrc','mimeType':'text/plain','buffer':b'fixture-only'},
+                {'name':'ordinary-secret.txt','mimeType':'text/plain','buffer':b'sk'+b'-proj-'+b'x'*80},
                 {'name':'fixture-one.txt','mimeType':'text/plain','buffer':b'public example only'},
             ])
             expect(page.locator('[role=status]').filter(has_text=({'en':'Files likely to contain credentials','ug':'مەخپىي ئاچقۇچ','tr':'Kimlik bilgisi','ar':'الملفات التي قد تحتوي'})[lang])).to_be_visible()
             assert page.get_by_text('.env.local', exact=True).count() == 0
+            assert page.get_by_text('.envrc', exact=True).count() == 0
+            assert page.get_by_text('ordinary-secret.txt', exact=True).count() == 0
             consent = page.locator('#chat-attachment-consent')
             expect(consent).to_be_visible()
             expect(consent).not_to_be_checked()
@@ -83,6 +87,8 @@ try:
             assert len(calls) == 1 and len(calls[0]['messages'][-1]['attachments']) == 2
             assert 'SYNTHETIC_SECRET_NEVER_SEND' not in str(calls)
             assert '.env.local' not in str(calls)
+            assert '.envrc' not in str(calls) and 'ordinary-secret.txt' not in str(calls)
+            assert ('sk'+'-proj-'+'x'*80) not in str(calls)
             expect(consent).to_have_count(0)
             draft.fill('No attachment')
             expect(send).to_be_enabled()
@@ -92,6 +98,7 @@ try:
                     window.__credentialReads=0; window.__protectedDirReads=0;
                     window.showDirectoryPicker=async()=>({name:'test-project',async *values(){
                         yield {name:'.env.production',kind:'file',async getFile(){window.__credentialReads++;return new File(['SYNTHETIC_SECRET_NEVER_SEND'],'.env.production',{type:'text/plain'})}};
+                        yield {name:'.envrc',kind:'file',async getFile(){window.__credentialReads++;return new File(['SYNTHETIC_SECRET_NEVER_SEND'],'.envrc',{type:'text/plain'})}};
                         yield {name:'.ssh',kind:'directory',async *values(){window.__protectedDirReads++;yield {name:'id_ed25519',kind:'file',async getFile(){window.__credentialReads++;return new File(['SYNTHETIC_SECRET_NEVER_SEND'],'id_ed25519')}}}};
                         yield {name:'safe.ts',kind:'file',async getFile(){return new File(['export const example=42;'],'safe.ts',{type:'text/plain'})}};
                     }});

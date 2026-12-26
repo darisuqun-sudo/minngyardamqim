@@ -1,6 +1,6 @@
 import { accountStorage } from '../accountVault';
 import { GitHubUser, GitHubRepo, GitHubPushPayload } from '../types';
-import { credentialAttachmentPath } from './attachmentPolicy';
+import { credentialAttachmentPath, containsLikelyCredential } from './attachmentPolicy';
 
 const TOKEN_STORAGE_KEY = 'ming_github_token';
 const USER_STORAGE_KEY = 'ming_github_user';
@@ -10,7 +10,7 @@ export const PROTECTED_GITHUB_EXPORT = 'Protected export: remove credentials bef
 // A narrow local guard against accidental credential publication. It is not
 // a complete secret scanner and never sends or logs matching strings.
 export function containsLikelyGitHubExportCredential(text: string): boolean {
-  return /AIza[\w-]{35}|\bAQ\.[A-Za-z0-9_-]{30,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}|\bsb_secret_[A-Za-z0-9_-]{20,}|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/.test(text);
+  return containsLikelyCredential(text);
 }
 function protectedExport(text:string, token:string):boolean {
   const key=token.trim();
