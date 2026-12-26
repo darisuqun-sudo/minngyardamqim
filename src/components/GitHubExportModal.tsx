@@ -31,6 +31,7 @@ import {
   pushCodeToGitHub,
   detectFileExtension,
   clearStoredGitHubData,
+  PROTECTED_GITHUB_EXPORT,
 } from '../utils/githubService';
 
 interface GitHubExportModalProps {
@@ -69,7 +70,19 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
   const [isCreatingNewRepo, setIsCreatingNewRepo] = useState<boolean>(false);
   const [newRepoName, setNewRepoName] = useState<string>('');
   const [newRepoDesc, setNewRepoDesc] = useState<string>('Created via Ming Yardamqim AI');
-  const [newRepoPrivate, setNewRepoPrivate] = useState<boolean>(false);
+  const [newRepoPrivate, setNewRepoPrivate] = useState<boolean>(true);
+  const protectedExportMessage = {
+    ug: 'بىخەتەرلىك ئۈچۈن ئېكسپورت توختىتىلدى. ئاچقۇچ ياكى مەخپىي ھۆججەتنى چىقىرىۋېتىپ قايتا سىناڭ.',
+    en: 'Export blocked for your security. Remove credentials or protected files and try again.',
+    tr: 'Güvenliğiniz için dışa aktarma engellendi. Kimlik bilgilerini veya korumalı dosyaları kaldırıp tekrar deneyin.',
+    ar: 'تم إيقاف التصدير لحمايتك. أزل بيانات الاعتماد أو الملفات المحمية وحاول مجددًا.',
+  }[lang];
+  const tokenSafetyMessage = {
+    ug: 'پەقەت تاللانغان ئامبارغا ھوقۇق بېرىدىغان، مۇددىتى چەكلىك Fine-grained token ئىشلىتىڭ. مېھمان ھالىتىدە زىيارەت كودى پەقەت بۇ بەتنىڭ ئىچكى ساقلىغۇچىسىدا تۇرىدۇ؛ ھېساباتقا كىرگەندە شىفىرلىق يەرلىك ساقلاش ئىشلىتىلىدۇ. مەخپىي ئاچقۇچنى ئامبارغا يۈكلىمەڭ.',
+    en: 'Use a short-lived fine-grained token limited to selected repositories. Guest authorization stays in this tab only; signed-in authorization uses encrypted local storage. Never commit credentials.',
+    tr: 'Yalnızca seçilen depolarla sınırlı, kısa süreli bir fine-grained token kullanın. Misafir yetkilendirmesi yalnızca bu sekmede kalır; oturum açıldığında şifreli yerel depolama kullanılır. Kimlik bilgilerini depoya göndermeyin.',
+    ar: 'استخدم رمزًا دقيق الصلاحيات ومحدود المدة للمستودعات المحددة فقط. يبقى تفويض الضيف في علامة التبويب هذه، ويستخدم الحساب تخزينًا محليًا مشفرًا. لا ترفع بيانات الاعتماد إلى المستودع.',
+  }[lang];
   const [isCreatingRepoLoading, setIsCreatingRepoLoading] = useState<boolean>(false);
 
   // Commit & Push State
@@ -104,7 +117,14 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
         loadRepos(savedToken, lastRepo);
       } else if (savedToken) {
         handleVerify(savedToken);
+      } else {
+        setCurrentUser(null);
+        setRepos([]);
+        setSelectedRepo('');
       }
+    } else {
+      setTokenInput('');
+      setShowToken(false);
     }
   }, [isOpen, language, suggestedFilename]);
 
@@ -112,16 +132,14 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
     setIsLoadingRepos(true);
     const res = await fetchUserRepos(token);
     setIsLoadingRepos(false);
-    if (res.success && res.repos.length > 0) {
+    if (res.success) {
       setRepos(res.repos);
-      if (selectName && res.repos.some((r) => r.name === selectName)) {
-        setSelectedRepo(selectName);
-        const match = res.repos.find((r) => r.name === selectName);
-        if (match?.default_branch) setBranch(match.default_branch);
-      } else {
-        setSelectedRepo(res.repos[0].name);
-        if (res.repos[0].default_branch) setBranch(res.repos[0].default_branch);
-      }
+      const match = res.repos.find(r => r.full_name === selectName);
+      setSelectedRepo(match?.full_name ?? '');
+      setBranch(match?.default_branch ?? 'main');
+    } else {
+      setRepos([]);
+      setSelectedRepo('');
     }
   };
 
@@ -143,6 +161,8 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
     setIsVerifying(false);
 
     if (res.success && res.user) {
+      setTokenInput('');
+      setShowToken(false);
       setCurrentUser(res.user);
       loadRepos(token);
     } else {
@@ -176,17 +196,19 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
     if (res.success && res.repo) {
       const updatedRepos = [res.repo, ...repos];
       setRepos(updatedRepos);
-      setSelectedRepo(res.repo.name);
+      setSelectedRepo(res.repo.full_name);
       setBranch(res.repo.default_branch || 'main');
       setIsCreatingNewRepo(false);
       setNewRepoName('');
     } else {
-      setPushError(res.error || 'Failed to create repository');
+      setPushError(res.error === PROTECTED_GITHUB_EXPORT ? protectedExportMessage : res.error || 'Failed to create repository');
     }
   };
 
   const handlePush = async () => {
-    if (!currentUser || !selectedRepo || !filePath.trim()) {
+    const destination = repos.find(r => r.full_name === selectedRepo);
+    const [owner, repo, extra] = destination?.full_name.split('/') ?? [];
+    if (!currentUser || !owner || !repo || extra !== undefined || !filePath.trim()) {
       setPushError(
         lang === 'ug'
           ? 'ئامبار نامى ۋە ھۆججەت يولىنى تولۇق كىرگۈزۈڭ'
@@ -199,8 +221,8 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
     setPushError(null);
 
     const res = await pushCodeToGitHub({
-      owner: currentUser.login,
-      repo: selectedRepo,
+      owner,
+      repo,
       path: filePath,
       content: code,
       message: commitMessage,
@@ -220,7 +242,7 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
       } catch {}
     } else {
       setPushError(
-        res.error ||
+        (res.error === PROTECTED_GITHUB_EXPORT ? protectedExportMessage : res.error) ||
           (lang === 'ug'
             ? 'گىتخوپقا يۈكلەشتە خاتالىق كۆرۈلدى'
             : 'Failed to push code to GitHub')
@@ -286,12 +308,10 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
                   </span>
                 </div>
                 <p className="text-indigo-800/80 dark:text-indigo-300/80 leading-relaxed">
-                  {lang === 'ug'
-                    ? 'كودلارنى گىتخوپقا بىخەتەر يۈكلەش ئۈچۈن، پەقەت `repo` ھوقۇقى بار كود (Token) كېرەك بولىدۇ. بۇ كود پەقەت ئۆزىڭىزنىڭ كومپيۇتېرىدا ساقلىنىدۇ.'
-                    : 'To securely push code to your repositories, generate a Personal Access Token with repo scope. Your token is stored safely in your local browser.'}
+                  {tokenSafetyMessage}
                 </p>
                 <a
-                  href="https://github.com/settings/tokens/new?scopes=repo&description=Ming+Yardamqim"
+                  href="https://github.com/settings/personal-access-tokens/new"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs shadow-xs transition-colors"
@@ -308,6 +328,9 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
                 <div className="relative">
                   <input
                     type={showToken ? 'text' : 'password'}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
@@ -439,7 +462,10 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => setIsCreatingNewRepo(!isCreatingNewRepo)}
+                        onClick={() => {
+                          if (!isCreatingNewRepo) setNewRepoPrivate(true);
+                          setIsCreatingNewRepo(!isCreatingNewRepo);
+                        }}
                         className="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer text-xs"
                       >
                         <Plus className="w-3 h-3" />
@@ -520,20 +546,17 @@ export const GitHubExportModal: React.FC<GitHubExportModalProps> = ({
                           value={selectedRepo}
                           onChange={(e) => {
                             setSelectedRepo(e.target.value);
-                            const match = repos.find((r) => r.name === e.target.value);
+                            const match = repos.find((r) => r.full_name === e.target.value);
                             if (match?.default_branch) setBranch(match.default_branch);
                           }}
                           className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                         >
-                          {repos.length === 0 ? (
-                            <option value="">{lang === 'ug' ? 'ئامبارلار تېپىلمىدى' : 'No repositories found'}</option>
-                          ) : (
-                            repos.map((r) => (
-                              <option key={r.id} value={r.name}>
-                                {r.name} {r.private ? '🔒' : '🌐'} ({r.default_branch})
-                              </option>
-                            ))
-                          )}
+                          <option value="">{repos.length ? (lang === 'ug' ? 'ئامبار تاللاڭ' : 'Select a repository') : (lang === 'ug' ? 'ئامبارلار تېپىلمىدى' : 'No repositories found')}</option>
+                          {repos.map((r) => (
+                            <option key={r.id} value={r.full_name}>
+                              {r.full_name} {r.private ? '🔒' : '🌐'} ({r.default_branch})
+                            </option>
+                          ))}
                         </select>
                       </div>
                     )}

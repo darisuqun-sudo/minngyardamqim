@@ -161,7 +161,7 @@ try{
  }finally{paused.closeAllConnections();paused.close();process.env.VISITOR_VERIFIED_EMAIL_ENABLED=previous}
  console.log('PASS verified email signup/eight-digit OTP/login/recovery/reset with no cookie before password login, invalid/reused codes, auto-confirm rejection, old UUID and vault preserved.');
 }finally{server.closeAllConnections();server.close();globalThis.fetch=original}
-const source=await readFile('public/assets/account-vault-v3.js','utf8');
+const source=await readFile('public/assets/account-vault-v4.js','utf8');
 const backing=new Map([['app_tasks','[{"id":"legacy","title":"old guest"}]'],['ming_github_token','private-guest-test-token']]);
 let quota=false,quotaAfter=null,oneShotAfter=null,writes=0;
 async function boot(reply,db=backing,onReload=()=>{}){
@@ -184,6 +184,14 @@ const a2=await boot(A);for(const name of names)assert.equal(a2.storage.getItem(n
 const b=await boot(B);for(const name of names)assert.equal(b.storage.getItem(name),null);
 b.storage.setItem('app_tasks','B private');assert.ok(await b.flush());assert.equal((await boot(A)).storage.getItem('app_tasks'),'A private app_tasks');
 const guest=await boot({configured:true,account:null});assert.equal(guest.mode(),'guest');assert.equal(guest.storage.getItem('app_tasks'),backing.get('app_tasks'));
+assert.equal(backing.has('ming_github_token'),false);
+const guestDisk=new Map([['ming_github_token','legacy plaintext fixture'],['app_tasks','[]']]);
+const guestTab=await boot({configured:true,account:null},guestDisk);
+assert.equal(guestTab.storage.getItem('ming_github_token'),null);assert.equal(guestDisk.has('ming_github_token'),false);
+guestTab.storage.setItem('ming_github_token','synthetic tab only');assert.equal(guestTab.storage.getItem('ming_github_token'),'synthetic tab only');
+assert.equal(guestDisk.has('ming_github_token'),false);assert.equal((await boot({configured:true,account:null},guestDisk)).storage.getItem('ming_github_token'),null);
+assert.equal(guestDisk.get('app_tasks'),'[]');guestTab.storage.removeItem('ming_github_token');assert.equal(guestTab.storage.getItem('ming_github_token'),null);
+console.log('PASS guest GitHub authorization is memory-only, legacy plaintext removed, ordinary records preserved and no crossover on reload');
 await boot(A);
 assert.equal((await boot('offline')).mode(),'locked');
 const key='intil-vault-v1:'+A.vault.scope+':app_tasks';
@@ -195,7 +203,7 @@ old.storage.setItem('app_tasks','stale tab');assert.equal(await old.flush(),fals
 const q=await boot(A);quota=true;q.storage.setItem('app_notes','unsaved');assert.equal(await q.flush(),false);quota=false;assert.equal(await q.flush(),true);assert.equal((await boot(A)).storage.getItem('app_notes'),'unsaved');
 const local=new Map([['app_tasks','[{"id":"legacy"}]'],['ming_github_token','never copy'],['ai-ustaz-pilot-v1','{"done":[1]}']]);
 const migrating=await boot(A,local);assert.equal(migrating.legacyCount(),2);assert.ok(await migrating.copyLegacy());
-assert.equal(migrating.storage.getItem('app_tasks'),local.get('app_tasks'));assert.equal(migrating.storage.getItem('ming_github_token'),null);assert.equal(migrating.storage.getItem('ai-ustaz-pilot-v1'),'{"done":[1]}');assert.equal(local.get('ming_github_token'),'never copy');
+assert.equal(migrating.storage.getItem('app_tasks'),local.get('app_tasks'));assert.equal(migrating.storage.getItem('ming_github_token'),null);assert.equal(migrating.storage.getItem('ai-ustaz-pilot-v1'),'{"done":[1]}');assert.equal(local.has('ming_github_token'),false);
 const archive=await (await boot(A)).exportEncrypted();
 assert.doesNotMatch(archive,/A private|newer tab|unsaved/);assert.ok(!archive.includes(A.vault.key));
 assert.ok(!archive.includes('ming_github_token'));
