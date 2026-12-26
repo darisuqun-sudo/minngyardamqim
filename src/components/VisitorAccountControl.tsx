@@ -1,6 +1,6 @@
 import { vault } from '../accountVault';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CircleUserRound, Eye, EyeOff, LogOut, X, Download } from 'lucide-react';
+import { CircleUserRound, Eye, EyeOff, LogOut, X, Download, Upload, Copy } from 'lucide-react';
 import { visitorAccountText } from '../data/visitorAccountCopy';
 import type { AppLanguage } from '../types';
 import { normalizeVisitorEmail, validateVisitorCredentials, validateVisitorEmailCredentials, type VisitorSession } from '../visitorAccount';
@@ -45,6 +45,35 @@ export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sid
   const [error,setError]=useState<keyof typeof accountErrors|null>(null),[notice,setNotice]=useState('');
   const [pending,setPending]=useState(false),[backupPending,setBackupPending]=useState(false),[backupError,setBackupError]=useState(false);
   const account=session?.account;
+  const [transferError,setTransferError]=useState(false);
+  const transferAvailable=Boolean(account&&vault().canTransfer?.());
+  const copyAvailable=transferAvailable&&vault().legacyCount()>0;
+  async function transfer(kind:'copy'|'restore',raw?:string){
+    setTransferError(false);
+    if(!vault().canTransfer?.()){setTransferError(true);return;}
+    const message=kind==='copy'?'Confirm these old local records belong to you. The originals will not be deleted.':'Restore this same-account encrypted backup into empty storage?';
+    if(!window.confirm(label(message)))return;
+    setBackupPending(true);dialog.current?.close();
+    try{
+      const outcome=await vault().transferIntoEmpty(kind,raw);
+      if(outcome==='rejected'){setTransferError(true);dialog.current?.showModal();}
+    }catch{setTransferError(true);dialog.current?.showModal();}
+    finally{setBackupPending(false)}
+  }
+  function pickEncryptedBackup(){
+    if(!vault().canTransfer?.()||!dialog.current){setTransferError(true);return;}
+    // Only attach the local chooser for an explicit action, never at sign-in.
+    dialog.current.querySelector('#visitor-encrypted-import')?.remove();
+    const input=document.createElement('input');input.id='visitor-encrypted-import';input.type='file';input.accept='.json,application/json';input.hidden=true;
+    input.addEventListener('cancel',()=>input.remove(),{once:true});
+    input.addEventListener('change',async()=>{
+      const file=input.files?.[0];input.remove();
+      if(!file)return;
+      try{if(file.size>20*1024*1024)throw Error('Backup too large');await transfer('restore',await file.text())}
+      catch{setTransferError(true)}
+    },{once:true});
+    dialog.current.append(input);input.click();
+  }
   const needsPassword=mode==='login'||mode==='register'||mode==='reset';
   const needsCode=mode==='confirm'||mode==='reset';
   const usernameInvalid=error==='invalid_username'||error==='invalid_email'||error==='email_not_username';
@@ -146,7 +175,12 @@ export function VisitorAccountControl({lang,sidebar=false}:{lang:AppLanguage;sid
         <button type="button" disabled={pending||backupPending||vault().mode()!=='account'} onClick={async()=>{setBackupError(false);setBackupPending(true);try{await vault().downloadEncrypted()}catch{setBackupError(true)}finally{setBackupPending(false)}}} className="workspace-header-action gap-2 px-3">
           <Download size={16} aria-hidden="true"/>{lang==='ug'?'شىفىرلانغان زاپاسنى چۈشۈرۈش':'Download encrypted backup'}
         </button>
-        <p className="text-xs text-[var(--workspace-muted)]">{lang==='ug'?'زاپاسنى باشقا تور كۆرگۈچتە مۇشۇ ھېسابات بىلەن كىرىپ، بوشلۇق قۇرۇق بولغاندا ئەسلىگە كەلتۈرەلەيسىز. باشقا مۇلازىمەتنىڭ ئاچقۇچى قوشۇلمايدۇ.':'Restore this archive only under the same account in a browser with empty account storage. Third-party credentials are excluded.'}</p>
+        <p className="text-xs text-[var(--workspace-muted)]">{label('Restore this archive only under the same account in a browser with empty account storage. Third-party credentials are excluded.')}</p>
+        {transferAvailable&&<div className="flex flex-col gap-2">
+          {copyAvailable&&<button id="visitor-copy-local-records" type="button" disabled={pending||backupPending} onClick={()=>void transfer('copy')} className="workspace-header-action gap-2 px-3 text-start"><Copy size={16} aria-hidden="true"/>{label('Copy my local records')}</button>}
+          <button id="visitor-restore-encrypted-backup" type="button" disabled={pending||backupPending} onClick={pickEncryptedBackup} className="workspace-header-action gap-2 px-3 text-start"><Upload size={16} aria-hidden="true"/>{label('Restore encrypted backup')}</button>
+        </div>}
+        {transferError&&<p role="alert" className="text-sm text-red-700 dark:text-red-300">{label('Transfer rejected. Check the account and backup file; existing records were not replaced.')}</p>}
         {backupError&&<p role="alert" className="text-red-700 text-sm">{lang==='ug'?'شىفىرلىق زاپاس ھاسىللاش مەغلۇپ بولدى. ساقلاش ھالىتىنى تەكشۈرۈڭ.':'Encrypted backup failed. Check storage and retry.'}</p>}
         <button type="button" disabled={pending||backupPending} onClick={()=>void submit('logout')} className="workspace-header-action gap-2 px-3"><LogOut size={16} aria-hidden="true"/>{label('Sign out')}</button>
       </div>:<form onSubmit={onSubmit} noValidate className="space-y-4" aria-busy={pending}>

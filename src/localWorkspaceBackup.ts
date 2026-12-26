@@ -33,7 +33,7 @@ const valid = (key: string, v: unknown) => {
 
 export type BackupEntries = ReadonlyArray<readonly [string, string]>;
 export const maxLocalBackupBytes = 16 * 1024 * 1024;
-// Match account-vault-v4.js per-record limit, before offering confirmation.
+// Match account-vault-v5.js per-record limit, before offering confirmation.
 const maxRecordBytes = 8 * 1024 * 1024;
 export function parseLocalBackup(raw: string): BackupEntries {
   if (new TextEncoder().encode(raw).byteLength > maxLocalBackupBytes) throw new Error('Backup too large');
