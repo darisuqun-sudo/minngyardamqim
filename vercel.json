@@ -77,11 +77,11 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-binWBdIE+OxRwZJXuqjt8wS0Oig2dK1BxAjInZq6Ec0=' 'sha256-9GoZDEjBz5qK+YX02qQsW4z2WGdCYRjPDkgbziQAq2g='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-do25OZG4wnyCNsvY4/XnL8emqE+o/CChBO+0TsKg1bI=' 'sha256-9GoZDEjBz5qK+YX02qQsW4z2WGdCYRjPDkgbziQAq2g='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' 'sha256-binWBdIE+OxRwZJXuqjt8wS0Oig2dK1BxAjInZq6Ec0=' 'sha256-9GoZDEjBz5qK+YX02qQsW4z2WGdCYRjPDkgbziQAq2g='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-do25OZG4wnyCNsvY4/XnL8emqE+o/CChBO+0TsKg1bI=' 'sha256-9GoZDEjBz5qK+YX02qQsW4z2WGdCYRjPDkgbziQAq2g='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
         }
       ]
     },

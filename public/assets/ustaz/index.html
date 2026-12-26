@@ -60,6 +60,7 @@
 .practice-workshop{margin-block:.65rem .85rem;padding:.8rem;border:1px solid #c5d7ef;border-radius:.7rem;background:#fff;min-width:0}
 .practice-workshop h3{margin-block:0 .25rem}
 .practice-workshop ol{margin:.4rem 0 .65rem;padding-inline-start:1.35rem}
+.practice-workshop bdi{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
 .practice-workshop li+li{margin-block-start:.25rem}
 .practice-workshop .muted{font-size:.88rem}
 .practice-workshop button{min-height:44px;max-width:100%;overflow-wrap:anywhere;margin-block:.4rem}
@@ -3563,18 +3564,36 @@ function spacingPanel(i,lesson,chapter){
 }
 
 
+
+// Isolate filenames and technical expressions so RTL prose cannot reorder them.
+function practiceText(tag,text,cls){
+ const el=make(tag,null,cls);
+ const technical=/[A-Za-z0-9\[(][A-Za-z0-9_.,%\/:+=×\[\]()'"\- ]*/g;
+ let cursor=0,match;
+ while((match=technical.exec(text))){
+   const token=match[0].trimEnd();
+   if(!/[A-Za-z0-9]/.test(token)&&token!=='[]')continue;
+   if(match.index>cursor)el.append(make('span',text.slice(cursor,match.index)));
+   const code=make('bdi',token);code.setAttribute('dir','ltr');el.append(code);
+   cursor=match.index+token.length;
+ }
+ if(cursor===0)el.textContent=text;
+ else if(cursor<text.length)el.append(make('span',text.slice(cursor)));
+ return el;
+}
+
 function practiceWorkshop(index,answer){
  const [steps,fields,check]=practicePlans[index];
  const panel=make('section',null,'practice-workshop');
  panel.id='practice-workshop';panel.dataset.practiceLesson=String(index+1);
  panel.setAttribute('aria-labelledby','practice-workshop-title');
  const heading=make('h3','مەشىق ئىش قەغىزى');heading.id='practice-workshop-title';
- const list=make('ol');steps.forEach(step=>list.append(make('li',step)));
+ const list=make('ol');steps.forEach(step=>list.append(practiceText('li',step)));
  const template=fields.map(field=>field+':\n').join('\n');
- const format=make('p','خاتىرىڭىزدا بولسۇن: '+fields.join(' · '),'muted');
+ const format=practiceText('p','خاتىرىڭىزدا بولسۇن: '+fields.join(' · '),'muted');
  const action=make('button','بوش مەشىقكە قېلىپ قوشۇش');action.id='practice-template';action.type='button';action.setAttribute('aria-controls','practice');
  const status=make('p',null,'muted practice-template-status');status.id='practice-template-status';status.setAttribute('role','status');
- const selfCheck=make('details',null,'practice-self-check');selfCheck.append(make('summary','خاتىرىڭىزنى ئۆزىڭىز تەكشۈرۈڭ'),make('p',check));
+ const selfCheck=make('details',null,'practice-self-check');selfCheck.append(make('summary','خاتىرىڭىزنى ئۆزىڭىز تەكشۈرۈڭ'),practiceText('p',check));
  const note=make('p','پەقەت ساختا ئۇچۇر ئىشلىتىڭ؛ پارول ياكى API ئاچقۇچىنى قوشماڭ. ئىجرا قىلالمىسىڭىز، ئىجرا قىلىنمىدى دەپ يېزىڭ. قېلىپلا قوشۇش نومۇر ياكى ئىلگىرىلەش ھېسابلانمايدۇ.','muted');
  const syncButton=()=>{action.disabled=answer.value!==''};
  action.onclick=()=>{

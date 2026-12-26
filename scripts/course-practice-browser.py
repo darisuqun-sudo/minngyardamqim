@@ -50,6 +50,15 @@ try:
     check.locator('summary').click();expect(check.locator('p')).to_be_visible();self_checks.add(check.locator('p').inner_text())
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,n)
     assert button.bounding_box()['height']>=44,(width,n)
+    for code in box.locator('bdi').all():
+     assert code.get_attribute('dir')=='ltr'
+     assert code.evaluate("el=>getComputedStyle(el).direction")=='ltr'
+    if n==9:expect(box.locator('bdi',has_text='09_first.py')).to_have_text('09_first.py')
+    if n==14:
+     expect(box.locator('details bdi',has_text='HTTP status is not 200')).to_have_text('HTTP status is not 200')
+     expect(box.locator('details bdi',has_text='Expected an items list')).to_have_text('Expected an items list')
+    if n==30:expect(box.locator('details bdi',has_text='0.2 × 10 + 0.8 × 30 = 26.0')).to_have_text('0.2 × 10 + 0.8 × 30 = 26.0')
+
     if n==1:
      expect(answer).to_have_value(SEED['drafts']['0']);expect(button).to_be_disabled()
     elif n==2:
