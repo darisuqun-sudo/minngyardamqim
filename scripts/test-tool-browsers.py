@@ -43,6 +43,7 @@ SCRIPTS = [
     "chat-reliability-browser.py",
     "getting-started-browser.py",
     "phase6-polish-browser.py",
+    "github-export-security-browser.py",
 ]
 
 def main():
