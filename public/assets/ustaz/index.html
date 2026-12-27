@@ -3771,6 +3771,13 @@ function render(focus){
  const quizTitle=make('h3','چۈشەنچىڭىزنى سىناڭ');quizTitle.id='quiz-title';quizTitle.tabIndex=-1;
  const jump=(text,id)=>{const button=make('button',text);button.type='button';button.onclick=()=>by(id)?.focus();return button};
  jumps.append(jump('مەشىققە ئۆتۈش','practice-area'),jump('سىناققا ئۆتۈش','quiz-title'));
+ if(location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'){
+  const feedback=make('a','بۇ دەرس ھەققىدە شەخسىي پىكىر','level-link');
+  feedback.href='/feedback.html#ug:lesson-'+(i+1);feedback.target='_blank';feedback.rel='noopener noreferrer';feedback.referrerPolicy='no-referrer';
+  feedback.onclick=event=>{if(navigator.onLine===false){event.preventDefault();const note=make('p','تور يوق. پىكىر يوللاش ئۈچۈن تورغا ئۇلىنىڭ.','muted');note.setAttribute('role','status');if(!jumps.querySelector?.('[role="status"]'))jumps.append(note);}};
+  jumps.append(feedback);
+ }
+
  if(by('learner-roadmap-title'))jumps.append(roadmapButton('ئۆگىنىش يول خەرىتىسى',()=>{by('learner-map').open=true;by('learning-roadmap').scrollIntoView?.({block:'start'});by('learner-roadmap-title').focus({preventScroll:true})}));
  if(state.active!==studyBookmark){const start=make('button','بۇ دەرستىن باشلاش');start.type='button';start.onclick=()=>selectLesson(i);jumps.append(start);}
  const duration=i<2?make('p','تەخمىنەن '+(i===0?'10–15':'15–20')+' مىنۇت · ئوقۇش، مەشىق ۋە سىناق','muted'):null;

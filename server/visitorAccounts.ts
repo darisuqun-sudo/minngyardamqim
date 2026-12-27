@@ -1,3 +1,4 @@
+import { feedbackEnabled, validFeedback, feedbackReceiptPattern } from '../src/feedback';
 import { createHash, createHmac } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { isIP } from 'node:net';
@@ -83,11 +84,11 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     if(typeof username!=='string'||username!==normalizeVisitorUsername(username)||user.email!==providerAddress(username))return null;
     return {username};
   }
-  async function provider(path: string, req: Request, body?: object, token?: string, method = body ? 'POST' : 'GET') {
+  async function provider(path: string, req: Request, body?: object, token?: string, method = body ? 'POST' : 'GET',forwardIp=true) {
     const headers = new Headers({ apikey: secret!, 'User-Agent': 'intil-visitor-accounts' });
     if (body) headers.set('Content-Type', 'application/json');
     if (token) headers.set('Authorization', `Bearer ${token}`);
-    if (req.ip && isIP(req.ip)) headers.set('Sb-Forwarded-For', req.ip);
+    if (forwardIp && req.ip && isIP(req.ip)) headers.set('Sb-Forwarded-For', req.ip);
     const response = await fetch(new URL(`/auth/v1/${path}`, project), {
       method, headers, body: body && JSON.stringify(body),
       redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(7000),
@@ -134,6 +135,52 @@ export function createVisitorAccounts(storage: SupabaseStore = createSupabaseSto
     return res.json({configured,account,vault:{scope:derive('scope'),key:derive('aes-gcm')}});
   }));
 
+  // Do not read vault/workspace data for feedback. Only validate the existing
+  // scoped visitor cookie with the provider; neither email nor IP is passed
+  // to the feedback store, and the auth-provider call does not forward IP.
+  async function feedbackIdentity(req:Request):Promise<string|undefined>{
+    const token=readToken(req);
+    if(!token||!hasScopedSession(token))return;
+    const {response,result}=await provider('user',req,undefined,token,'GET',false);
+    if(!response.ok&&response.status!==401&&response.status!==403)throw Error('Session unavailable');
+    if(!response.ok||!result||!publicAccount(result))return;
+    const id=result.id;
+    if(typeof id!=='string'||id==='00000000-0000-0000-0000-000000000000'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))throw Error('Invalid auth identity');
+    return id.toLowerCase();
+  }
+  router.get('/feedback/status',asyncRoute(async(req,res)=>{
+    if(!feedbackEnabled()||!configured)return res.status(503).json({code:'unavailable'});
+    return res.json({signedIn:Boolean(await feedbackIdentity(req))});
+  }));
+  router.post('/feedback',(req,res,next)=>{
+    if(!feedbackEnabled()||!configured)return res.status(503).json({code:'unavailable'});
+    if(!req.is('application/json')||!['','identity'].includes((req.get('content-encoding')??'').trim().toLowerCase()))
+      return res.status(415).json({code:'invalid'});
+    if(!readToken(req))return res.status(401).json({code:'sign_in_required'});
+    next();
+  },json({limit:'8kb',inflate:false}),asyncRoute(async(req,res)=>{
+    const nonce=req.get('x-feedback-attempt');
+    if(!validFeedback(req.body)||typeof nonce!=='string'||!/^[a-f0-9]{32}$/.test(nonce))
+      return res.status(400).json({code:'invalid'});
+    const id=await feedbackIdentity(req);
+    if(!id)return res.status(401).json({code:'sign_in_required'});
+    const keyed=(value:string)=>createHmac('sha256',Buffer.from(identityKey!,'hex')).update(value).digest('hex');
+    // Daily pseudonym, not stored on the feedback row. The DB atomically
+    // enforces 3/account and 100/site per UTC day independently of AI.
+    const bucket=keyed('intil:feedback:account:'+id+':'+new Date().toISOString().slice(0,10));
+    // Nonce remains unchanged on manual retry of the same preview. No user
+    // identifier in the receipt, nor does the nonce grant access to records.
+    const receipt=keyed('intil:feedback:receipt:'+nonce).slice(0,32);
+    const {category,location,message}=req.body;
+    const result=await storage.submitFeedback(receipt,bucket,category,location,message) as Record<string,unknown>;
+    if(result?.kind==='accepted'&&result.receipt===receipt&&feedbackReceiptPattern.test(receipt))
+      return res.status(201).json({receipt});
+    if(result?.kind==='limited'&&Number.isInteger(result.retryAfter as number)&&(result.retryAfter as number)>0&&(result.retryAfter as number)<=86400)
+      return res.set('Retry-After',String(result.retryAfter)).status(429).json({code:'rate_limited'});
+    if(result?.kind==='full')return res.status(503).json({code:'inbox_full'});
+    if(result?.kind==='conflict')return res.status(409).json({code:'conflict'});
+    throw Error('Invalid feedback storage receipt');
+  }));
   router.use(json({ limit: '2kb' }));
 
   const identityBucket=(action:string,identifier:string)=>createHmac('sha256',identityKey!).update(`intil:visitor:${action==='login'?'login-account':action==='confirm'||action==='reset'?'verify:'+action:'mail'}:${identifier}`).digest('hex');

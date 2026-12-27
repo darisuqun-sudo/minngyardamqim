@@ -1,3 +1,4 @@
+import type { FeedbackRow } from '../src/feedback';
 import type { SiteConfig } from '../src/siteConfig';
 
 type QuotaOutcome =
@@ -77,6 +78,13 @@ export function createSupabaseStore(expectedProjectRef?: string) {
     deleteSession: (token: string) => request<void>(`minng_admin_sessions?token_digest=eq.${encodeURIComponent(token)}`, { method: 'DELETE' }),
     takeLoginAttempt: (bucket: string) => rpc<number>('minng_take_login_attempt', { p_bucket: bucket }),
     clearLoginAttempts: (bucket: string) => request<void>(`minng_counters?counter_key=eq.${encodeURIComponent(`login:${bucket}`)}`, { method: 'DELETE' }),
+    submitFeedback: (receipt:string,bucket:string,category:string,location:string,message:string) =>
+      rpc<unknown>('minng_submit_feedback',{p_receipt:receipt,p_bucket:bucket,p_category:category,p_location:location,p_message:message}),
+    listFeedback: (offset:number) => request<FeedbackRow[]>(
+      'minng_feedback?select=receipt,category,location,message,created_at,reviewed&order=created_at.desc,receipt.desc&limit=51&offset='+offset),
+    markFeedbackReviewed: (receipt:string) => request<{receipt:string;reviewed:boolean}[]>(
+      'minng_feedback?receipt=eq.'+encodeURIComponent(receipt)+'&select=receipt,reviewed',
+      {method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({reviewed:true})}),
     takeGeminiCall: (bucket: string, minuteLimit: number, dailyLimit: number) => rpc<QuotaOutcome>('minng_take_gemini_call', {
       p_bucket: bucket,
       p_minute_limit: minuteLimit,

@@ -1553,6 +1553,7 @@ function WorkspaceApp() {
 
       {/* Footer */}
       {activeTab !== 'assistant' && <Footer
+        tab={activeTab}
         lang={lang}
       />}
     </div>

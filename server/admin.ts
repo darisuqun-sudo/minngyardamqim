@@ -1,3 +1,4 @@
+import {feedbackEnabled,feedbackReceiptPattern,validFeedbackRow} from '../src/feedback';
 import { readAdminBackup, type AdminBackup, type AdminBackupPreview } from '../src/adminBackup';
 import type { DurableAiReadiness } from './durableAiRate';
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -327,6 +328,27 @@ export function createSiteAdmin(options: {
   // own bearer check and parser above (not the 16 KiB admin form limit).
   router.use((req,res,next)=>['/batches','/backup/preview','/backup/restore'].includes(req.path.toLowerCase().replace(/\/+$/,''))&&req.method==='POST'?next():smallJson(req,res,next));
 
+  // Separate private inbox. Never returned from overview, public configuration,
+  // news exports, or admin backups. Preview cannot read or modify feedback.
+  router.get('/feedback',storageRoute(async(req,res)=>{
+    if(!storage?.configured||!feedbackEnabled())return res.status(503).json({error:'Feedback unavailable'});
+    const raw=req.query.page??'1';
+    if(typeof raw!=='string'||!/^([1-9]|[1-3][0-9]|40)$/.test(raw))return res.status(400).json({error:'Invalid page'});
+    const rows=await storage.listFeedback((Number(raw)-1)*50);
+    if(!Array.isArray(rows)||rows.length>51||!rows.every(validFeedbackRow))throw Error('Invalid feedback rows');
+    return res.json({records:rows.slice(0,50).map(({receipt,category,location,message,created_at,reviewed})=>({receipt,category,location,message,created_at,reviewed})),more:rows.length>50});
+  }));
+  router.post('/feedback/review',storageRoute(async(req,res)=>{
+    if(!storage?.configured||!feedbackEnabled())return res.status(503).json({error:'Feedback unavailable'});
+    if(!req.body||Object.keys(req.body).length!==2||req.body.confirm!==true||
+      typeof req.body.receipt!=='string'||!feedbackReceiptPattern.test(req.body.receipt))
+      return res.status(400).json({error:'Invalid feedback review'});
+    const rows=await storage.markFeedbackReviewed(req.body.receipt);
+    if(!Array.isArray(rows)||rows.length>1)throw Error('Invalid feedback review result');
+    if(!rows.length)return res.status(404).json({error:'Feedback not found'});
+    if(rows[0].receipt!==req.body.receipt||rows[0].reviewed!==true)throw Error('Invalid feedback review result');
+    return res.json({receipt:rows[0].receipt,reviewed:true});
+  }));
   router.post('/logout', storageRoute(async (req, res) => {
     const id = sessionId(req);
     if (id && storage) await storage.deleteSession(tokenDigest(id));
