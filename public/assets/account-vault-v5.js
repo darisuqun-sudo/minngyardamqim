@@ -12,7 +12,7 @@
     'app_web_articles','app_morning_briefing','app_mindfulness_journal','app_sync_snapshots',
     'app_webdav_url','app_webdav_user','ai_smart_image_history','gemini_saved_images',
     'gemini_user_projects','gemini_selected_project','assistant_auto_tts','ming_github_token',
-    'ming_github_user','ming_github_last_repo','ai-ustaz-pilot-v1','ustaz-project-notebook-v1'
+    'ming_github_user','ming_github_last_repo','ai-ustaz-pilot-v1','ustaz-project-notebook-v1','intil-prompt-course-v1'
   ]);
   const notTransferable = new Set(['ming_github_token','ming_github_user','ming_github_last_repo','app_webdav_url','app_webdav_user','app_sync_snapshots']);
   const plainKeys = new Set(['app_active_session_id','gemini_selected_model','gemini_selected_project','assistant_auto_tts']);

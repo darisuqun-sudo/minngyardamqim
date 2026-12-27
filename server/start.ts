@@ -12,6 +12,9 @@ async function start() {
     res.redirect(308, '/ustaz/learn' + (queryAt < 0 ? '' : req.originalUrl.slice(queryAt)));
   });
   app.get(/^\/ustaz\/learn$/, (_req, res) => res.sendFile(path.join(course, 'index.html')));
+  const prompts = path.join(path.dirname(course), 'prompt');
+  app.get(/^\/prompt\/learn$/, (_req, res) => res.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'").set('Content-Security-Policy-Report-Only', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'").set('Referrer-Policy','no-referrer').sendFile(path.join(prompts, 'index.html')));
+  app.get(/^\/prompt\/sw\.js$/, (_req, res) => res.set('Cache-Control','no-cache').sendFile(path.join(prompts, 'sw.js')));
   app.get(/^\/ustaz\/projects$/, (_req, res) => res.sendFile(path.join(course, 'projects.html')));
   app.get(/^\/ustaz\/(manifest\.webmanifest|sw\.js|icon-192\.png|icon-512\.png|progress-transfer\.js)$/, (req, res) => {
     const name = path.basename(req.path);

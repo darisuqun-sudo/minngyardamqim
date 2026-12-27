@@ -3257,6 +3257,7 @@ function renderRoadmap(){
    const projects=make('section',null,'learner-action'),link=make('a','ئەمەلىي تۈر مەركىزىنى ئېچىش','level-link');
    link.href='/ustaz/projects#starter-projects';link.id='starter-project-center';
    projects.append(make('h3','ئەمەلىي تۈر مەركىزى'),make('p','Python، RAG، Agent، يەرلىك تور ئەپ ۋە باھالاش ئۈچۈن بەش كىچىك تۈر.'),link);actions.append(projects);
+   const prompts=make('section',null,'learner-action'),promptLink=make('a','24 Prompt دەرسىنى ئېچىش','level-link');promptLink.href='/prompt/learn';prompts.append(make('h3','Prompt ئىنژىنىرلىقى'),make('p','نۆلدىن كەسپىي تۈرگىچە 24 ئەمەلىي دەرس.'),promptLink);actions.append(prompts);
  }
  const tabs=by('learner-tracks');clearChildren(tabs);
  summary.tracks.forEach((track,i)=>{

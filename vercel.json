@@ -44,6 +44,14 @@
       "destination": "/assets/ustaz/icon-512.png"
     },
     {
+      "source": "/prompt/learn",
+      "destination": "/assets/prompt/index.html"
+    },
+    {
+      "source": "/prompt/sw.js",
+      "destination": "/assets/prompt/sw.js"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
@@ -77,11 +85,11 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-6frRB2xDvMmyotsEMPyAfH74r5/GSEmNLqRBzYEAbzY=' 'sha256-fQfrVIHUq9WPhwlNBX6YTiv3c8IVSo7kApNRVGohmTM='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-m6CFsSDS9iC7L6U31dPNEAOy9l8RwvBhQ+O1YGZSaL8=' 'sha256-fQfrVIHUq9WPhwlNBX6YTiv3c8IVSo7kApNRVGohmTM='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' 'sha256-6frRB2xDvMmyotsEMPyAfH74r5/GSEmNLqRBzYEAbzY=' 'sha256-fQfrVIHUq9WPhwlNBX6YTiv3c8IVSo7kApNRVGohmTM='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-m6CFsSDS9iC7L6U31dPNEAOy9l8RwvBhQ+O1YGZSaL8=' 'sha256-fQfrVIHUq9WPhwlNBX6YTiv3c8IVSo7kApNRVGohmTM='; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
         }
       ]
     },
@@ -162,6 +170,49 @@
         {
           "key": "Cache-Control",
           "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/prompt/learn",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'"
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/assets/prompt/index.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'"
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/prompt/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }

@@ -44,6 +44,7 @@ SCRIPTS = [
     "course-portfolio-browser.py",
     "starter-projects-browser.py",
     "private-feedback-browser.py",
+    "prompt-course-browser.py",
     "chat-reliability-browser.py",
     "getting-started-browser.py",
     "phase6-polish-browser.py",
