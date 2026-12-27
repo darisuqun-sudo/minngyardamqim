@@ -1,0 +1,50 @@
+"""Synthetic study records: validate, deduplicate and summarize."""
+import json
+import sys
+import unittest
+
+SAMPLE = [
+    {"lesson": 1, "minutes": 15},
+    {"lesson": 2, "minutes": 20},
+    {"lesson": 1, "minutes": 15},
+    {"lesson": 3, "minutes": -4},
+]
+
+
+def summarize(records):
+    if not isinstance(records, list):
+        raise ValueError("expected a list")
+    seen = {}
+    rejected = 0
+    for row in records:
+        if not isinstance(row, dict):
+            rejected += 1
+            continue
+        lesson, minutes = row.get("lesson"), row.get("minutes")
+        if type(lesson) is not int or not 1 <= lesson <= 32 or type(minutes) is not int or not 1 <= minutes <= 180:
+            rejected += 1
+            continue
+        # First valid row for each lesson wins. Document this policy.
+        if lesson not in seen:
+            seen[lesson] = minutes
+    return {"lessons": len(seen), "minutes": sum(seen.values()), "rejected": rejected}
+
+
+class Tests(unittest.TestCase):
+    def test_sample(self):
+        self.assertEqual(summarize(SAMPLE), {"lessons": 2, "minutes": 35, "rejected": 1})
+
+    def test_empty(self):
+        self.assertEqual(summarize([]), {"lessons": 0, "minutes": 0, "rejected": 0})
+
+    def test_invalid(self):
+        self.assertEqual(summarize([{}, None, {"lesson": True, "minutes": 2}])["rejected"], 3)
+        with self.assertRaises(ValueError):
+            summarize({})
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        unittest.main(argv=[sys.argv[0]])
+    else:
+        print(json.dumps(summarize(SAMPLE), sort_keys=True))

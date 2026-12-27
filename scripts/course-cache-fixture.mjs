@@ -66,6 +66,12 @@ assert.ok(f.stored.has(notebook));
 assert.ok(f.stored.has('https://fixture.invalid/ustaz/progress-transfer.js'));
 assert.ok(f.stored.has('https://fixture.invalid/assets/account-vault-v5.js'));
 assert.ok(f.stored.has('https://fixture.invalid/assets/fonts/ukij-ekran-20110217.ttf'));
+for (const name of ['01_clean','02_evidence','03_approval','04_local_web','05_evaluate']){
+  const path='/assets/ustaz/starter/'+name+'.py.txt';
+  assert.ok(f.stored.has('https://fixture.invalid'+path));
+  assert.equal(await (await f.dispatch('fetch',path,{mode:'cors'})).text(),'asset');
+  assert.ok((await readFile('dist'+path,'utf8')).includes('unittest'));
+}
 assert.equal(f.dispatch('fetch', '/ustaz/learn/'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/unknown'), undefined);
 assert.equal(f.dispatch('fetch', '/ustaz/learn?test=1'), undefined);

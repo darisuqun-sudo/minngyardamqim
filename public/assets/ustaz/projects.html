@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI ئۇستاز | ئەمەلىي تۈر دەپتىرى</title>
 <style>
-:root{font-family:"UKIJ Ekran","Noto Sans Arabic",system-ui,sans-serif;color:#15312b;background:#edf5f1;color-scheme:light;line-height:1.7}
+@font-face{font-family:"UKIJ Ekran Web";src:url("/assets/fonts/ukij-ekran-20110217.ttf") format("truetype");font-display:swap}
+:root{font-family:"UKIJ Ekran Web","UKIJ Ekran","Noto Sans Arabic",system-ui,sans-serif;color:#15312b;background:#edf5f1;color-scheme:light;line-height:1.7}
 *{box-sizing:border-box}body{margin:0}main{width:min(960px,100%);margin:auto;padding:clamp(.85rem,3.5vw,2.25rem);display:grid;gap:1rem}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(1.5rem,5vw,2.25rem)}h2{font-size:1.25rem}h3{font-size:1.05rem}summary{cursor:pointer;font-weight:700}
 header,section{display:grid;gap:.7rem;background:#fff;border:1px solid #c9dbd2;border-radius:1rem;padding:clamp(.85rem,2.5vw,1.35rem);min-width:0}
@@ -16,15 +17,124 @@ button{font:inherit;font-weight:700;border-radius:.6rem;border:1px solid #277356
 :focus-visible{outline:3px solid #067e9a;outline-offset:3px}textarea{width:100%;min-width:0;display:block;border:1px solid #839e92;border-radius:.6rem;padding:.6rem;font:inherit;background:#fff;color:#182c22}
 textarea[dir=ltr]{font:normal .9rem/1.5 monospace}label{font-weight:700}select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;background:#fff;color:#183e31;border:1px solid #839e92;border-radius:.6rem;padding:.4rem .6rem;font:inherit}.status{background:#eef7f1;color:#194835;padding:.45rem .7rem;border-radius:.6rem;min-width:0;overflow-wrap:anywhere}.draft{padding:.7rem;border:1px dashed #4b8070;border-radius:.6rem;overflow-wrap:anywhere}
 ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:#1b694e}
+
+.starter-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;align-items:start}
+.starter-card{display:grid;gap:.6rem;border:1px solid #c9dbd2;background:#f6fbf8;padding:.9rem;border-radius:.8rem;min-width:0}
+.starter-card summary{min-height:44px;overflow-wrap:anywhere}
+.starter-card p,.starter-card li{overflow-wrap:anywhere}
+.starter-card code{direction:ltr;unicode-bidi:isolate;display:inline-block;font:normal .85rem/1.5 monospace;overflow-wrap:anywhere;max-width:100%}
+.starter-card pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#e5f0e9;padding:.65rem;border-radius:.5rem;margin:0;font:normal .85rem/1.5 monospace}
+.starter-card .download{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.35rem .8rem;background:#175540;color:white;border-radius:.6rem;font-weight:700;text-decoration:none;max-width:100%}
+.starter-card .level{font-weight:700;color:#165a43}
+.starter-card .links{display:flex;gap:.6rem;flex-wrap:wrap}
+.starter-card .links a{display:inline-flex;align-items:center;min-height:44px}
+#notebook-title{scroll-margin-top:1rem}
+@media(max-width:640px){.starter-list{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){
+ :root{color:#e7f5ed;background:#10241e;color-scheme:dark}
+ header,section{background:#17382e;color:#e7f5ed;border-color:#396253}
+ header{background:#143f34}a,.starter-card .level{color:#9be6c7}
+ small,.subtle{color:#b6d7c7}textarea,select{background:#102b23;color:#e7f5ed;border-color:#86a99a}
+ .starter-card{background:#102c24;border-color:#396253}.starter-card pre,.status{background:#213c32;color:#e7f5ed}
+ button.secondary{background:#295041;color:#e7f5ed}
+}
 </style>
 </head>
 <body>
 <main>
 <header>
 <a href="/ustaz/learn">← AI ئۇستاز دەرسلىرىگە قايتىش</a>
-<h1>ئەمەلىي تۈر دەپتىرى</h1>
-<p>16-دەرس تۈرى: خەۋەر مەنبەسىنى تەكشۈرۈش، تەكرارنى ئايرىش ۋە ئىنسان تەستىقىنى كۈتىدىغان Agent.</p>
+<h1>ئەمەلىي تۈر مەركىزى</h1>
+<p>بەش كىچىك تۈرنى قەدەممۇ قەدەم قۇرۇڭ، سىناڭ ۋە ئۆزىڭىزنىڭ نەتىجە دەلىلىنى توپلاڭ.</p>
+<a href="#notebook-title">16-دەرسنىڭ تۈر دەپتىرىگە بىۋاسىتە ئۆتۈش</a>
 </header>
+<section id="starter-projects" aria-labelledby="starter-title">
+<h2 id="starter-title">بەش كىچىك ئەمەلىي تۈر</h2>
+<p>تۈرنى توساقسىز كۆرەلەيسىز. كودنى چۈشۈرگەندىن كېيىن كومپيۇتېرىڭىزدا Python 3 بىلەن سىناڭ؛ تور، API ئاچقۇچى ياكى قوشۇمچە كۈتۈپخانا تەلەپ قىلىنمايدۇ. Windows تا python ئىشلىمىسە py نى ئىشلىتىپ بېقىڭ.</p>
+<p class="subtle">سىستېما سىزنىڭ كودىڭىزنى بۇ بەتتە ئىجرا قىلمايدۇ. مىساللار پەقەت ساختا سانلىق مەلۇماتنى ئىشلىتىدۇ. دەلىلنى ئۆزىڭىز دەرسنىڭ مەشىق خاتىرىسىگە يېزىپ، پورتفولىيوغا تاللاپ قوشۇڭ؛ بۇ تۈرلەر نومۇر ياكى تاماملىنىش ھالىتىنى ئۆزگەرتمەيدۇ.</p>
+<p id="starter-download-status" role="status" aria-live="polite"></p>
+<div class="starter-list">
+<details class="starter-card" id="starter-1">
+<summary><span class="level">1. باشلانغۇچ</span> · Python بىلەن سانلىق مەلۇمات تازىلاش</summary>
+<p>32 دەرسكە مۇناسىۋەتلىك ساختا ۋاقىت خاتىرىلىرىدىن توغرا سانلىق مەلۇماتنى ھېسابلايدىغان پروگرامما.</p>
+<p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-9">9-دەرس</a> <a href="/ustaz/learn#browse-11">11-دەرس</a> <a href="/ustaz/learn#browse-12">12-دەرس</a></div>
+<p><strong>قەدەملىرى:</strong></p><ol><li>ھەر بىر قۇرنىڭ دەرس نومۇرى ۋە مىنۇتىنى تەكشۈرۈڭ.</li><li>تەكرار قۇرنى بىر قېتىملا ھېسابلاش قائىدىسىنى ئوقۇڭ.</li><li>مىسالنى ئىجرا قىلىڭ؛ خاتا قۇر، بوش تىزىملىك ۋە باشقا تەكرار قۇر قوشۇپ سىناڭ.</li></ol>
+<a class="download" href="/assets/ustaz/starter/01_clean.py.txt" download="01_clean.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">01_clean.py</bdi></a>
+<p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 01_clean.py
+python 01_clean.py --test</pre>
+<p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>{&quot;lessons&quot;: 2, &quot;minutes&quot;: 35, &quot;rejected&quot;: 1}
+Ran 3 tests ... OK</pre>
+<p><strong>خاتا ئەھۋال سىنىقى:</strong> بوش تىزىملىك 0 نەتىجە، خاتا قۇر رەت قىلىنىشى كېرەك.</p>
+<p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> ئۆزگەرتكەن كودىڭىز، نەتىجە ۋە خاتا قۇرنى قانداق رەت قىلغانلىقىڭىز.</p>
+<div class="links"><a href="/ustaz/learn#practice-preview-12">12-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
+</details>
+<details class="starter-card" id="starter-2">
+<summary><span class="level">2. ئوتتۇرا</span> · مەنبە ئىزدەش بىلەن RAG ئاساسى</summary>
+<p>ساختا مەنبەلەردىن دەلىل ۋە قۇر نومۇرىنى قايتۇرىدىغان ئىزدەش پروگراممىسى. بۇ پەقەت ئىزدەش، تىل مودېلى ئەمەس.</p>
+<p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-7">7-دەرس</a> <a href="/ustaz/learn#browse-19">19-دەرس</a> <a href="/ustaz/learn#browse-20">20-دەرس</a> <a href="/ustaz/learn#browse-21">21-دەرس</a></div>
+<p><strong>قەدەملىرى:</strong></p><ol><li>ئۈچ قۇر مەنبەنى ئوقۇڭ.</li><li>بىر سوئالنىڭ تېمىسى بىلەن مەنبە قۇرىنى سېلىشتۇرۇڭ.</li><li>مەنبە يوق ۋە ئىككى مەنبە زىت كەلگەن ئەھۋالنى سىناڭ؛ يېڭى مەنبە قوشۇڭ.</li></ol>
+<a class="download" href="/assets/ustaz/starter/02_evidence.py.txt" download="02_evidence.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">02_evidence.py</bdi></a>
+<p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 02_evidence.py
+python 02_evidence.py --test</pre>
+<p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>library {'status': 'supported', 'sources': [(1, 'The library opens at 09:00.')]}
+cafe {'status': 'missing', 'sources': []}
+Ran 3 tests ... OK</pre>
+<p><strong>خاتا ئەھۋال سىنىقى:</strong> دەلىل يوق بولسا <bdi dir="ltr">missing</bdi>، زىت بولسا <bdi dir="ltr">conflict</bdi>؛ جاۋابنى توقۇپ چىقارمايدۇ.</p>
+<p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> مەنبە قۇر نومۇرى، زىت دەلىل ۋە سىناق نەتىجىسى.</p>
+<div class="links"><a href="/ustaz/learn#practice-preview-21">21-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
+</details>
+<details class="starter-card" id="starter-3">
+<summary><span class="level">3. ئوتتۇرا</span> · ئىنسان تەستىقىنى كۈتىدىغان Agent</summary>
+<p>ھېچقانداق ھەقىقىي ئەۋەتىش ياكى تورغا يوللاش قىلمايدىغان، يەرلىك تەستىق سىستېمىسى.</p>
+<p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-8">8-دەرس</a> <a href="/ustaz/learn#browse-15">15-دەرس</a> <a href="/ustaz/learn#browse-16">16-دەرس</a> <a href="/ustaz/learn#browse-22">22-دەرس</a></div>
+<p><strong>قەدەملىرى:</strong></p><ol><li>لايىھە يېزىڭ؛ تەستىقسىز مەشغۇلاتنىڭ توسۇلۇشىنى سىناڭ.</li><li>شۇ نەشرنى تەستىقلاپ، پەقەت يەرلىك نەتىجىنى كۆرۈڭ.</li><li>لايىھەنى ئۆزگەرتكەندە بۇرۇنقى تەستىق بىكار بولۇش ۋە تەكرار ئىجرا توسۇلۇشنى سىناڭ.</li></ol>
+<a class="download" href="/assets/ustaz/starter/03_approval.py.txt" download="03_approval.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">03_approval.py</bdi></a>
+<p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 03_approval.py
+python 03_approval.py --test</pre>
+<p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>blocked
+local receipt
+already simulated
+Ran 3 tests ... OK</pre>
+<p><strong>خاتا ئەھۋال سىنىقى:</strong> كونا نەشرنىڭ تەستىقى قوبۇل قىلىنمايدۇ؛ بوش لايىھە رەت قىلىنىدۇ.</p>
+<p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> تەستىقسىز، تەستىقلانغان ۋە تەكرار مەشغۇلات نەتىجىلىرى.</p>
+<div class="links"><a href="/ustaz/learn#practice-preview-22">22-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
+</details>
+<details class="starter-card" id="starter-4">
+<summary><span class="level">4. يۇقىرى</span> · يەرلىك AI تور ئەپ ئۈلگىسى</summary>
+<p>توركۆرگۈچتە ئېچىلىدىغان يەرلىك ئەپ. جاۋابنى پەقەت بېكىتىلگەن قائىدە بېرىدۇ؛ ھەقىقىي AI مودېلى يوق، API ئاچقۇچى كېرەك ئەمەس.</p>
+<p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-25">25-دەرس</a> <a href="/ustaz/learn#browse-26">26-دەرس</a> <a href="/ustaz/learn#browse-27">27-دەرس</a></div>
+<p><strong>قەدەملىرى:</strong></p><ol><li>ئاۋۋال ئاپتوماتىك سىناقنى ئىجرا قىلىڭ.</li><li>يەرلىك مۇلازىمېتىرنى قوزغىتىپ، توركۆرگۈچتە <bdi dir="ltr">http://127.0.0.1:8765/</bdi> نى ئېچىڭ.</li><li>Python ۋە RAG نى يېزىپ، نامەلۇم تېما ۋە بوش كىرگۈزۈشنى سىناڭ؛ ئاخىرىدا Ctrl+C بىلەن توختىتىڭ.</li></ol>
+<a class="download" href="/assets/ustaz/starter/04_local_web.py.txt" download="04_local_web.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">04_local_web.py</bdi></a>
+<p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 04_local_web.py --test
+python 04_local_web.py --serve</pre>
+<p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>Python → Practice a list.
+RAG → Check a source.
+Ran 2 tests ... OK</pre>
+<p><strong>خاتا ئەھۋال سىنىقى:</strong> بوش تېما <bdi dir="ltr">Enter a topic.</bdi> (تېما يېزىڭ)؛ نامەلۇم تېما <bdi dir="ltr">No matching rule.</bdi> (ماس قائىدە يوق)؛ 120 ھەرپتىن ئۇزۇن تېما <bdi dir="ltr">Topic too long.</bdi> (تېما بەك ئۇزۇن).</p>
+<p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> يەرلىك بەتنىڭ نەتىجىسى ۋە سىناق خاتىرىسى؛ پەقەت ساختا مەزمۇن ئىشلىتىڭ.</p>
+<div class="links"><a href="/ustaz/learn#practice-preview-27">27-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
+</details>
+<details class="starter-card" id="starter-5">
+<summary><span class="level">5. يۇقىرى</span> · ئىككى ئىزدەش ئۇسۇلىنى باھالاش</summary>
+<p>سەككىز ساختا مىسالدا ئىككى ئاددىي قائىدىنىڭ توغرىلىق نىسبىتى ۋە مەغلۇپ بولغان مىساللىرىنى سېلىشتۇرۇش.</p>
+<p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-18">18-دەرس</a> <a href="/ustaz/learn#browse-30">30-دەرس</a> <a href="/ustaz/learn#browse-31">31-دەرس</a> <a href="/ustaz/learn#browse-32">32-دەرس</a></div>
+<p><strong>قەدەملىرى:</strong></p><ol><li>سەككىز مىسالنىڭ مۆلچەرلەنگەن جاۋابىنى تەكشۈرۈڭ.</li><li>ئىككى ئىزدەش ئۇسۇلىنى ئىجرا قىلىپ، توغرا سان ۋە خاتالىقلارنى خاتىرىلەڭ.</li><li>يېڭى قىيىن مىسال قوشۇپ قايتا سىناڭ؛ نېمە ئۈچۈن بۇ كىچىك سىناق ئومۇمىي مودېل سۈپىتىنى ئىسپاتلىمايدۇ؟</li></ol>
+<a class="download" href="/assets/ustaz/starter/05_evaluate.py.txt" download="05_evaluate.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">05_evaluate.py</bdi></a>
+<p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 05_evaluate.py
+python 05_evaluate.py --test</pre>
+<p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>exact 5/8 [(' Python ', 'python', None), ('RAG', 'rag', None), ('Agent', 'agent', None)]
+normalized 8/8 []
+Ran 3 tests ... OK</pre>
+<p><strong>خاتا ئەھۋال سىنىقى:</strong> بوش سىناق توپلىمى رەت قىلىنىدۇ؛ خاتا مىساللار يوشۇرۇلمايدۇ.</p>
+<p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> ئىككى ئۇسۇلنىڭ نىسبىتى، مەغلۇپ بولغان مىساللار ۋە چەكلىمىسى.</p>
+<div class="links"><a href="/ustaz/learn#practice-preview-32">32-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
+</details>
+</div>
+</section>
+<section aria-labelledby="notebook-title">
+<h2 id="notebook-title">16-دەرس: ئەمەلىي تۈر دەپتىرى</h2>
+<p>خەۋەر مەنبەسىنى تەكشۈرۈش، تەكرارنى ئايرىش ۋە ئىنسان تەستىقىنى كۈتىدىغان Agent.</p>
+</section>
 <section aria-labelledby="project-state">
 <h2 id="project-state">تۈرنىڭ ئىلگىرىلىشى</h2>
 <progress id="progress" aria-label="تاماملانغان باسقۇچ" max="4" value="0"></progress>
@@ -72,6 +182,27 @@ ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+// Download only the five public, fixed, same-origin starter files on request.
+for(const link of document.querySelectorAll('.starter-card .download')){
+ link.addEventListener('click',async event=>{
+  event.preventDefault();
+  const status=$('starter-download-status');
+  status.textContent='ھۆججەت تەييارلىنىۋاتىدۇ…';
+  try{
+   const url=new URL(link.href,location.href);
+   const filename=link.getAttribute('download');
+   if(url.origin!==location.origin||!/^0[1-5]_[a-z_]+\.py$/.test(filename)||url.pathname!=='/assets/ustaz/starter/'+filename+'.txt')throw Error('invalid starter');
+   const response=await fetch(url,{credentials:'omit',redirect:'error'});
+   if(!response.ok||!response.headers.get('content-type')?.includes('text/plain'))throw Error('unavailable starter');
+   const source=await response.text();
+   if(!source||source.length>20000)throw Error('invalid size');
+   const blob=URL.createObjectURL(new Blob([source],{type:'text/plain;charset=utf-8'}));
+   const a=document.createElement('a');a.href=blob;a.download=filename;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(blob),1000);
+   status.textContent='ھۆججەت چۈشۈرۈشكە تەييارلاندى: '+filename;
+  }catch{status.textContent='ھۆججەت چۈشمىدى. تورغا ئۇلىنىپ قايتا سىناڭ.';}
+ });
+}
 const KEY = 'ustaz-project-notebook-v1';
 const projectVault=window.IntilAccountVault;
 const projectStorage=projectVault?.storage||localStorage;

@@ -1,0 +1,59 @@
+"""Compare two deterministic retrieval rules on synthetic labeled examples."""
+import sys
+import unittest
+
+CASES = [
+    ("python", "python"),
+    (" Python ", "python"),
+    ("rag", "rag"),
+    ("RAG", "rag"),
+    ("agent", "agent"),
+    ("Agent", "agent"),
+    ("", None),
+    ("unknown", None),
+]
+TOPICS = {"python", "rag", "agent"}
+
+
+def exact(text):
+    return text if text in TOPICS else None
+
+
+def normalized(text):
+    text = text.strip().casefold()
+    return text if text in TOPICS else None
+
+
+def evaluate(method, cases):
+    if not cases:
+        raise ValueError("no examples")
+    correct, failures = 0, []
+    for text, expected in cases:
+        actual = method(text)
+        if actual == expected:
+            correct += 1
+        else:
+            failures.append((text, expected, actual))
+    return correct, len(cases), failures
+
+
+class Tests(unittest.TestCase):
+    def test_comparison(self):
+        self.assertEqual(evaluate(exact, CASES)[:2], (5, 8))
+        self.assertEqual(evaluate(normalized, CASES)[:2], (8, 8))
+
+    def test_no_cases(self):
+        with self.assertRaises(ValueError):
+            evaluate(exact, [])
+
+    def test_failures_visible(self):
+        self.assertEqual(len(evaluate(exact, CASES)[2]), 3)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        unittest.main(argv=[sys.argv[0]])
+    else:
+        for method in (exact, normalized):
+            correct, total, failures = evaluate(method, CASES)
+            print(method.__name__, f"{correct}/{total}", failures)
