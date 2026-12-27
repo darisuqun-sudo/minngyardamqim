@@ -80,7 +80,9 @@ jobs:
             local_psql "$migration"
           done
           local_psql supabase/tests/storage-privileges.sql
+          local_psql supabase/tests/feedback-privileges.sql
           for migration in supabase/migrations/*.sql; do
             local_psql "$migration"
           done
           local_psql supabase/tests/storage-privileges.sql
+          local_psql supabase/tests/feedback-privileges.sql

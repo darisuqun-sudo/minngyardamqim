@@ -47,6 +47,7 @@ ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:
 <h1>ئەمەلىي تۈر مەركىزى</h1>
 <p>بەش كىچىك تۈرنى قەدەممۇ قەدەم قۇرۇڭ، سىناڭ ۋە ئۆزىڭىزنىڭ نەتىجە دەلىلىنى توپلاڭ.</p>
 <a href="#notebook-title">16-دەرسنىڭ تۈر دەپتىرىگە بىۋاسىتە ئۆتۈش</a>
+<a id="project-feedback" href="/feedback.html#ug:projects" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">تۈر مەركىزى ھەققىدە شەخسىي پىكىر</a>
 </header>
 <section id="starter-projects" aria-labelledby="starter-title">
 <h2 id="starter-title">بەش كىچىك ئەمەلىي تۈر</h2>
@@ -58,13 +59,14 @@ ol{padding-inline-start:1.4rem;margin:.25rem 0}progress{width:100%;accent-color:
 <summary><span class="level">1. باشلانغۇچ</span> · Python بىلەن سانلىق مەلۇمات تازىلاش</summary>
 <p>32 دەرسكە مۇناسىۋەتلىك ساختا ۋاقىت خاتىرىلىرىدىن توغرا سانلىق مەلۇماتنى ھېسابلايدىغان پروگرامما.</p>
 <p><strong>ئالدىن ئۆگىنىش:</strong></p><div class="links"><a href="/ustaz/learn#browse-9">9-دەرس</a> <a href="/ustaz/learn#browse-11">11-دەرس</a> <a href="/ustaz/learn#browse-12">12-دەرس</a></div>
-<p><strong>قەدەملىرى:</strong></p><ol><li>ھەر بىر قۇرنىڭ دەرس نومۇرى ۋە مىنۇتىنى تەكشۈرۈڭ.</li><li>تەكرار قۇرنى بىر قېتىملا ھېسابلاش قائىدىسىنى ئوقۇڭ.</li><li>مىسالنى ئىجرا قىلىڭ؛ خاتا قۇر، بوش تىزىملىك ۋە باشقا تەكرار قۇر قوشۇپ سىناڭ.</li></ol>
+<p><strong>قەدەملىرى:</strong></p><ol><li>ھەر بىر قۇرنىڭ دەرس نومۇرى ۋە مىنۇتىنى تەكشۈرۈڭ.</li><li>تەكرار قۇرنى بىر قېتىملا ھېسابلاش قائىدىسىنى ئوقۇڭ.</li><li>ئالدى بىلەن ئەسلى ھۆججەتنى ئۆزگەرتمەي ئىجرا قىلىپ سىناڭ، ئاندىن ئايرىم نۇسخىدا يېڭى قۇر قوشۇپ سىناڭ.</li></ol>
 <a class="download" href="/assets/ustaz/starter/01_clean.py.txt" download="01_clean.py">باشلانغۇچ كودنى چۈشۈرۈش · <bdi dir="ltr">01_clean.py</bdi></a>
 <p>ھۆججەتنى ئايرىم قىسقۇچقا ساقلاڭ، شۇ قىسقۇچتا تېرمىنال ئېچىڭ. Python 3 بىلەن:</p><pre>python 01_clean.py
 python 01_clean.py --test</pre>
 <p><strong>مۆلچەرلەنگەن نەتىجە:</strong></p><pre>{&quot;lessons&quot;: 2, &quot;minutes&quot;: 35, &quot;rejected&quot;: 1}
 Ran 3 tests ... OK</pre>
-<p><strong>خاتا ئەھۋال سىنىقى:</strong> بوش تىزىملىك 0 نەتىجە، خاتا قۇر رەت قىلىنىشى كېرەك.</p>
+<p><strong>ئايرىم سىناق:</strong> ئەسلى <bdi dir="ltr">01_clean.py</bdi> نى <bdi dir="ltr">01_clean_trial.py</bdi> دەپ كۆچۈرۈڭ. نۇسخىدىكى <bdi dir="ltr">SAMPLE</bdi> تىزىملىكىگە تۆۋەندىكى ئىككى قۇرنى قوشۇڭ:</p><pre>{"lesson": 2, "minutes": 40},
+{"lesson": 4, "minutes": 0},</pre><p>پەقەت نۇسخىنى <bdi dir="ltr">python 01_clean_trial.py</bdi> بىلەن ئىجرا قىلىڭ (نۇسخىدا <bdi dir="ltr">--test</bdi> نى ئىشلەتمەڭ، چۈنكى سىناق ئەسلىدىكى مىسالنى تەكشۈرىدۇ). يېڭى نەتىجە: 2 دەرس، 35 مىنۇت، 2 رەت قىلىنغان قۇر. ئەسلى ھۆججەتنىڭ سىنىقى يەنىلا ئۆتىدۇ.</p>
 <p><strong>تاپشۇرۇلىدىغان دەلىل:</strong> ئۆزگەرتكەن كودىڭىز، نەتىجە ۋە خاتا قۇرنى قانداق رەت قىلغانلىقىڭىز.</p>
 <div class="links"><a href="/ustaz/learn#practice-preview-12">12-دەرسنىڭ مەشىق خاتىرىسىگە ئۆتۈش</a><a href="/ustaz/learn#learner-portfolio">پورتفولىيونى ئېچىش</a></div>
 </details>
@@ -180,6 +182,9 @@ Ran 3 tests ... OK</pre>
 </main>
 <script src="/assets/account-vault-v5.js"></script>
 <script>
+const projectFeedback=document.getElementById("project-feedback");
+if(projectFeedback){if(location.hostname==="appassets.androidplatform.net"||location.protocol==="file:")projectFeedback.hidden=true;else projectFeedback.onclick=event=>{if(navigator.onLine===false){event.preventDefault();document.getElementById("starter-download-status").textContent="تور يوق. پىكىر يوللاش ئۈچۈن تورغا ئۇلىنىڭ.";}};}
+
 'use strict';
 const $ = id => document.getElementById(id);
 // Download only the five public, fixed, same-origin starter files on request.

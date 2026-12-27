@@ -1,3 +1,4 @@
+import {AdminFeedbackInbox} from './AdminFeedbackInbox';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Database, ArrowUpLeft, BookOpen, CircleGauge, History, LogOut, Newspaper, Settings2, ShieldCheck } from 'lucide-react';
 import { managedModules, type SiteConfig, type AdminOverview } from '../siteConfig';
@@ -37,6 +38,7 @@ const panels = [
   { id: 'video', title: 'سىن لايىھىسى', Icon: BookOpen },
   { id: 'book', title: 'كىتاب لايىھىسى', Icon: BookOpen },
   { id: 'health', title: 'تەكشۈرۈش', Icon: ShieldCheck },
+  { id: 'feedback', title: 'پىكىر-تەكلىپ', Icon: BookOpen },
   { id: 'catalog', title: 'دەرس ۋە مەنبەلەر', Icon: BookOpen },
 ] as const;
 type Panel = typeof panels[number]['id'];
@@ -392,6 +394,7 @@ export function SupabaseAdminView() {
           }catch(error){if(error instanceof AdminError&&error.status===401)fail(error,'other');throw error;}
           finally{setBusy(false);}
         }}/>}
+      {panel === 'feedback' && <AdminFeedbackInbox onExpired={()=>fail(new AdminError(401),'other')}/>}
       {panel === 'batches' && <AdminEditorialBatches state={batches} loadError={batchesError} busy={busy} onRefresh={()=>void loadBatches()} onAction={batchAction}/>}
       {panel === 'health' && <section className="admin-card"><h2>تەكشۈرۈش كېرەك</h2>
         <p>زىيارەتچىلەرنىڭ شەخسىي خاتىرىلىرى باشقۇرۇش زاپاسىدىن ئايرىم؛ AI مۇلازىمېتىر ئارقىلىق ئىشلىتىلىدۇ. ئاچقۇچ قىممىتى كۆرسىتىلمەيدۇ.</p>

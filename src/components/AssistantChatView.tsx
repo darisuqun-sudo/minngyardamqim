@@ -2463,7 +2463,7 @@ export const AssistantChatView: React.FC<AssistantChatViewProps> = ({
             </div>
           </form>
             <p id="chat-privacy-notice" className="chat-privacy-footnote">
-              {privacy.chat} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacy.details}</a>
+              {privacy.chat} <a className="underline underline-offset-2" href="/privacy.html" target="_blank" rel="noopener noreferrer">{privacy.details}</a> {' '}{location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'&&<a id="chat-feedback-link" className="underline underline-offset-2" href={'/feedback.html#'+lang+':chat'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{({ug:'شەخسىي پىكىر-تەكلىپ',en:'Private feedback',tr:'Özel geri bildirim',ar:'ملاحظات خاصة'})[lang]}</a>}
             </p>
         </div>
       </div>

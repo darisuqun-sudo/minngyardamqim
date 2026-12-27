@@ -46,3 +46,13 @@ for(const file of await fs.readdir(new URL('../src/components/',import.meta.url)
  const source=await fs.readFile(new URL('../src/components/'+file,import.meta.url),'utf8');
  assert.doesNotMatch(source,/[\u0600-\u06ff] +& +[\u0600-\u06ff]/,file);
 }
+const feedback=values(config.headers.find(h=>h.source==='/feedback.html'));
+assert.equal(feedback['referrer-policy'],'no-referrer');
+assert.equal(feedback['cache-control'],'no-store');
+assert.equal(feedback['x-robots-tag'],'noindex, nofollow');
+assert.equal(feedback['content-security-policy'],feedback['content-security-policy-report-only']);
+for(const directive of ["default-src 'none'","script-src 'self'","style-src 'self'","connect-src 'self'","form-action 'none'","frame-ancestors 'none'","base-uri 'none'"])assert.ok(feedback['content-security-policy'].split('; ').includes(directive));
+const feedbackHtml=await fs.readFile('public/feedback.html','utf8');
+assert.doesNotMatch(feedbackHtml,/<script>|\bon\w+=|https?:\/\//);
+assert.match(feedbackHtml,/<script src="\/assets\/feedback-v1.js" defer>/);
+console.log('PASS private feedback scoped CSP, no inline script/form action, no referrer/cache');
