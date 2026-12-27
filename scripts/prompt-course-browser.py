@@ -59,7 +59,7 @@ try:
     page.locator('#append-evidence').click();assert 'V2: 6/6' in page.locator('#draft').input_value()
 
    page.locator('#checks input').nth(0).check();page.locator('#checks input').nth(1).check()
-   page.locator('#save').click();expect(page.locator('#notice')).to_contain_text('ساقلاندى')
+   page.locator('#save').click();expect(page.locator('#notice')).to_have_text('مەشىق ساقلاندى.')
    if i==1:
     for q in range(2):page.locator(f'input[name=q{q}][value="{(int(key[q])+1)%3}"]').check()
     page.locator('#grade').click();expect(page.locator('#quiz-status')).to_contain_text('0 / 100')
@@ -79,11 +79,14 @@ try:
   page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
   mode['offline']=True;ctx.set_offline(True);page.reload();expect(page.locator('#done')).to_have_text('24/24');ctx.set_offline(False);mode['offline']=False
   for a in ['A','B','A']:
-   mode['account']=a;page.goto(origin+'/prompt/learn#lesson-1');page.reload();expect(page.locator('#storage-note')).to_contain_text('شىفىرلىنىدۇ')
+   mode['account']=a;page.reload();expect(page.locator('#storage-note')).to_contain_text('شىفىرلىنىدۇ')
+   # Switch identity by reloading before any hash navigation, so guest resume is not itself deliberately changed.
+   expect(page.locator('#lesson')).to_be_visible();page.locator('#lesson-select').select_option('1');expect(page.locator('#lesson-label')).to_contain_text('1 / 24')
    if a=='A' and page.locator('#draft').input_value()=='A synthetic private course record':break
    expect(page.locator('#draft')).to_have_value('')
-   page.locator('#draft').fill(a+' synthetic private course record');page.locator('#save').click();expect(page.locator('#notice')).to_contain_text('ساقلاندى')
-   assert page.evaluate('(k)=>localStorage.getItem(k)',KEY)==guest
+   page.locator('#draft').fill(a+' synthetic private course record');page.locator('#save').click();expect(page.locator('#notice')).to_have_text('مەشىق ساقلاندى.')
+   guest_now=page.evaluate('(k)=>localStorage.getItem(k)',KEY)
+   assert guest_now==guest, {'guest_before_resume':json.loads(guest)['resume'],'guest_after_resume':json.loads(guest_now)['resume']}
    raw=page.evaluate('(k)=>Object.entries(localStorage).filter(([n,v])=>n.startsWith("intil-vault-v1:")&&n.endsWith(k)).map(([n,v])=>v)',KEY)
    assert raw and all('synthetic private course record' not in v for v in raw)
   assert page.locator('#draft').input_value()=='A synthetic private course record'
