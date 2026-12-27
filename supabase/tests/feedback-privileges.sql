@@ -59,7 +59,7 @@ begin
   raise notice 'PASS global daily feedback cap independent of AI';
   -- Simulate next-day cleanup and full inbox without any real records.
   update public.minng_feedback_throttle set expires_at=clock_timestamp()-interval '1 day';
-  insert into public.minng_feedback(receipt,category,location,message) select md5('synthetic capacity '||n),'other','general','synthetic capacity row' from generate_series(1,1900) n;
+  insert into public.minng_feedback(receipt,category,location,message) select md5('synthetic capacity '||seed.i),'other','general','synthetic capacity row' from generate_series(1,1900) as seed(i);
   if (select count(*) from public.minng_feedback)<>2000 or public.minng_submit_feedback(repeat('e',32),repeat('e',64),'other','general','synthetic final report')->>'kind'<>'full' then raise exception 'Full inbox protection failed';end if;
   if exists(select 1 from public.minng_feedback_throttle) then raise exception 'Expired counters retained';end if;
   reset role;

@@ -1,7 +1,7 @@
 """Actual course -> starter -> synthetic evidence -> portfolio -> feedback flow.
 API calls are intercepted and only synthetic records are used; backend/storage
 authorization and atomicity are exercised separately by API and SQL fixtures."""
-import functools,http.server,json,os,subprocess,sys,tempfile,threading
+import functools,http.server,json,os,subprocess,sys,tempfile,threading,time
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
@@ -19,6 +19,11 @@ class Handler(ReleaseHeaderHandler):
   elif path=='/yusuf':self.path='/index.html'
   elif path.startswith('/ustaz/'):self.path='/assets'+path
   super().do_GET()
+def online(page,expected):
+ for _ in range(30):
+  if page.evaluate('navigator.onLine')==expected:return
+  time.sleep(.1)
+ raise AssertionError('network state not updated')
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(ROOT/'dist')))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
@@ -102,10 +107,10 @@ try:
     with page.expect_download() as d:panel.locator('#portfolio-download').click()
     assert Path(d.value.path()).read_text()==output
     assert page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',KEY)==after
-    ctx.set_offline(True);page.wait_for_function('navigator.onLine===false')
+    ctx.set_offline(True);online(page,False)
     link=page.locator('a[href="/feedback.html#ug:lesson-12"]')
     link.click();expect(page.locator('.lesson-jumps [role=status]')).to_contain_text('تور يوق')
-    ctx.set_offline(False);page.wait_for_function('navigator.onLine===true')
+    ctx.set_offline(False);online(page,True)
     with page.expect_popup() as pop:link.click()
     form=pop.value;form.wait_for_load_state();form.on('pageerror',lambda e:errors.append(str(e)))
     expect(form.locator('#location')).to_have_value('lesson-12')
@@ -126,11 +131,11 @@ try:
    expect(form.locator('#send')).to_be_disabled();form.locator('#confirm').check();expect(form.locator('#send')).to_be_disabled()
    assert not state['posts']
    state['signed']=True;form.locator('#recheck').click();expect(form.locator('#send')).to_be_enabled()
-   ctx.set_offline(True);form.wait_for_function('navigator.onLine===false');form.locator('#send').click();expect(form.locator('#receipt')).to_be_hidden();assert not state['posts']
-   ctx.set_offline(False);form.wait_for_function('navigator.onLine===true');form.locator('#send').click();expect(form.locator('#receipt')).to_be_hidden()
-   form.wait_for_function("document.querySelector('#send').disabled===false")
+   ctx.set_offline(True);online(form,False);form.locator('#send').click();expect(form.locator('#receipt')).to_be_hidden();assert not state['posts']
+   ctx.set_offline(False);online(form,True);form.locator('#send').click();expect(form.locator('#receipt')).to_be_hidden()
+   expect(form.locator('#send')).to_be_enabled()
    assert len(state['posts'])==1 and len(state['rows'])==1
-   state['mode']='fake';form.locator('#send').click();form.wait_for_function("document.querySelector('#send').disabled===false");expect(form.locator('#receipt')).to_be_hidden()
+   state['mode']='fake';form.locator('#send').click();expect(form.locator('#send')).to_be_enabled();expect(form.locator('#receipt')).to_be_hidden()
    state['mode']='normal';form.locator('#send').click();expect(form.locator('#receipt')).to_be_visible()
    assert form.locator('#receipt-value').inner_text()=='ab'*16 and len(set(state['posts']))==1 and len(state['rows'])==1
    assert 'PRIVATE-OTHER' not in form.locator('#receipt').inner_text()
