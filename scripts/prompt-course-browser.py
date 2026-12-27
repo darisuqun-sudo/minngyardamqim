@@ -1,5 +1,5 @@
 """Synthetic offline-first prompt course: complete all 24 interactive lessons, then test separate guest/A/B vaults, no actual provider."""
-import functools,http.server,json,os,threading
+import functools,http.server,json,os,re,threading
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
@@ -51,6 +51,13 @@ try:
   for i,key in enumerate(answers,1):
    expect(page.locator('#lesson-label')).to_contain_text(f'{i} / 24')
    page.locator('#draft').fill(f'Synthetic evidence lesson {i}')
+   if i==24:
+    page.locator('#evaluate').click();expect(page.locator('#capstone-score')).to_contain_text('6')
+    for v,values in [('V1',['older','recent','recent','older','unknown','recent']),('V2',['recent','recent','unknown','older','conflict','blocked'])]:
+     for j,item in enumerate(values):page.locator(f'#fixtures select[data-version={v}]').nth(j).select_option(item)
+    page.locator('#evaluate').click();expect(page.locator('#capstone-score')).to_have_text('V1: 2/6 · V2: 6/6');expect(page.locator('#capstone-results')).to_contain_text('T1, T3, T5, T6')
+    page.locator('#append-evidence').click();assert 'V2: 6/6' in page.locator('#draft').input_value()
+
    page.locator('#checks input').nth(0).check();page.locator('#checks input').nth(1).check()
    page.locator('#save').click();expect(page.locator('#notice')).to_contain_text('ساقلاندى')
    if i==1:
@@ -67,7 +74,7 @@ try:
   page.locator('#export-consent').check()
   with page.expect_download() as dl:page.locator('#download').click()
   assert json.loads(Path(dl.value.path()).read_text())==data
-  page.reload();expect(page.locator('#done')).to_have_text('24/24');expect(page.locator('#draft')).to_have_value('Synthetic evidence lesson 24')
+  page.reload();expect(page.locator('#done')).to_have_text('24/24');expect(page.locator('#draft')).to_have_value(re.compile(r'Synthetic evidence lesson 24[\s\S]*V2: 6/6'))
   guest=page.evaluate('(k)=>localStorage.getItem(k)',KEY)
   page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=20000)
   mode['offline']=True;ctx.set_offline(True);page.reload();expect(page.locator('#done')).to_have_text('24/24');ctx.set_offline(False);mode['offline']=False

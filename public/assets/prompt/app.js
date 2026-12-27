@@ -1,7 +1,8 @@
 import {levels,lessons} from './lessons.js';
+import {fixtures,statuses,evaluate} from './capstone.js';
 import {KEY,blank,entry,decode,eligible,score,update,exportEvidence} from './state.js';
 const $=id=>document.getElementById(id), node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-let state=blank(),active=0,enabled=false,dirty=false,busy=false,preview=null,identity=null;
+let state=blank(),active=0,enabled=false,dirty=false,busy=false,preview=null,identity=null,capstoneResult=null;
 const vault=window.IntilAccountVault;
 function notice(text){$('notice').textContent=text}
 function current(){return state.lessons[active]||entry()}
@@ -50,6 +51,47 @@ function gates(){
  $('complete-status').textContent=e.complete?'دەرس تاماملاندى.':dirty?'ئاۋۋال مەشىقىڭىزنى ساقلاڭ.':eligible(e)?'تاماملاشقا تەييار.':'مەشىق، ئىككى بەلگە ۋە ئىككى توغرا جاۋابنى تەكشۈرۈڭ.';
 }
 function refresh(){totals();roadmap();exportList();if(active)gates()}
+function renderCapstone(){
+ $('capstone').hidden=active!==24;capstoneResult=null;$('capstone-score').textContent='';$('capstone-results').replaceChildren();$('append-evidence').disabled=true;
+ if(active!==24)return;
+ $('fixtures').replaceChildren();
+ for(const f of fixtures){
+  const row=node('fieldset'),legend=node('legend',f.id+' · '+f.kind);row.append(legend);
+  const details=node('p');details.dir='ltr';details.textContent='Claim: '+f.claim+' | Evidence: '+(f.evidence??'missing')+' | Approval: '+f.approval;row.append(details);
+  const choices=node('div');choices.className='fixture-choices';
+  for(const version of ['V1','V2']){
+   const label=node('label',version+' · '+f.id),select=node('select');select.dataset.version=version;select.setAttribute('aria-label',version+' '+f.id);select.append(node('option','تاللاڭ'));
+   select.firstChild.value='';for(const status of statuses){const option=node('option',status);option.value=status;select.append(option)}
+   label.append(select);choices.append(label);
+  }
+  row.append(choices);$('fixtures').append(row);
+ }
+}
+$('fixtures').addEventListener('change',()=>{capstoneResult=null;$('capstone-results').replaceChildren();$('capstone-score').textContent='';$('append-evidence').disabled=true});
+$('evaluate').addEventListener('click',()=>{
+ const outputs=version=>[...$('fixtures').querySelectorAll('select[data-version="'+version+'"]')].map(s=>s.value);
+ const first=evaluate(outputs('V1')),second=evaluate(outputs('V2'));
+ if(!first||!second){$('capstone-score').textContent='V1 ۋە V2 ئۈچۈن 6 نەتىجىنىڭ ھەممىسىنى تاللاڭ.';return}
+ $('capstone-score').textContent='V1: '+first.correct+'/6 · V2: '+second.correct+'/6';
+ $('capstone-results').replaceChildren();
+ for(const [name,result] of [['V1',first],['V2',second]]){
+  const failed=result.rows.filter(r=>!r.pass).map(r=>r.id);
+  $('capstone-results').append(node('p',name+' · '+(failed.length?'خاتا: '+failed.join(', '):'6 سىناق ئۆتتى.')));
+  for(const r of result.rows){const p=node('p',name+' '+r.id+': '+r.output+' → '+r.expected+' ('+(r.pass?'PASS':'FAIL')+')');p.dir='ltr';$('capstone-results').append(p)}
+ }
+ capstoneResult={V1:first,V2:second};$('append-evidence').disabled=!usable();
+});
+$('append-evidence').addEventListener('click',()=>{
+ if(!capstoneResult||!usable()||active!==24)return;
+ const lines=['Local synthetic evaluation · '+new Date().toISOString().slice(0,10)];
+ for(const [name,result] of Object.entries(capstoneResult)){
+  lines.push(name+': '+result.correct+'/'+result.total);
+  for(const r of result.rows)lines.push(r.id+': '+r.output+' / expected '+r.expected+' / '+(r.pass?'PASS':'FAIL'));
+ }
+ const previous=$('draft').value,next=(previous?previous+'\n\n':'')+lines.join('\n');
+ if(next.length>3000){notice('مەشىق خاتىرىسىنىڭ 3000 ھەرپ چېكىدىن ئاشتى. ئەسلى مەزمۇن ئۆزگەرمىدى.');return}
+ $('draft').value=next;dirty=true;gates();$('append-evidence').disabled=true;notice('يەرلىك سىناق نەتىجىسى مەشىققە قوشۇلدى. ساقلاشنى بېسىڭ.');
+});
 function renderLesson(id){
  active=id;dirty=false;const l=lessons[id-1],e=current();
  $('lesson').hidden=false;$('lesson-select').value=id;$('lesson-label').textContent=id+' / 24 · '+levels[Math.floor((id-1)/6)].title;
@@ -60,14 +102,14 @@ function renderLesson(id){
  $('quiz').replaceChildren();l.quiz.forEach((q,i)=>{const f=node('fieldset'),legend=node('legend',(i+1)+'. '+q.question);f.append(legend);q.choices.forEach((t,j)=>{const label=node('label'),r=node('input');r.type='radio';r.name='q'+i;r.value=j;r.disabled=!usable();label.append(r,node('span',t));f.append(label)});$('quiz').append(f)});
  $('feedback').replaceChildren();$('draft').disabled=$('save').disabled=$('grade').disabled=$('retry').disabled=!usable();
  $('prev').disabled=id===1;$('next').disabled=id===24;
- gates();roadmap();$('lesson').focus();$('lesson').scrollIntoView({block:'start'});
+ gates();roadmap();renderCapstone();$('lesson').focus();$('lesson').scrollIntoView({block:'start'});
 }
 async function saveDraft(){
  if(!dirty)return true;
  const draft=$('draft').value,checks=[...$('checks').querySelectorAll('input')].map(x=>x.checked),old=current();
  const next=update(state,active,{draft,checks,complete:old.complete&&draft===old.draft&&checks.every(Boolean)});
  if(!await commit(next))return false;
- dirty=false;refresh();return true;
+ dirty=$('draft').value!==draft||[...$('checks').querySelectorAll('input')].some((box,i)=>box.checked!==checks[i]);refresh();return !dirty;
 }
 let navChain=Promise.resolve();
 function navigate(){

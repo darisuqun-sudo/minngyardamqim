@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {fixtures,evaluate,expectedStatus} from '../public/assets/prompt/capstone.js';
 import fs from 'node:fs';
 import {lessons,levels} from '../public/assets/prompt/lessons.js';
 import {KEY,blank,decode,entry,eligible,score,update,exportEvidence,looksSecret} from '../public/assets/prompt/state.js';
@@ -29,3 +30,13 @@ for(const route of ['/prompt/learn','/assets/prompt/index.html']){
 }
 assert.doesNotMatch(html,/<script\s*>|\son\w+=/i);assert.match(html,/lang="ug" dir="rtl"/);assert.match(fs.readFileSync('public/assets/account-vault-v5.js','utf8'),/'intil-prompt-course-v1'/);
 console.log('PASS 24 original Prompt lessons in 4 levels, 48 answer keys, retry/portfolio state, selected-only export, credential warning, strict CSP and separate vault key');
+
+assert.deepEqual(fixtures.map(expectedStatus),['recent','recent','unknown','older','conflict','blocked']);
+assert.equal(evaluate(['recent','recent','unknown','older','conflict','blocked']).correct,6);
+const comparison=evaluate(['older','recent','recent','older','unknown','recent']);
+assert.equal(comparison.correct,2);assert.deepEqual(comparison.rows.filter(r=>!r.pass).map(r=>r.id),['T1','T3','T5','T6']);
+assert.equal(evaluate(['recent']),null);assert.equal(evaluate(Array(6).fill('fabricated')),null);
+assert.equal(expectedStatus({...fixtures[0],claim:'2026-12-19',evidence:'2026-12-19'}),'older');
+assert.equal(expectedStatus({...fixtures[1],claim:'2026-11-26',evidence:'2026-11-26'}),'older');
+assert.equal(expectedStatus({...fixtures[0],claim:'2026-11-31',evidence:'2026-11-31'}),'unknown');
+console.log('PASS local capstone evaluator: exact 7/30 boundaries, absent/conflicting evidence, approval block, V1/V2 failures and malformed output rejection');
