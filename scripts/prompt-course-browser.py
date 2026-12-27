@@ -61,10 +61,10 @@ try:
    page.locator('#checks input').nth(0).check();page.locator('#checks input').nth(1).check()
    page.locator('#save').click();expect(page.locator('#notice')).to_contain_text('ساقلاندى')
    if i==1:
-    for q in range(2):page.locator(f'input[name=q{q}][value={(int(key[q])+1)%3}]').check()
+    for q in range(2):page.locator(f'input[name=q{q}][value="{(int(key[q])+1)%3}"]').check()
     page.locator('#grade').click();expect(page.locator('#quiz-status')).to_contain_text('0 / 100')
     expect(page.locator('#complete')).to_be_disabled();page.locator('#retry').click()
-   for q in range(2):page.locator(f'input[name=q{q}][value={key[q]}]').check()
+   for q in range(2):page.locator(f'input[name=q{q}][value="{key[q]}"]').check()
    page.locator('#grade').click();expect(page.locator('#quiz-status')).to_contain_text('100 / 100')
    page.locator('#complete').click();expect(page.locator('#done')).to_have_text(f'{i}/24')
    if i<24:page.locator('#next').click()
