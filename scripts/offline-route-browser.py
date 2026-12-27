@@ -134,6 +134,11 @@ def main():
             offline.locator('#lesson-done').click()
             assert offline.evaluate("JSON.parse(localStorage.getItem('ai-ustaz-pilot-v1')).done.includes(17)")
             offline.reload();expect(offline.locator('#practice')).to_have_value('offline course fixture')
+            offline.locator('#learner-portfolio > summary').click()
+            offline.locator('#portfolio-practice-18').check()
+            offline.locator('#portfolio-build').click()
+            assert 'offline course fixture' in offline.locator('#portfolio-preview').input_value()
+            expect(offline.locator('#portfolio-download')).to_be_disabled()
             offline.goto(origin+'/ustaz/projects');expect(offline.locator('#source-run')).to_be_visible()
             cache_urls=page.evaluate("async()=> (await Promise.all((await caches.keys()).map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()")
             assert not any('/api/' in url or '/yusuf' in url or 'SupabaseAdminView' in url or '/published.json' in url for url in cache_urls),cache_urls

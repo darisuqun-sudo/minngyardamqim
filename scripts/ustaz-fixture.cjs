@@ -317,3 +317,22 @@ work.parts().practice.value=template;work.parts().practice.oninput();
 persisted=JSON.parse(work.storage[wk]);assert.equal(persisted.drafts[10],'');
 assert.equal(vm.runInContext('learnerRoadmap(state,studyBookmark,Date.now()).practiced.length',work.ctx),1);
 console.log('PASS: 32 lesson-specific worksheets preserve previous notes, quiz scores, reviews and capstone checks; template alone is not stored as evidence.');
+
+// Portfolio reports must never invent work, auto-include scores, or expose
+// drafts that contain detectable sensitive text. The template alone is empty.
+const portfolio=boot();
+const report=expr=>vm.runInContext(expr,portfolio.ctx);
+assert.equal(report("portfolioReport(norm({}),{practice:new Set(),scores:new Set(),project:false}).text"),'');
+assert.equal(report("portfolioPractice(norm({drafts:{0:practicePlans[0][1].map(x=>x+':').join('\\n')}}),0)"),'');
+const draft=report("portfolioReport(norm({drafts:{0:'Code print(42)',1:'hidden'},best:{0:100},done:[0,1],project:[true,false,true]}),{practice:new Set([0]),scores:new Set(),project:false})");
+assert.match(draft.text,/Code print\(42\)/);
+assert.doesNotMatch(draft.text,/hidden|100\/100|✓/);
+const selected=report("portfolioReport(norm({drafts:{0:'Code print(42)'},best:{0:100},project:[true,false,true]}),{practice:new Set([0]),scores:new Set([0]),project:true})");
+assert.match(selected.text,/100\/100/);
+assert.match(selected.text,/2 \/ 3/);
+assert.equal(report("portfolioReport(norm({drafts:{0:'learner@example.invalid'}}),{practice:new Set([0]),scores:new Set(),project:false}).blocked"),1);
+assert.equal(report("portfolioSensitive('password = dummy')"),true);
+assert.equal(report("portfolioSensitive('https://example.invalid/?token=dummy')"),true);
+assert.equal(report("portfolioSensitive('AIza'+'A'.repeat(35))"),true);
+assert.equal(report("portfolioSensitive('print(42)')"),false);
+console.log('PASS portfolio report: explicit learner evidence and optional self-reported score/checklist; empty template ignored; sensitive patterns blocked');

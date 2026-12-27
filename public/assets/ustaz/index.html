@@ -126,6 +126,22 @@
 .learner-review-list{display:grid;gap:.4rem;padding-inline-start:0;list-style:none}
 .learner-review-list button{width:100%;min-height:44px}
 @media(max-width:560px){.top{padding:1rem}.top h1{font-size:clamp(1.5rem,7vw,1.9rem);line-height:1.38}.top p{font-size:.92rem;line-height:1.65}.learner-actions,.learner-projects{grid-template-columns:1fr}.learner-stat{padding:.45rem}.learner-row{grid-template-columns:minmax(0,1fr)}.learner-row button{width:100%}.learner-head{gap:.1rem}}
+
+.portfolio-head{font-family:"UKIJ Ekran Web","Noto Sans Arabic","Segoe UI",sans-serif;min-block-size:44px}
+.portfolio-body{font-family:"UKIJ Ekran Web","Noto Sans Arabic","Segoe UI",sans-serif;min-width:0}
+.portfolio-track{margin-block:.6rem;border:1px solid #d3e0f3;border-radius:.7rem;padding:.5rem .7rem}
+.portfolio-track>summary{min-block-size:44px;display:flex;align-items:center}
+.portfolio-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.45rem;border-block-start:1px solid #e1eaf6;padding-block:.55rem}
+.portfolio-row h4{margin:0;overflow-wrap:anywhere}.portfolio-row button{min-block-size:44px}
+.portfolio-options{display:flex;gap:.35rem .8rem;flex-wrap:wrap}
+.portfolio-option{display:flex;align-items:center;gap:.5rem;min-block-size:44px;cursor:pointer;font-size:.9rem}
+.portfolio-option input{inline-size:1.15rem;block-size:1.15rem;accent-color:#1b56ac;flex:none}
+.portfolio-option input:focus-visible{outline:3px solid #175ac3;outline-offset:3px}
+.portfolio-preview{font:inherit;min-block-size:12rem;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+.portfolio-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-block:.7rem}.portfolio-actions button{flex:1 1 12rem;min-block-size:44px;text-align:center}
+.portfolio-note{margin-block:.5rem;padding:.5rem .7rem;background:#f0f5fd;border-inline-start:3px solid #3872ac}
+@media(max-width:560px){.portfolio-row{grid-template-columns:1fr}.portfolio-row button{width:100%}}
+
 </style>
 <main>
 <header class="top"><a class="home-link" id="home-link" href="/#/home" hidden>«مىنىڭ ياردەمچىم» باش بېتىگە قايتىش</a><p class="kicker">مىنىڭ ياردەمچىم · ئۇيغۇرچە ئۆگىنىش</p><h1>سۈنئىي ئەقىل: باشلانغۇچتىن تەتقىقاتقىچە</h1><p>ئالدىن كود بىلىشىڭىز شەرت ئەمەس. ھەر دەرسنى ئۆز سۈرئىتىڭىزدە ئۆگىنىڭ: ئاۋۋال مىسالغا قاراڭ، ئاندىن قەدەممۇ قەدەم ئوقۇڭ ۋە ئۆزىڭىز سىناپ بېقىڭ. قايتىلاش ئۈچۈن بۇرۇنقى دەرسنى خالىغاندا ئاچالايسىز.</p></header>
@@ -134,6 +150,7 @@
  <div class="learner-head"><div><p class="kicker" style="color:#15428d!important">AI ئۇستاز · 32 دەرس</p><h2 id="learner-roadmap-title" tabindex="-1">مېنىڭ ئۆگىنىش يول خەرىتەم</h2><p>ئۆز سۈرئىتىڭىزدە داۋاملاشتۇرۇڭ. دەرس ياكى تۈرنى كۆرۈپ بېقىش ساقلانغان ئوقۇش ئورنىڭىزنى ئۆزگەرتمەيدۇ.</p></div></div>
  <div id="learner-stats" class="learner-stats"></div>
  <div id="learner-actions" class="learner-actions"></div>
+ <details class="learner-map" id="learner-portfolio"><summary class="portfolio-head">مېنىڭ ئۆگىنىش پورتفولىيويۇم</summary><div id="portfolio-body" class="portfolio-body"></div></details>
  <details class="learner-map" id="learner-map"><summary>32 دەرسنىڭ تولۇق يول خەرىتىسى</summary>
   <div id="learner-tracks" class="learner-tracks" role="group" aria-label="ئۆگىنىش بۆلەكلىرى"></div>
   <div id="learner-track-status"></div>
@@ -3089,6 +3106,131 @@ function previewLesson(index,mode='browse'){
  if(mode==='review'){const element=by('transfer-review');if(element){element.open=true;element.querySelector?.('summary')?.focus();}}
 }
 function roadmapButton(text,action,cls){const button=make('button',text,cls);button.type='button';button.onclick=action;return button}
+
+// Portfolio is a deliberate, local-only report from current course records.
+// It is not a progress-transfer file and does not write a new storage record.
+function portfolioPractice(data,i){
+ const value=typeof data.drafts[i]==='string'?data.drafts[i]:'';
+ const normal=value.split('\n').map(line=>line.trim()).filter(Boolean).join('\n');
+ return normal&&normal!==practicePlans[i][1].map(field=>field+':').join('\n')?value:'';
+}
+function portfolioSensitive(text){
+ // Conservative blocking, not a guarantee. The learner must review the exact
+ // report before downloading. Never display a potentially sensitive draft here.
+ return /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(text)||
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text)||
+  /AIza[\w-]{35}|\bAQ\.[A-Za-z0-9_-]{30,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}|\bsb_secret_[A-Za-z0-9_-]{20,}|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\bsk-(?:proj-|ant-|svcacct-)[A-Za-z0-9_-]{32,}|\bsk-[A-Za-z0-9]{40,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{20,}|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/.test(text)||
+  /\b(?:Bearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/i.test(text)||
+  /(?:\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|passwd|secret|authorization|token)\b|پارول|مەخپىي ئاچقۇچ)\s*['"]?\s*[:=]\s*\S/i.test(text)||
+  /(?:https?|postgres(?:ql)?|mysql):\/\/[^\s/]+:[^\s/]+@|[?&](?:key|token|password|secret|api[_-]?key|signature|access_token|code)=\S/i.test(text);
+}
+function portfolioReport(data,selection){
+ const lines=['مىنىڭ ئۆگىنىش پورتفولىيويۇم · AI ئۇستاز','بۇ ئۆگەنگۈچى تاللىغان يەرلىك خاتىرە؛ گۇۋاھنامە ياكى مۇستەقىل تەكشۈرۈلگەن سالاھىيەت ئىسپاتى ئەمەس.','سىناق نومۇرى توركۆرگۈچتە ساقلانغان ياكى ھۆججەتتىن يۆتكەلگەن بولۇشى مۇمكىن؛ ئەمەلىي تۈر نەتىجىسىگە تەڭ ئەمەس.',''];
+ let count=0,blocked=0;
+ for(let i=0;i<lessons.length;i++){
+   const draft=selection.practice.has(i)?portfolioPractice(data,i):'';
+   const score=selection.scores.has(i)&&Number.isInteger(data.best[i])?data.best[i]:null;
+   if(draft&&portfolioSensitive(draft)){blocked++;continue}
+   if(!draft&&score===null)continue;
+   count++;lines.push((i+1)+'-دەرس: '+lessons[i].title);
+   if(draft)lines.push('ئۆزىڭىز يازغان مەشىق / كود / نەتىجە (تەكشۈرۈلمىگەن خاتىرە):',draft);
+   if(score!==null)lines.push('ساقلانغان ئەڭ يۇقىرى سىناق نومۇرى: '+score+'/100');
+   lines.push('');
+ }
+ const checkCount=data.project.filter(Boolean).length;
+ if(selection.project&&checkCount){
+   count++;lines.push('16-دەرس · خەۋەر Agent تۈرى','ئۆزىڭىز بەلگە قويغان تەكشۈرۈش: '+checkCount+' / '+capstoneChecks.length+'؛ مۇستەقىل سىناق نەتىجىسى ئەمەس.','');
+   data.project.forEach((checked,i)=>{if(checked)lines.push('✓ '+capstoneChecks[i])});
+ }
+ if(!count||blocked)return {text:'',count,blocked};
+ lines.push('24، 28، 32-دەرسنىڭ ۋاقىتلىق تەجرىبە نەتىجىلىرى ئاپتوماتىك ساقلانمايدۇ؛ پەقەت تاللانغان مەشىق خاتىرىسى كىرىدۇ.','بۇ ھۆججەت تورغا يوللانمىدى. باشقىلارغا بېرىشتىن بۇرۇن مەخپىي ئۇچۇر يوقلۇقىنى تەكشۈرۈڭ.');
+ return {text:lines.join('\n'),count,blocked:0};
+}
+function portfolioAllowed(){
+ if(!courseVault)return true;
+ try{return (courseVault.mode()==='guest'||courseVault.mode()==='account')&&document.body?.style.visibility!=='hidden'&&courseStorage.getItem(key)!==undefined}
+ catch{return false}
+}
+function renderPortfolio(){
+ const panel=by('learner-portfolio'),body=by('portfolio-body');
+ if(!panel||!body)return;
+ clearChildren(body);
+ if(!panel.open||!portfolioAllowed())return;
+ const selection={practice:new Set(),scores:new Set(),project:false};
+ const initialAccount=courseVault?.account(),initialMode=courseVault?.mode();
+ const allowed=()=>portfolioAllowed()&&(!courseVault||(courseVault.account()===initialAccount&&courseVault.mode()===initialMode));
+ const intro=make('p','32 دەرسنىڭ ئۆزىڭىز يازغان مەشىق، كود ۋە نەتىجە خاتىرىسىنى تاللاڭ. ساقلانغان ئۆز-ئۆزىنى تەكشۈرۈش بەلگىلىرىنى قوشالايسىز ۋە 4 ئاخىرقى تۈرگە قايتا كىرەلەيسىز. ھۆججەت چىقىرىش ئىختىيارىي؛ ھېچقانداق مەزمۇن تورغا يوللانمايدۇ.','portfolio-note');
+ const info=make('p','مەشىق بولسا تۆۋەندىكى دەرسنى تاللاڭ. سىناق نومۇرى ئايرىم تاللىنىدۇ، ئۆزلىكىدىن ھۆججەتكە قوشۇلمايدۇ. گۇۋاھنامە ئەمەس، مەشىقنىڭ مۇستەقىل دەلىللىنىشى ئەمەس.','muted');
+ const status=make('p',null,'muted');status.id='portfolio-status';status.setAttribute('role','status');
+ const output=make('textarea',null,'portfolio-preview');output.id='portfolio-preview';output.readOnly=true;output.hidden=true;output.dir='auto';output.setAttribute('aria-label','چىقىرىلىدىغان ھۆججەتنىڭ تولۇق تېكىستى');
+ let current=null;
+ const confirm=make('input');confirm.type='checkbox';confirm.id='portfolio-confirm';confirm.disabled=true;
+ const confirmLabel=make('label',null,'portfolio-option');confirmLabel.hidden=true;confirmLabel.append(confirm,make('span','تولۇق ھۆججەتنى كۆرۈپ چىقتىم؛ پارول، ئاچقۇچ ۋە باشقا مەخپىي ئۇچۇرلارنى قوشمىدىم.'));
+ const preview=roadmapButton('تاللانغان ھۆججەتنى ئالدىن كۆرۈش',()=>showPreview(),'primary');preview.id='portfolio-build';preview.disabled=true;
+ const download=roadmapButton('تېكىست ھۆججىتىنى چۈشۈرۈش',()=>downloadReport());download.id='portfolio-download';download.disabled=true;
+ const actions=make('div',null,'portfolio-actions');actions.append(preview,download);
+ function invalidate(){
+   current=null;output.value='';output.hidden=true;confirm.checked=false;confirm.disabled=true;confirmLabel.hidden=true;download.disabled=true;
+   const count=selection.practice.size+selection.scores.size+Number(selection.project);
+   status.textContent=count?count+' تاللاش · ئالدىن كۆرۈڭ.':'تېخى مەزمۇن تاللىمىدىڭىز.';
+   preview.disabled=!count;
+ }
+ function showPreview(){
+   // Always derive from the live progress state; never use a cached report.
+   invalidate();if(!allowed())return;
+   const report=portfolioReport(state,selection);
+   if(report.blocked){status.textContent='تاللانغان مەشىقتە ئېلخەت ياكى مەخپىي ئاچقۇچقا ئوخشايدىغان ئۇچۇر بار. شۇ دەرسنى تەھرىرلەڭ ياكى تاللاشتىن چىقىرىڭ.';return}
+   if(!report.text)return;
+   current=report.text;output.value=current;output.hidden=false;confirm.disabled=false;confirmLabel.hidden=false;
+   status.textContent='تولۇق تېكىستنى تەكشۈرۈڭ؛ چۈشۈرۈلگەن ھۆججەت شىفىرلانمىغان. ھېچنېمە تورغا يوللانمايدۇ.';
+   output.focus();
+ }
+ confirm.onchange=()=>{download.disabled=!current||!confirm.checked||!allowed()};
+ function downloadReport(){
+   if(!current||!confirm.checked||!allowed())return;
+   if(portfolioReport(state,selection).text!==current){invalidate();return}
+   try{
+     const url=URL.createObjectURL(new Blob([current],{type:'text/plain;charset=utf-8'}));
+     const link=make('a');link.href=url;link.download='intil-learning-portfolio.txt';document.body.append(link);
+     try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+     status.textContent='تېكىست ھۆججىتىنى چۈشۈرۈش تەلەپ قىلىندى؛ توركۆرگۈچنىڭ چۈشۈرۈش تىزىملىكىنى تەكشۈرۈڭ.';
+   }catch{status.textContent='ھۆججەت چۈشۈرۈشنى باشلىيالمىدى. يۇقىرىدىكى تېكىستنى ئۆزىڭىز تاللاپ ساقلىيالايسىز.'}
+ }
+ function option(id,text,enabled,onchange){
+   const label=make('label',null,'portfolio-option'),input=make('input');input.type='checkbox';input.id=id;input.disabled=!enabled;
+   input.onchange=()=>{if(!input.disabled&&allowed()){onchange(input.checked);invalidate()}};
+   label.append(input,make('span',text));return label;
+ }
+ body.append(intro,info);
+ const practiced=lessons.filter((_,i)=>portfolioPractice(state,i)).length;
+ body.append(make('p',practiced+' / '+lessons.length+' دەرسكە مەشىق يېزىلغان. تاللانغان خاتىرىلەرلا ھۆججەتكە كىرىدۇ.','muted'));
+ for(const track of roadmapTracks){
+   const group=make('details',null,'portfolio-track');
+   const total=lessons.slice(track.start,track.end).filter((_,offset)=>portfolioPractice(state,track.start+offset)).length;
+   group.append(practiceText('summary',track.label+' · '+total+'/'+(track.end-track.start)+' مەشىق'));
+   if(total)group.open=true;
+   for(let i=track.start;i<track.end;i++){
+     const row=make('section',null,'portfolio-row');row.dataset.portfolioLesson=String(i+1);
+     const main=make('div'),draft=portfolioPractice(state,i),safe=!!draft&&!portfolioSensitive(draft),score=Number.isInteger(state.best[i]);
+     const title=practiceText('h4',(i+1)+'-دەرس: '+lessons[i].title);
+     const choices=make('div',null,'portfolio-options');
+     choices.append(option('portfolio-practice-'+(i+1),safe?'مەشىقنى قوشۇش':draft?'مەخپىي ئۇچۇرنى تەكشۈرۈڭ':'مەشىق تېخى يوق',safe,checked=>checked?selection.practice.add(i):selection.practice.delete(i)));
+     choices.append(option('portfolio-score-'+(i+1),score?'سىناق نومۇرىنى قوشۇش':'سىناق نومۇرى يوق',score,checked=>checked?selection.scores.add(i):selection.scores.delete(i)));
+     main.append(title,choices);
+     row.append(main,roadmapButton('دەرسنى كۆرۈش',()=>{if(allowed()){previewLesson(i);by('practice')?.focus()}}));group.append(row);
+   }
+   body.append(group);
+ }
+ const projectBox=make('section',null,'portfolio-track');projectBox.append(make('h3','4 ئاخىرقى تۈر · ئۆز دەلىلىڭىز'));
+ const checkCount=state.project.filter(Boolean).length;
+ projectBox.append(option('portfolio-project','16-دەرس · '+checkCount+'/'+capstoneChecks.length+' ئۆزىڭىز بەلگە قويغان تەكشۈرۈشنى قوشۇش',checkCount>0,checked=>{selection.project=checked}));
+ projectBox.append(make('p','24، 28، 32-دەرسنىڭ تەجرىبە نەتىجىسى مەڭگۈ ساقلانمايدۇ؛ نەتىجىڭىزنى شۇ دەرسنىڭ مەشىق خاتىرىسىگە يېزىڭ ۋە تاللاڭ. تۈر دەپتىرىنىڭ خام مەزمۇنى ۋە ئۇلانمىلىرى قوشۇلمايدۇ.','muted'));
+ const projectActions=make('div',null,'portfolio-actions');
+ for(const item of projectLessons)projectActions.append(roadmapButton(item.title,()=>{if(allowed())previewLesson(item.index,'lab')}));
+ if(location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){const link=make('a','تۈر دەپتىرىنى ئېچىش','level-link');link.href='/ustaz/projects';projectBox.append(link);}
+ projectBox.append(projectActions);body.append(projectBox,actions,status,output,confirmLabel);invalidate();
+}
+
 function renderRoadmap(){
  const root=by('learning-roadmap');if(!root)return;
  root.hidden=false;
@@ -3158,6 +3300,7 @@ function renderRoadmap(){
   if(project.index===15&&location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){const link=make('a','تۈر دەپتىرىنى ئېچىش','level-link');link.href='/ustaz/projects';card.append(link);}
   projects.append(card);
  }
+ renderPortfolio();
 }
 function selectLesson(index){
  if(!validLesson(index))return;
@@ -3776,7 +3919,7 @@ function openLessonHash(){
  }
  return true;
 }
-window.addEventListener?.('hashchange',openLessonHash);
+window.addEventListener?.('hashchange',()=>{if(location.hash==='#learner-portfolio'){const panel=by('learner-portfolio');if(panel){panel.open=true;panel.scrollIntoView?.({block:'start'});panel.querySelector?.('summary')?.focus();}}else openLessonHash()});
 if(window.UstazProgressTransfer && by('course-transfer-panel')){
  const android=location.hostname==='appassets.androidplatform.net';
  if(!android||window.UstazOfflineTransfer){
@@ -3788,7 +3931,9 @@ if(window.UstazProgressTransfer && by('course-transfer-panel')){
  }
 }
 
+const portfolio=by('learner-portfolio');if(portfolio){portfolio.ontoggle=()=>renderPortfolio();window.addEventListener?.('pagehide',()=>{clearChildren(by('portfolio-body'));portfolio.open=false;});if(location.hash==='#learner-portfolio')portfolio.open=true;}
 if(!openLessonHash())render(false);
+if(portfolio?.open){portfolio.scrollIntoView?.({block:'start'});portfolio.querySelector?.('summary')?.focus();}
 if(location.hash==='#learning-roadmap'&&by('learning-roadmap')){by('learner-map').open=true;by('learning-roadmap').scrollIntoView?.({block:'start'});by('learner-roadmap-title').focus({preventScroll:true});}
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net')by('home-link').hidden=false;
 if((location.protocol==='https:'||location.hostname==='localhost')&&location.pathname==='/ustaz/learn'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/ustaz/sw.js',{scope:'/ustaz/'}).catch(()=>{});
