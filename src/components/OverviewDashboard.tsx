@@ -59,10 +59,10 @@ function useCourseProgress() {
 
 type CourseProgress = ReturnType<typeof useCourseProgress>;
 const roadmapCopy = {
- ug:{roadmap:'مېنىڭ ئۆگىنىش يول خەرىتەم',tested:'سىناق ئىشلەنگەن دەرس',practice:'مەشىق يېزىلغان دەرس'},
- en:{roadmap:'My learning roadmap',tested:'Lessons with quiz results',practice:'Lessons with practice drafts'},
- tr:{roadmap:'Öğrenme yol haritam',tested:'Sınav sonucu olan dersler',practice:'Alıştırma yazılan dersler'},
- ar:{roadmap:'خارطة تعلّمي',tested:'دروس لها نتائج اختبارات',practice:'دروس فيها مسودات تمارين'},
+ ug:{prompt:'Prompt ئىنژىنىرلىقى · 24 دەرس',roadmap:'مېنىڭ ئۆگىنىش يول خەرىتەم',tested:'سىناق ئىشلەنگەن دەرس',practice:'مەشىق يېزىلغان دەرس'},
+ en:{prompt:'Prompt engineering · 24 lessons (Uyghur)',roadmap:'My learning roadmap',tested:'Lessons with quiz results',practice:'Lessons with practice drafts'},
+ tr:{prompt:'Prompt mühendisliği · 24 ders (Uygurca)',roadmap:'Öğrenme yol haritam',tested:'Sınav sonucu olan dersler',practice:'Alıştırma yazılan dersler'},
+ ar:{prompt:'هندسة الأوامر · 24 درسًا (الأويغورية)',roadmap:'خارطة تعلّمي',tested:'دروس لها نتائج اختبارات',practice:'دروس فيها مسودات تمارين'},
 } as const;
 const journeyCopy = {
   ug: { all: 'دەرس تىزىملىكى', review: 'دەرسلەرنى قايتىلاش', jump: 'ئۆگىنىش پىلانىڭىز' },
@@ -98,7 +98,7 @@ function CourseContinue({ lang, progress }: { lang: AppLanguage; progress: Cours
       </a></li>}
 
     </ul>}
-    <div className="studio-roadmap-links"><a className="studio-continue-notebook" href="/ustaz/learn#learning-roadmap" data-learning-roadmap>{roadmap.roadmap}</a><a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a></div>
+    <div className="studio-roadmap-links"><a className="studio-continue-notebook" href="/ustaz/learn#learning-roadmap" data-learning-roadmap>{roadmap.roadmap}</a><a className="studio-continue-notebook" href="/ustaz/projects">{c.project}</a><a className="studio-continue-notebook" href="/prompt/learn">{roadmap.prompt}</a></div>
     {progress&&<div className="studio-roadmap-stats"><span>{roadmap.tested}: <bdi>{progress.tested} / 32</bdi></span><span>{roadmap.practice}: <bdi>{progress.practiced} / 32</bdi></span></div>}
   </section>;
 }

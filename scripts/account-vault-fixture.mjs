@@ -175,7 +175,7 @@ async function boot(reply,db=backing,onReload=()=>{}){
  return w.IntilAccountVault;
 }
 const a=await boot(A);assert.equal(a.mode(),'account');assert.equal(a.storage.getItem('app_tasks'),null);
-const names=['app_tasks','app_notes','app_chat_sessions','app_calendar_events','app_knowledge_docs','app_project_blueprints','app_habits','app_transactions','app_budget_goals','app_flashcard_decks','app_mind_maps','app_prompt_templates','app_standup_history','app_voice_memos','app_okr_goals','app_web_articles','app_mindfulness_journal','app_morning_briefing','app_sync_snapshots','ai_smart_image_history','gemini_user_projects','gemini_saved_images','ai-ustaz-pilot-v1','ustaz-project-notebook-v1','ming_github_token'];
+const names=['app_tasks','app_notes','app_chat_sessions','app_calendar_events','app_knowledge_docs','app_project_blueprints','app_habits','app_transactions','app_budget_goals','app_flashcard_decks','app_mind_maps','app_prompt_templates','app_standup_history','app_voice_memos','app_okr_goals','app_web_articles','app_mindfulness_journal','app_morning_briefing','app_sync_snapshots','ai_smart_image_history','gemini_user_projects','gemini_saved_images','ai-ustaz-pilot-v1','ustaz-project-notebook-v1','intil-prompt-course-v1','ming_github_token'];
 for(const name of names)a.storage.setItem(name,'A private '+name);
 assert.ok(await a.flush());
 assert.equal(backing.get('app_tasks'),'[{"id":"legacy","title":"old guest"}]');

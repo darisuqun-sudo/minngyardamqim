@@ -201,7 +201,7 @@ try:
         # Course registers the SW on localhost (or HTTPS), as in production.
         page.goto(origin.replace('127.0.0.1','localhost')+'/ustaz/learn#browse-1')
         page.wait_for_function('() => navigator.serviceWorker.controller !== null', timeout=30000)
-        page.wait_for_function("async () => (await caches.keys()).includes('ustaz-learning-v36')")
+        page.wait_for_function("async () => (await caches.keys()).includes('ustaz-learning-v37')")
         ctx.set_offline(True)
         page.locator('#starter-project-center').click()
         expect(page.locator('#starter-projects')).to_be_visible()
