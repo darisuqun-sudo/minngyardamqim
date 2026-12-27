@@ -3253,6 +3253,11 @@ function renderRoadmap(){
  else if(upcoming){review.append(make('p','كېيىنكى قايتىلاش: '+reviewDate(upcoming.dueAt)+' · '+display(upcoming.index)),roadmapButton('دەرسنى كۆرۈش',()=>previewLesson(upcoming.index)));}
  else review.append(make('p','ھازىر قايتىلاشقا تېگىشلىك دەرس يوق. سىناق ئارقىلىق چۈشەنچىڭىزنى تەكشۈرۈڭ.'));
  actions.append(review);
+ if(location.protocol!=='file:'&&location.hostname!=='appassets.androidplatform.net'){
+   const projects=make('section',null,'learner-action'),link=make('a','ئەمەلىي تۈر مەركىزىنى ئېچىش','level-link');
+   link.href='/ustaz/projects#starter-projects';link.id='starter-project-center';
+   projects.append(make('h3','ئەمەلىي تۈر مەركىزى'),make('p','Python، RAG، Agent، يەرلىك تور ئەپ ۋە باھالاش ئۈچۈن بەش كىچىك تۈر.'),link);actions.append(projects);
+ }
  const tabs=by('learner-tracks');clearChildren(tabs);
  summary.tracks.forEach((track,i)=>{
   const button=roadmapButton(track.label+' · '+track.complete+'/'+(track.end-track.start),()=>{roadmapTrack=i;renderRoadmap();by('learner-tracks').children[i]?.focus()});
@@ -3899,7 +3904,7 @@ by('resume').onclick=()=>{
  selectLesson(validLesson(n)?n:studyBookmark);
 };
 function openLessonHash(){
- const match=/^#(lesson|practice|review|spaced|browse|lab)-(\d{1,2})$/.exec(location.hash||'');
+ const match=/^#(lesson|practice-preview|practice|review|spaced|browse|lab)-(\d{1,2})$/.exec(location.hash||'');
  if(!match)return false;
  const index=Number(match[2])-1;
  if(!validLesson(index))return false;
@@ -3908,7 +3913,7 @@ function openLessonHash(){
  state.active=index;
  if(mode==='lesson'||mode==='practice'){studyBookmark=index;roadmapTrack=trackOf(index);roadmapFilter='all';save();}
  render(mode==='lesson'||mode==='browse');
- if(match[1]==='practice')by('practice')?.focus();
+ if(mode==='practice'||mode==='practice-preview')by('practice')?.focus();
  if(match[1]==='spaced'){
    const scheduled=by('spaced-review');
    if(scheduled&&!scheduled.hidden)scheduled.focus();else by('transfer-review')?.querySelector?.('summary')?.focus();

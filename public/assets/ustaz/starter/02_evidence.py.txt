@@ -1,0 +1,43 @@
+"""A tiny retrieval-only RAG foundation, without a language model."""
+import sys
+import unittest
+
+LINES = [
+    ("library", "The library opens at 09:00."),
+    ("workshop", "The workshop opens at 10:00."),
+    ("archive", "The archive opens at 11:00."),
+]
+
+
+def evidence(topic, lines=LINES):
+    topic = topic.strip().casefold()
+    matches = [(i, text) for i, (key, text) in enumerate(lines, 1)
+               if topic and topic == key.casefold()]
+    if not matches:
+        return {"status": "missing", "sources": []}
+    if len({text for _, text in matches}) != 1:
+        return {"status": "conflict", "sources": matches}
+    return {"status": "supported", "sources": matches}
+
+
+class Tests(unittest.TestCase):
+    def test_supported(self):
+        self.assertEqual(evidence(" Library "), {"status": "supported", "sources": [(1, LINES[0][1])]})
+
+    def test_missing(self):
+        self.assertEqual(evidence("cafe")["status"], "missing")
+        self.assertEqual(evidence("")["sources"], [])
+
+    def test_conflict(self):
+        rows = LINES + [("library", "The library opens at 08:00.")]
+        result = evidence("library", rows)
+        self.assertEqual(result["status"], "conflict")
+        self.assertEqual([i for i, _ in result["sources"]], [1, 4])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        unittest.main(argv=[sys.argv[0]])
+    else:
+        for topic in ("library", "cafe"):
+            print(topic, evidence(topic))

@@ -1,0 +1,68 @@
+"""Simulated approval queue: nothing is ever sent outside this process."""
+import sys
+import unittest
+
+
+class Queue:
+    def __init__(self):
+        self.version = 0
+        self.draft = ""
+        self.approved = None
+        self.receipts = []
+
+    def edit(self, text):
+        if not isinstance(text, str) or not text.strip() or len(text) > 200:
+            raise ValueError("invalid draft")
+        self.version += 1
+        self.draft = text
+        self.approved = None
+
+    def approve(self, version):
+        if type(version) is not int or version != self.version or not self.draft:
+            return False
+        self.approved = (version, self.draft)
+        return True
+
+    def simulate(self):
+        if self.approved != (self.version, self.draft):
+            return "blocked"
+        if self.version in self.receipts:
+            return "already simulated"
+        self.receipts.append(self.version)
+        return "local receipt"
+
+
+class Tests(unittest.TestCase):
+    def test_approval(self):
+        queue = Queue()
+        queue.edit("synthetic reminder")
+        self.assertEqual(queue.simulate(), "blocked")
+        self.assertTrue(queue.approve(1))
+        self.assertEqual(queue.simulate(), "local receipt")
+        self.assertEqual(queue.simulate(), "already simulated")
+
+    def test_edit_revokes(self):
+        queue = Queue()
+        queue.edit("first")
+        queue.approve(1)
+        queue.edit("changed")
+        self.assertFalse(queue.approve(1))
+        self.assertEqual(queue.simulate(), "blocked")
+
+    def test_invalid(self):
+        queue = Queue()
+        self.assertFalse(queue.approve(0))
+        with self.assertRaises(ValueError):
+            queue.edit(" ")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--test"]:
+        unittest.main(argv=[sys.argv[0]])
+    else:
+        queue = Queue()
+        queue.edit("synthetic reminder")
+        print(queue.simulate())
+        queue.approve(queue.version)
+        print(queue.simulate())
+        print(queue.simulate())
