@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="intil-prompt-app" content="course">
 <meta name="theme-color" content="#14594c">
-<title>Prompt ئىنژىنىرلىقى · مېنىڭ ياردەمچىم</title>
+<title>Prompt ئىنژىنىرلىقى · مىنىڭ ياردەمچىم</title>
 <link rel="stylesheet" href="/assets/prompt/style.css">
 <script src="/assets/account-vault-v5.js?prompt=v1" defer></script>
 <script type="module" src="/assets/prompt/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">مەزمۇنغا ئۆتۈش</a>
-<header class="top"><a href="/" class="brand"><img src="/assets/assistant-brand-book-03.webp" alt="" width="38" height="38"> مېنىڭ ياردەمچىم</a><nav aria-label="باش يولباشچى"><a href="/ustaz/learn">32 دەرس</a><a href="#roadmap" id="home">Prompt دەرسلىرى</a></nav><label class="theme">رەڭ <select id="theme"><option value="system">سىستېما</option><option value="light">يورۇق</option><option value="dark">قارا يېشىل</option><option value="midnight">كۆك كېچە</option><option value="oled">قارا</option><option value="sepia">يۇمشاق</option></select></label></header>
+<header class="top"><a href="/" class="brand"><img src="/assets/assistant-brand-book-03.webp" alt="" width="38" height="38"> مىنىڭ ياردەمچىم</a><nav aria-label="باش يولباشچى"><a href="/ustaz/learn">32 دەرس</a><a href="#roadmap" id="home">Prompt دەرسلىرى</a></nav><label class="theme">رەڭ <select id="theme"><option value="system">سىستېما</option><option value="light">يورۇق</option><option value="dark">قارا يېشىل</option><option value="midnight">كۆك كېچە</option><option value="oled">قارا</option><option value="sepia">يۇمشاق</option></select></label></header>
 <main id="main">
 <section class="hero"><span class="eyebrow">ئۆگىنىش مەركىزى · 4 باسقۇچ · 24 دەرس</span><h1>Prompt ئىنژىنىرلىقى</h1><p>نۆلدىن باشلاپ ئېنىق كۆرسەتمە يېزىش، سىناش، باھالاش ۋە بىخەتەر AI تۈرى لايىھەلەشنى ئۆگىنىمىز.</p><p>بۇ دەرسلەر ھەقسىز، ئەمەلىي AI مۇلازىمىتىگە ئۇلانمايدۇ. مىسال جاۋابلار تەربىيە ئۈچۈن تەييارلانغان؛ كەسپىي گۇۋاھنامە ئەمەس.</p><div class="actions"><button id="resume" disabled>كەلگەن يېرىمدىن باشلايمەن</button><a href="#roadmap" class="secondary">يول خەرىتىسى</a></div><p id="storage-note" class="small" role="status">خاتىرە ھالىتى تەكشۈرۈلۈۋاتىدۇ…</p></section>
 <p id="notice" aria-live="polite" role="status"></p>
@@ -25,5 +25,5 @@
 <section class="panel"><h3>قىسقا سىناق</h3><p>ئىككى سوئالنى جاۋابلاڭ؛ خاتا بولسا قايتا سىنىيالايسىز. باشقا دەرسكە ئۆتۈشكە توسالغۇ بولمايدۇ.</p><form id="quiz"></form><button id="grade">سىناقنى تەكشۈرۈش</button><p id="quiz-status" aria-live="polite"></p><div id="feedback"></div><button id="retry" class="secondary">قايتا سىناش</button></section>
 <section class="panel"><h3>تاماملاش</h3><p>ئىككى سوئالنىڭ توغرا جاۋابى، ئۆزىڭىز يازغان مەشىق ۋە ئىككى ئۆز-ئۆزىنى تەكشۈرۈش بەلگىسى لازىم. بۇ ئۆزىڭىزنىڭ ئۆگىنىش خاتىرىسى، ئىنژىنىرلىق سالاھىيىتى ئەمەس.</p><button id="complete">دەرسنى تاماملاش</button><p id="complete-status"></p></section><nav class="actions"><button class="secondary" id="prev">ئالدىنقى دەرس</button><button id="next">كېيىنكى دەرس</button></nav></section>
 <section id="export" class="panel"><h2>مەشىق دەلىللىرىنى چۈشۈرۈش</h2><p>پەقەت تاللىغان Prompt مەشىقىڭىزنى چىقىرىدۇ. ھۆججەت شىفىرلانمايدۇ، تورغا يوللانمايدۇ. ئورتاقلىشىشتىن بۇرۇن ئۆزىڭىز تەكشۈرۈڭ.</p><div id="export-list"></div><label><input type="checkbox" id="export-scores"> سىناق نومۇرىنىمۇ قوشۇش</label><button id="preview" class="secondary">ئالدىن كۆرۈش</button><div id="export-preview" hidden><label for="preview-text">چىقىرىلىدىغان ئېنىق مەزمۇن</label><textarea id="preview-text" readonly dir="ltr" rows="8"></textarea><label><input type="checkbox" id="export-consent"> مەزمۇننى تەكشۈردۈم؛ بۇ ھۆججەتنى ئۆزۈم چۈشۈرىمەن.</label><button id="download" disabled>JSON چۈشۈرۈش</button></div><p id="export-status" aria-live="polite"></p></section>
-</main><footer>مېنىڭ ياردەمچىم · Prompt ئۆگىنىش مەركىزى · 24 ئەمەلىي دەرس</footer>
+</main><footer>مىنىڭ ياردەمچىم · Prompt ئۆگىنىش مەركىزى · 24 ئەمەلىي دەرس</footer>
 </body></html>
