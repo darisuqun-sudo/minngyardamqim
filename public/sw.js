@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minngyardamqim-shell-v12';
+const CACHE_NAME = 'minngyardamqim-shell-v13';
 const LEGACY_CACHE_NAME = 'minngyardamqim-v1';
 const SHELL = '/';
 const RUNNER = '/assets/isolated-runner-v1.html';

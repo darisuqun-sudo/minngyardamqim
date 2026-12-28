@@ -23,7 +23,7 @@ const records = new Map();
 const runnerPath='/assets/isolated-runner-v1.html';
 const runnerHtml=await readFile('dist'+runnerPath,'utf8');
 const runnerCsp=JSON.parse(await readFile('vercel.json','utf8')).headers.find(r=>r.source===runnerPath).headers.find(h=>h.key==='Content-Security-Policy').value;
-const shellKey = 'minngyardamqim-shell-v12';
+const shellKey = 'minngyardamqim-shell-v13';
 let offline = false;
 let version = 'first';
 let missingAsset = false;

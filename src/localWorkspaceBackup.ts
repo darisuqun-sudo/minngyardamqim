@@ -22,7 +22,7 @@ const valid = (key: string, v: unknown) => {
   if (Object.prototype.hasOwnProperty.call(fields,key)) return isWorkspaceBackup({[fields[key as keyof typeof fields]]:v});
   switch(key) {
     case 'app_lang': return ['ug','en','tr','ar'].includes(v as string);
-    case 'app_theme_mode': return ['light','dark','midnight','oled','sepia'].includes(v as string);
+    case 'app_theme_mode': return ['system','light','dark','midnight','oled','sepia'].includes(v as string);
     case 'gemini_selected_model': return str(v) && modelIds.has(v);
     case 'app_active_session_id': return str(v) && v.length <= 200;
     case 'app_mindfulness_journal': return goodJournal(v);

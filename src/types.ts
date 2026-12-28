@@ -35,7 +35,7 @@ export type NavTab =
   | 'focus'
   | 'settings';
 
-export type ThemeMode = 'light' | 'dark' | 'midnight' | 'oled' | 'sepia';
+export type ThemeMode = 'system' | 'light' | 'dark' | 'midnight' | 'oled' | 'sepia';
 
 export interface ChatAttachment {
   id: string;

@@ -1,0 +1,13 @@
+/* Shared accessible learning surfaces; base and elevated cards are intentionally distinct. */
+:root{--page:#f3f5f2;--surface:#fdfefb;--ink:#17312b;--muted:#486259;--line:#cbd7d0;--control:#708d81;--accent:#195c48;--on:#ffffff;--soft:#e7f0eb;--focus:#205f9b;--hero:#24584a;--heroink:#f4fbf6;--heromuted:#dceee4;--good:#155640;--warn:#863c15;--shadow:0 5px 20px #193c2610;color-scheme:light}
+:root[data-theme=dark]{--page:#141e1b;--surface:#1c2a26;--ink:#e7f0eb;--muted:#b5c8bf;--line:#40574d;--control:#819d90;--accent:#a0ddbf;--on:#172a22;--soft:#293d35;--focus:#a2d7fb;--hero:#233d33;--heroink:#e9f5ee;--heromuted:#c2ddce;--good:#a5e5bb;--warn:#ffc38e;--shadow:0 5px 20px #00000019;color-scheme:dark}
+:root[data-theme=midnight]{--page:#101623;--surface:#182236;--ink:#e9effa;--muted:#b5c2d7;--line:#3e4e66;--control:#8093b2;--accent:#9dc6ff;--on:#111d34;--soft:#283952;--focus:#c4d9ff;--hero:#253651;--heroink:#edf4ff;--heromuted:#cbdcf6;--good:#a6e5bf;--warn:#ffca94;--shadow:0 5px 20px #00000019;color-scheme:dark}
+:root[data-theme=oled]{--page:#000000;--surface:#101010;--ink:#f3f3f3;--muted:#cccccc;--line:#555555;--control:#999999;--accent:#a5e5d1;--on:#111111;--soft:#282828;--focus:#d3b0ff;--hero:#212121;--heroink:#f3f3f3;--heromuted:#dadada;--good:#a6e5bf;--warn:#ffca94;--shadow:none;color-scheme:dark}
+:root[data-theme=sepia]{--page:#f3ead7;--surface:#fff8e9;--ink:#403322;--muted:#675642;--line:#d1c0a1;--control:#927d58;--accent:#68502a;--on:#ffffff;--soft:#ebdfc5;--focus:#285b91;--hero:#574625;--heroink:#fff8e9;--heromuted:#f0e4ca;--good:#245b40;--warn:#823b13;--shadow:0 5px 20px #54380f0e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root[data-theme=system],:root:not([data-theme]){--page:#141e1b;--surface:#1c2a26;--ink:#e7f0eb;--muted:#b5c8bf;--line:#40574d;--control:#819d90;--accent:#a0ddbf;--on:#172a22;--soft:#293d35;--focus:#a2d7fb;--hero:#233d33;--heroink:#e9f5ee;--heromuted:#c2ddce;--good:#a5e5bb;--warn:#ffc38e;--shadow:0 5px 20px #00000019;color-scheme:dark}}
+html[data-theme]{background:var(--page);color:var(--ink)}
+/* The native picker follows color-scheme; color is not the only selection cue. */
+.appearance-picker{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;max-width:100%;font:inherit;color:inherit}
+.appearance-picker select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:.65rem;padding:.25rem .65rem;min-height:44px;max-width:100%}
+.appearance-picker select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){html[data-theme],html[data-theme] *,html[data-theme] *::before,html[data-theme] *::after{scroll-behavior:auto!important}}

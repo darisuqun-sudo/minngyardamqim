@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Check, ChevronDown, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Check, ChevronDown, Moon, Monitor, Search, Settings, Sun } from 'lucide-react';
 import { AppLanguage, NavTab, ThemeMode } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 
@@ -77,6 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const themeOptions: { id: ThemeMode; label: string; icon: any }[] = [
+    { id: 'system', label: t.themeSystem, icon: Monitor },
     { id: 'light', label: t.themeLight, icon: Sun },
     { id: 'dark', label: t.themeDark, icon: Moon },
     { id: 'midnight', label: t.themeMidnight, icon: Moon },
@@ -197,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-expanded={themeDropdownOpen}
                 title={t.themeToggle}
               >
-                {themeMode === 'light' || themeMode === 'sepia' ? (
+                {themeMode === 'system' ? <Monitor className="w-4 h-4" /> : themeMode === 'light' || themeMode === 'sepia' ? (
                   <Sun className="w-4 h-4 text-amber-500" />
                 ) : (
                   <Moon className="w-4 h-4 text-indigo-400" />

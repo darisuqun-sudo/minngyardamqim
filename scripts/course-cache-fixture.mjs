@@ -65,6 +65,8 @@ assert.ok(f.stored.has(course));
 assert.ok(f.stored.has(notebook));
 assert.ok(f.stored.has('https://fixture.invalid/ustaz/progress-transfer.js'));
 assert.ok(f.stored.has('https://fixture.invalid/assets/account-vault-v5.js'));
+assert.ok(f.stored.has('https://fixture.invalid/assets/appearance-v1.css'));
+assert.ok(f.stored.has('https://fixture.invalid/assets/appearance-v1.js'));
 assert.ok(f.stored.has('https://fixture.invalid/assets/fonts/ukij-ekran-20110217.ttf'));
 for (const name of ['01_clean','02_evidence','03_approval','04_local_web','05_evaluate']){
   const path='/assets/ustaz/starter/'+name+'.py.txt';

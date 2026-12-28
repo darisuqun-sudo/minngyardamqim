@@ -169,7 +169,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
               <button
                 onClick={() => {
-                  const nextTheme = themeMode === 'light' ? 'dark' : themeMode === 'dark' ? 'midnight' : 'light';
+                  const nextTheme = themeMode === 'light' ? 'dark' : themeMode === 'dark' ? 'midnight' : themeMode === 'midnight' ? 'system' : 'light';
                   setThemeMode(nextTheme);
                 }}
                 className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"

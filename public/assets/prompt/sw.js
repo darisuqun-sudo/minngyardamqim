@@ -1,6 +1,6 @@
-const CACHE='intil-prompt-course-v3',PAGE='/prompt/learn';
+const CACHE='intil-prompt-course-v4',PAGE='/prompt/learn';
 const POLICY="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src-attr 'none'";
-const ASSETS=['/assets/prompt/app.js','/assets/prompt/capstone.js','/assets/prompt/state.js','/assets/prompt/lessons.js','/assets/prompt/style.css','/assets/account-vault-v5.js?prompt=v1','/assets/fonts/ukij-ekran-20110217.ttf','/assets/assistant-brand-book-03.webp'];
+const ASSETS=['/assets/appearance-v1.css','/assets/appearance-v1.js','/assets/prompt/app.js','/assets/prompt/capstone.js','/assets/prompt/state.js','/assets/prompt/lessons.js','/assets/prompt/style.css','/assets/account-vault-v5.js?prompt=v1','/assets/fonts/ukij-ekran-20110217.ttf','/assets/assistant-brand-book-03.webp'];
 async function validPage(r){return r.ok&&!r.redirected&&r.headers.get('content-security-policy')===POLICY&&(r.headers.get('content-type')||'').includes('text/html')&&!/no-store|private/i.test(r.headers.get('cache-control')||'')&&(await r.clone().text()).includes('<meta name="intil-prompt-app" content="course">')}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(CACHE),response=await fetch(PAGE,{cache:'reload',credentials:'omit'});

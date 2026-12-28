@@ -5,6 +5,8 @@ const session = {id:'session',title:'Existing',createdAt:'now',updatedAt:'now',m
 assert.equal(workspaceLanguage('unknown'), 'ug');
 assert.equal(workspaceLanguage('tr'), 'tr');
 assert.equal(workspaceTheme('unavailable'), 'light');
+assert.equal(workspaceTheme(null), 'system');
+assert.equal(workspaceTheme('system'), 'system');
 assert.equal(workspaceTheme('sepia'), 'sepia');
 assert.deepEqual(recoverChatSessions([null, {...session,messages:[msg,null]}, {}]),[session]);
 assert.ok(isWorkspaceBackup({chatSessions:[session],tasks:[]}));

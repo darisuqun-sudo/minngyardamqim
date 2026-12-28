@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Search, X, ArrowLeft, ArrowRight, BookOpen, Newspaper, PlayCircle, LibraryBig, Sparkles, Mic, Sun, Moon, CheckSquare, FileText, Calendar, FolderGit2, type LucideIcon } from 'lucide-react';
+import { Search, X, ArrowLeft, ArrowRight, BookOpen, Newspaper, PlayCircle, LibraryBig, Sparkles, Mic, Sun, Moon, Monitor, CheckSquare, FileText, Calendar, FolderGit2, type LucideIcon } from 'lucide-react';
 import type { AppLanguage, NavTab, ThemeMode, TaskItem, NoteItem, CalendarEvent, KnowledgeDoc, ProjectBlueprint } from '../types';
 import { TRANSLATIONS } from '../data/translations';
 import { getNavigationGroups, navigationLabels } from './SiteNavigation';
@@ -58,7 +58,7 @@ function OpenDiscovery(props:Props) {
   })),
   ...lessonEntries.map(openEntry),...resources.map(openEntry),
   {id:'voice',kind:'local',title:l.voice,icon:Mic,action:()=>{onClose();onOpenVoiceModal();}},
-  ...(['light','dark','midnight','oled','sepia'] as const).map((mode,i)=>({id:'theme-'+mode,kind:'local' as const,title:[t.themeLight,t.themeDark,t.themeMidnight,t.themeOled,t.themeSepia][i],icon:mode==='light'||mode==='sepia'?Sun:Moon,action:()=>{setThemeMode(mode);onClose();}})),
+  ...(['system','light','dark','midnight','oled','sepia'] as const).map((mode,i)=>({id:'theme-'+mode,kind:'local' as const,title:[t.themeSystem,t.themeLight,t.themeDark,t.themeMidnight,t.themeOled,t.themeSepia][i],icon:mode==='system'?Monitor:mode==='light'||mode==='sepia'?Sun:Moon,action:()=>{setThemeMode(mode);onClose();}})),
   ...(['ug','tr','en','ar'] as const).map((language,i)=>({id:'lang-'+language,kind:'local' as const,title:['ئۇيغۇرچە (Uyghur)','Türkçe','English','العربية'][i],icon:Sparkles,action:()=>{setLang(language);onClose();}})),
   ...tasks.map(record=>({id:'task-'+record.id,kind:'local' as const,title:record.title,subtitle:t.tasksAndNotes,icon:CheckSquare,action:navigate('productivity')})),
   ...notes.map(record=>({id:'note-'+record.id,kind:'local' as const,title:record.title,subtitle:t.tasksAndNotes,icon:FileText,action:navigate('productivity')})),
