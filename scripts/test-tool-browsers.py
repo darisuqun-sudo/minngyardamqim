@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = [
     "prompt-course-browser.py",
     "appearance-browser.py",
+    "translation-studio-browser.py",
     "productivity-browser-audit.py",
     "task-notes-deep-browser.py",
     "project-templates-browser.py",

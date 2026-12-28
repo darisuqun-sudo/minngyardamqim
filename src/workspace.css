@@ -1157,3 +1157,27 @@ html[lang="ug"] .chat-turn-body, html[lang="ug"] .chat-answer { font-size:1.075r
 .studio-welcome-note a{text-decoration:underline;text-underline-offset:.2em;color:var(--workspace-accent)}
 .studio-welcome a:focus-visible{outline:2px solid var(--workspace-accent);outline-offset:3px}
 @container (max-width:670px){.studio-welcome-paths{grid-template-columns:1fr}}
+
+/* Private, transient translation pilot; same theme tokens as resource archive. */
+.translation-studio{margin-block:1rem;padding:1rem;color:var(--workspace-ink);min-inline-size:0}
+.translation-heading{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.translation-heading>div{flex:1;min-inline-size:12rem}
+.translation-heading h2{font-size:1.2rem;font-weight:800;margin:0}
+.translation-badge{font-size:.77rem;color:var(--workspace-muted)}
+.translation-studio p{line-height:1.65;margin-block:.65rem;color:var(--workspace-muted)}
+.translation-form,.translation-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.translation-wide{grid-column:1/-1}
+.translation-studio label{display:flex;flex-direction:column;gap:.35rem;font-weight:600;min-inline-size:0}
+.translation-studio input:not([type=checkbox]),.translation-studio select,.translation-studio textarea{width:100%;min-inline-size:0;box-sizing:border-box;border:1px solid var(--workspace-border);border-radius:.6rem;padding:.65rem;background:var(--workspace-soft);color:var(--workspace-ink);font:inherit}
+.translation-studio textarea{resize:vertical;line-height:1.6}
+.translation-studio .translation-check{display:flex;flex-direction:row;align-items:flex-start;gap:.6rem;line-height:1.6}
+.translation-check input{inline-size:1.15rem;block-size:1.15rem;flex-shrink:0;accent-color:var(--workspace-accent);margin-top:.25rem}
+.translation-row{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;margin-block:.7rem}
+.translation-btn{padding:.6rem .8rem;border:1px solid var(--workspace-border);border-radius:.65rem;color:var(--workspace-accent);background:var(--workspace-soft);font-weight:700;min-block-size:44px;cursor:pointer}
+.translation-btn.primary{border-color:var(--workspace-accent);background:var(--workspace-tint);color:var(--workspace-accent);}
+.translation-btn:disabled{opacity:.55;cursor:not-allowed}
+.translation-studio .translation-note{font-size:.88rem}
+.translation-studio .translation-error{border:1px solid currentColor;border-radius:.6rem;padding:.6rem;color:var(--workspace-ink)}
+.translation-studio a{color:var(--workspace-accent);text-decoration:underline}
+.translation-timing{font-family:monospace;text-align:center}
+@media(max-width:640px){.translation-form,.translation-columns{grid-template-columns:minmax(0,1fr)}.translation-heading>div{min-inline-size:0}.translation-row label{max-width:100%}}

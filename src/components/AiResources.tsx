@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Archive, BookOpen, ExternalLink, LibraryBig, Newspaper, PlayCircle, Search, X } from 'lucide-react';
+const TranslationStudio = lazy(() => import('./TranslationStudio').then(m => ({default:m.TranslationStudio})));
 import type { AppLanguage } from '../types';
 import { resourceArchiveCategory, resourceArchiveHash, resourceArchiveItem, type ResourceCategory } from '../workspaceRoutes';
 import { EDITORIAL_RESOURCE_MANIFEST, EMPTY_EDITORIAL_RESOURCES, readPublishedResources } from '../aiResourcesEditorial';
@@ -226,6 +227,7 @@ export function AiResources({lang,archive=false}: {lang:AppLanguage;archive?:boo
         onChange={e=>changeQuery(e.target.value)}/></label>
       {(query||target)&&<button type="button" className="ai-archive-action" onClick={()=>{changeQuery('');searchRef.current?.focus();}} aria-label={a.clear}><X size={16} aria-hidden="true"/>{a.clear}</button>}
     </div>:<a className="ai-archive-action ai-archive-entry" href={resourceArchiveHash()}><Archive size={16} aria-hidden="true"/>{a.open}</a>}
+   {archive&&<Suspense fallback={<p role="status">{c.loading}</p>}><TranslationStudio lang={lang}/></Suspense>}
    <nav className="ai-resource-jump ai-resource-categories" aria-label={collection.jump}>
      {jumpSections.map(({id,heading,Icon})=>{
        const count=id==='ai-news'?(news.state==='ready'?filteredNews.length:'…'):id==='ai-videos'?filteredVideos.length:filteredBooks.length;
