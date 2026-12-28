@@ -152,9 +152,6 @@ $('download').addEventListener('click',()=>{
  if(!preview||!$('export-consent').checked||!usable())return;
  const url=URL.createObjectURL(new Blob([preview],{type:'application/json'})),a=node('a');a.href=url;a.download='intil-prompt-evidence.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);resetPreview();$('export-status').textContent='چۈشۈرۈش تەلەپ قىلىندى.';
 });
-const themes=['system','light','dark','midnight','oled','sepia'];
-function theme(value){const t=themes.includes(value)?value:'system';document.documentElement.dataset.theme=t;$('theme').value=t}
-theme('system');$('theme').addEventListener('change',()=>theme($('theme').value));
 window.addEventListener('hashchange',navigate);window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 async function boot(){
  try{
@@ -162,7 +159,6 @@ async function boot(){
   const mode=vault.mode();
   if(mode==='guest'||mode==='account'){
    identity={mode,id:vault.account()?.username};state=decode(vault.storage.getItem(KEY));enabled=true;
-   let themeValue=vault.storage.getItem('app_theme_mode');try{themeValue=JSON.parse(themeValue)}catch{}theme(themeValue);
    $('storage-note').textContent=mode==='account'?'ھېسابات خاتىرىسى بۇ ئۈسكۈنىدە شىفىرلىنىدۇ؛ تور ئارقىلىق سالاھىيەت تەكشۈرۈلىدۇ.':'مېھمان خاتىرىسى بۇ توركۆرگۈچتە شىفىرلانماي ساقلىنىدۇ.';
   }else $('storage-note').textContent='ھېسابات دەلىللەنمىدى؛ دەرسلەرنى ئوقۇيالايسىز، خاتىرىلەر قۇلۇپلانغان.';
  }catch{$('storage-note').textContent='خاتىرە ئېچىلمىدى. ئەسلى سانلىق مەلۇماتقا تېگىلمىدى؛ ئوقۇشقىلا بولىدۇ.'}

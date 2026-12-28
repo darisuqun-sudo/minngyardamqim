@@ -160,6 +160,8 @@ public final class MainActivity extends Activity {
                 if (p == null) return empty();
                 try {
                     switch (p) {
+                        case "/assets/appearance-v1.css": return new WebResourceResponse("text/css", "UTF-8", getAssets().open("appearance-v1.css"));
+                        case "/assets/appearance-v1.js": return new WebResourceResponse("application/javascript", "UTF-8", getAssets().open("appearance-v1.js"));
                         case "/ustaz/progress-transfer.js": return new WebResourceResponse("application/javascript", "UTF-8", getAssets().open("progress-transfer.js"));
                         case "/ustaz/learn": return new WebResourceResponse("text/html", "UTF-8", getAssets().open("index.html"));
                         case "/ustaz/manifest.webmanifest": return new WebResourceResponse("application/manifest+json", "UTF-8", getAssets().open("manifest.webmanifest"));

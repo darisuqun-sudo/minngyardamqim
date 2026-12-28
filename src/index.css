@@ -23,14 +23,17 @@
   }
 }
 
+/* Native controls track the resolved theme, including automatic mode. */
+html{color-scheme:light}
+html.dark{color-scheme:dark}
 /* Custom Night Themes */
 html.theme-midnight {
-  background-color: #080d1b;
+  background-color: #101623;
   color-scheme: dark;
   /* Tailwind's existing slate utilities in the 23 tools follow the navy
      appearance; semantic success/warning/error colors remain unchanged. */
-  --color-slate-950: #080d1b;
-  --color-slate-900: #101728;
+  --color-slate-950: #101623;
+  --color-slate-900: #182236;
   --color-slate-800: #19243a;
   --color-slate-700: #2e405c;
   --color-slate-600: #536987;
@@ -38,11 +41,11 @@ html.theme-midnight {
   --color-slate-400: #a8b6cc;
   --color-slate-300: #c4d1e5;
   --color-slate-200: #dbe5f5;
-  --color-slate-100: #f1f5ff;
+  --color-slate-100: #e9effa;
 }
 html.theme-midnight body {
-  background-color: #080d1b;
-  color: #f1f5ff;
+  background-color: #101623;
+  color: #e9effa;
 }
 
 html.theme-oled {
@@ -56,20 +59,20 @@ html.theme-oled body {
 html.theme-oled .bg-slate-900,
 html.theme-oled .bg-slate-950,
 html.theme-oled .bg-white {
-  background-color: #050505 !important;
+  background-color: #101010 !important;
   border-color: #262626 !important;
 }
 
 html.theme-sepia {
-  background-color: #f7f1e5;
+  background-color: #f3ead7;
   color-scheme: light;
 }
 html.theme-sepia body {
-  background-color: #f7f1e5;
-  color: #382c20;
+  background-color: #f3ead7;
+  color: #403322;
 }
 html.theme-sepia .bg-white {
-  background-color: #fffcf4 !important;
+  background-color: #fff8e9 !important;
   border-color: #e6dac6 !important;
 }
 

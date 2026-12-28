@@ -521,20 +521,34 @@ function WorkspaceApp() {
   }, [lang]);
 
   useEffect(() => {
-    appStorage.setItem('app_theme_mode', themeMode);
+    try { appStorage.setItem('app_theme_mode', themeMode); } catch { /* appearance can still change in this tab */ }
     const root = document.documentElement;
-    root.classList.remove('dark', 'theme-midnight', 'theme-oled', 'theme-sepia');
-
-    if (themeMode === 'dark') {
-      root.classList.add('dark');
-    } else if (themeMode === 'midnight') {
-      root.classList.add('dark', 'theme-midnight');
-    } else if (themeMode === 'oled') {
-      root.classList.add('dark', 'theme-oled');
-    } else if (themeMode === 'sepia') {
-      root.classList.add('theme-sepia');
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    function apply() {
+      root.classList.remove('dark','theme-midnight','theme-oled','theme-sepia');
+      const resolved = themeMode === 'system' ? (media?.matches ? 'dark' : 'light') : themeMode;
+      root.dataset.theme = themeMode;
+      if (resolved === 'dark') root.classList.add('dark');
+      else if (resolved === 'midnight') root.classList.add('dark','theme-midnight');
+      else if (resolved === 'oled') root.classList.add('dark','theme-oled');
+      else if (resolved === 'sepia') root.classList.add('theme-sepia');
+      const bar=document.querySelector('meta[name="theme-color"]');
+      if(bar)bar.setAttribute('content', ({light:'#f3f5f2',dark:'#141e1b',midnight:'#101623',oled:'#000000',sepia:'#f3ead7'})[resolved]);
     }
+    apply();
+    media?.addEventListener?.('change',apply);
+    return () => media?.removeEventListener?.('change',apply);
   }, [themeMode]);
+
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === 'app_theme_mode' || event.key === null) {
+        try { setThemeMode(workspaceTheme(appStorage.getItem('app_theme_mode'))); } catch {}
+      }
+    };
+    window.addEventListener('storage',sync);
+    return () => window.removeEventListener('storage',sync);
+  }, []);
 
   // A first load of an empty signed-in vault must not populate it with UI
   // defaults before the user chooses whether to restore or copy old records.

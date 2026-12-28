@@ -19,6 +19,12 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
   const themes: { id: ThemeMode; label: string; desc: string; bg: string }[] = [
     {
+      id: 'system',
+      label: t.themeSystem,
+      desc: {ug:'ئۈسكۈنىنىڭ كۈندۈز ۋە كېچە ھالىتىگە ئاپتوماتىك ماسلىشىدۇ',en:'Automatically follows the device light or dark setting',tr:'Cihazın açık veya koyu ayarını otomatik izler',ar:'يتبع إعداد المظهر الفاتح أو الداكن للجهاز تلقائيًا'}[lang],
+      bg: 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100',
+    },
+    {
       id: 'light',
       label: t.themeLight,
       desc: {ug:'يورۇق، ئېنىق كۆرۈنۈش',en:'Light, clear interface',tr:'Açık ve net arayüz',ar:'واجهة فاتحة وواضحة'}[lang],
@@ -28,13 +34,13 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
       id: 'dark',
       label: t.themeDark,
       desc: {ug:'يۇمشاق قاراڭغۇ كۆرۈنۈش',en:'Balanced dark appearance',tr:'Dengeli koyu görünüm',ar:'مظهر داكن متوازن'}[lang],
-      bg: 'bg-[#152420] border-[#334a41] text-[#ecf7ef]',
+      bg: 'bg-[#1c2a26] border-[#40574d] text-[#e7f0eb]',
     },
     {
       id: 'midnight',
       label: t.themeMidnight,
       desc: {ug:'قېنىق كۆك رەڭلىك كۆرۈنۈش',en:'Deep navy with blue accents',tr:'Koyu lacivert palet',ar:'لوحة ألوان نيليّة داكنة'}[lang],
-      bg: 'bg-[#080d1b] border-[#26344d] text-[#f1f5ff]',
+      bg: 'bg-[#101623] border-[#3e4e66] text-[#e9effa]',
     },
     {
       id: 'oled',
@@ -46,7 +52,7 @@ export const SettingsSyncView: React.FC<SettingsSyncViewProps> = ({
       id: 'sepia',
       label: t.themeSepia,
       desc: {ug:'ئىللىق قەغەز رەڭلىك كۆرۈنۈش',en:'Warm paper-toned palette',tr:'Sıcak kâğıt tonları',ar:'ألوان ورقية دافئة'}[lang],
-      bg: 'bg-[#f7f1e5] border-[#d8cbb8] text-[#382c20]',
+      bg: 'bg-[#fff8e9] border-[#d1c0a1] text-[#403322]',
     },
   ];
 

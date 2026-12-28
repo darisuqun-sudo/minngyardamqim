@@ -15,9 +15,9 @@ def color(page,selector,prop='backgroundColor'):
  return page.locator(selector).first.evaluate('(el,prop)=>getComputedStyle(el)[prop]',prop)
 def assert_midnight(page):
  expect(page.locator('html')).to_have_class('dark theme-midnight')
- page.wait_for_function("()=>(getComputedStyle(document.querySelector('.workspace-shell')).backgroundColor==='rgb(8, 13, 27)')")
- assert page.locator('.workspace-shell').evaluate("e=>getComputedStyle(e).getPropertyValue('--workspace-accent').trim()")=='#79b7ff'
- assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--color-slate-900').trim()")=='#101728'
+ page.wait_for_function("()=>(getComputedStyle(document.querySelector('.workspace-shell')).backgroundColor==='rgb(16, 22, 35)')")
+ assert page.locator('.workspace-shell').evaluate("e=>getComputedStyle(e).getPropertyValue('--workspace-accent').trim()")=='#9dc6ff'
+ assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--color-slate-900').trim()")=='#182236'
 def no_overflow(page):
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'), page.url
 try:
@@ -39,22 +39,22 @@ try:
    ctx.route('**/*',route)
    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(origin+'/#/tools');expect(page.locator('[data-tool-card]')).to_have_count(23)
-   page.wait_for_function("()=>(getComputedStyle(document.querySelector('.workspace-shell')).backgroundColor==='rgb(16, 28, 27)')")
+   page.wait_for_function("()=>(getComputedStyle(document.querySelector('.workspace-shell')).backgroundColor==='rgb(20, 30, 27)')")
    if width>=768:
-    page.locator('#theme-toggle-btn').click();expect(page.locator('.workspace-theme-menu [data-theme-swatch]')).to_have_count(5)
+    page.locator('#theme-toggle-btn').click();expect(page.locator('.workspace-theme-menu [data-theme-swatch]')).to_have_count(6)
     expect(page.locator('.workspace-theme-menu [data-theme-choice=dark]')).to_have_attribute('aria-pressed','true')
     page.locator('.workspace-theme-menu [data-theme-choice=midnight]').click()
     expect(page.locator('#theme-toggle-btn')).to_be_focused()
    else:
     page.locator('.workspace-mobile-settings > button').click()
     theme=page.locator('#workspace-mobile-preferences select').nth(1)
-    expect(theme.locator('option')).to_have_count(5)
+    expect(theme.locator('option')).to_have_count(6)
     theme.select_option('midnight')
     page.keyboard.press('Escape')
    assert_midnight(page)
-   assert color(page,'.tool-catalog-card')=='rgb(16, 23, 40)'
-   assert color(page,'.tool-catalog-card h3','color')=='rgb(241, 245, 255)'
-   assert color(page,'.tool-catalog-card p','color')=='rgb(168, 182, 204)'
+   assert color(page,'.tool-catalog-card')=='rgb(24, 34, 54)'
+   assert color(page,'.tool-catalog-card h3','color')=='rgb(233, 239, 250)'
+   assert color(page,'.tool-catalog-card p','color')=='rgb(181, 194, 215)'
    no_overflow(page)
    if os.getenv('MIDNIGHT_SCREENSHOTS') and lang=='ug':
     page.screenshot(path=f'/tmp/intil-midnight-tools-{width}.png')
@@ -72,12 +72,12 @@ try:
     print(f'PASS Midnight all {len(tools)} tool views at {width}px',flush=True)
    page.goto(origin+'/#/tools/settings');expect(page.locator('#settings-sync-container')).to_be_visible()
    expect(page.locator('#settings-sync-container [data-theme-choice=midnight]')).to_have_attribute('aria-pressed','true')
-   for mode,expected in [('light','rgb(243, 246, 244)'),('sepia','rgb(246, 241, 230)'),('oled','rgb(6, 9, 9)'),('dark','rgb(16, 28, 27)'),('midnight','rgb(8, 13, 27)')]:
+   for mode,expected in [('light','rgb(243, 245, 242)'),('sepia','rgb(243, 234, 215)'),('oled','rgb(0, 0, 0)'),('dark','rgb(20, 30, 27)'),('midnight','rgb(16, 22, 35)')]:
     page.locator(f'#settings-sync-container [data-theme-choice={mode}]').click()
     page.wait_for_function("expected=>getComputedStyle(document.querySelector('.workspace-shell')).backgroundColor===expected",arg=expected)
    assert not calls,calls
    assert not errors,errors
    ctx.close()
-   print(f'PASS Midnight {lang} {width}px: setting controls, saved preference, home/chat/archive/tools, five themes',flush=True)
+   print(f'PASS Midnight {lang} {width}px: setting controls, saved preference, home/chat/archive/tools, six themes',flush=True)
   browser.close()
 finally:server.shutdown()

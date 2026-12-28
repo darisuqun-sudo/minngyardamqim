@@ -9,7 +9,8 @@ export function workspaceLanguage(value: unknown): AppLanguage {
 
 export function workspaceTheme(value: unknown): ThemeMode {
   switch (value) {
-    case 'light': case 'dark': case 'midnight': case 'oled': case 'sepia': return value;
+    case 'system': case 'light': case 'dark': case 'midnight': case 'oled': case 'sepia': return value;
+    case null: case undefined: return 'system';
     default: return 'light';
   }
 }

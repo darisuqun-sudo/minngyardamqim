@@ -41,6 +41,7 @@ export interface TranslationDict {
   themeToggle: string;
   
   // Theme Modes
+  themeSystem: string;
   themeLight: string;
   themeDark: string;
   themeMidnight: string;
@@ -284,7 +285,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     sixPillars: '6 تۈۋرۈك',
     switchLang: 'تىل تاللاش',
     themeToggle: 'كۆرۈنۈش تەڭشىكى',
-    themeLight: 'يورۇق ھالەت',
+    themeSystem: 'ئاپتوماتىك (سىستېما)',
+    themeLight: 'كۈندۈزلۈك ھالەت',
     themeDark: 'قاراڭغۇ ھالەت',
     themeMidnight: 'كۆك كېچە (Midnight)',
     themeOled: 'ساپ قارا (OLED Black)',
@@ -501,6 +503,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     sixPillars: '6 Pillars',
     switchLang: 'Language',
     themeToggle: 'Theme Mode',
+    themeSystem: 'Automatic (system)',
     themeLight: 'Light Mode',
     themeDark: 'Dark Mode',
     themeMidnight: 'Midnight Blue',
@@ -718,6 +721,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     sixPillars: '6 Temel Direk',
     switchLang: 'Dil Seçimi',
     themeToggle: 'Görünüm Modu',
+    themeSystem: 'Otomatik (sistem)',
     themeLight: 'Açık Mod',
     themeDark: 'Karanlık Mod',
     themeMidnight: 'Gece Mavisi (Midnight)',
@@ -935,6 +939,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDict> = {
     sixPillars: '٦ ركائز',
     switchLang: 'تغيير اللغة',
     themeToggle: 'وضع المظهر',
+    themeSystem: 'تلقائي (النظام)',
     themeLight: 'الوضع الفاتح',
     themeDark: 'الوضع الداكن',
     themeMidnight: 'الوضع الليلي الأزرق (Midnight)',
