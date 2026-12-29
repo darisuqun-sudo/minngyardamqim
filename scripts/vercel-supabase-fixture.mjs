@@ -281,7 +281,13 @@ try {
   assert.equal((await statusAfter()).draft.id,safeDraft(1).id);
   assert.equal((await (await req('admin/workspace','GET',undefined,admin)).json()).courses.length,1);
   const publicCombined=JSON.stringify(await (await req('site-config')).json())+JSON.stringify(await (await req('public-news')).json());
-  assert.doesNotMatch(publicCombined,/شەخسىي|resource-video-fixture|news-private-queue|settingsHistory|courseDrafts|resourceDrafts|queuedNews/);
+  // Public articles may legitimately discuss personal privacy. Check the actual private fixture values and structural keys, not a generic word.
+  for (const marker of [editorialDraft.id, editorialDraft.title, editorialDraft.summary, editorialDraft.why, editorialDraft.href,
+    safeDraft(1).id, safeDraft(2).id, safeDraft(1).href, safeDraft(2).href, courseDraft.title, courseDraft.example,
+    resourceDraft.id, resourceDraft.title, resourceDraft.summary, resourceDraft.source, resourceDraft.license]) {
+    assert.ok(!publicCombined.includes(marker), 'Private fixture value leaked into a public response');
+  }
+  assert.doesNotMatch(publicCombined,/\"(?:editorialDraft|settingsHistory|courseDrafts|resourceDrafts|queuedNews)\"\s*:/);
 
 
   storageAvailable=false;
